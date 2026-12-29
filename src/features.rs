@@ -51,7 +51,7 @@ pub unsafe fn notify(h: HWND, p: isize) {
         // Text was inserted or deleted.
         2008 if n.kind & 3 != 0 => {
             outline::edited();
-            session::edited(n.h)
+            session::edited(n.h, n.kind & 1 != 0, n.position as _, n.length as _)
         }
         2001 => edit::typed(n.h, n.ch as u32),
         2010 if n.margin == 1 => {

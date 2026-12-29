@@ -3,9 +3,12 @@
 //! restarting the PC or losing power.
 //!
 //! `tabs.txt` lists the tabs. Each tab with unsaved text also has a numbered
-//! text file. Everything is written to a temporary file first and then renamed,
-//! texts before the list, so a power cut leaves the previous version in place.
+//! text file. Longer texts aren't written again and again: `3.edit` has what
+//! changed since `3.txt` was stored. Everything is written to a temporary file
+//! first and then renamed, texts before the list, so a power cut leaves the
+//! previous version in place.
 use super::*;
+use changes::Changes;
 use std::{
     fs,
     io::{self, Write},
@@ -26,6 +29,12 @@ const DELAY: u32 = 2000;
 const QUICK: usize = 8 << 20;
 /// Text above this size is only written when SwiftPad closes.
 const LIVE: usize = 64 << 20;
+/// Text up to this size is always written whole.
+const SHORT: usize = 32 << 10;
+/// When there are more changes than this, write the whole text again, but on
+/// average no more than this much of it each second.
+const LARGE: usize = 64 << 10;
+const RATE: usize = 512 << 10;
 const ENCODINGS: [Encoding; 6] = [
     Encoding::Utf8,
     Encoding::Bom,
@@ -38,8 +47,12 @@ const ENCODINGS: [Encoding; 6] = [
 struct Text {
     h: usize,
     number: u32,
-    /// The file has the current text.
+    /// The files have the current text.
     fresh: bool,
+    /// There is an `edit` file too.
+    edits: bool,
+    /// When all of it was last written.
+    whole: Option<Instant>,
 }
 #[derive(Default)]
 struct Store {
@@ -65,13 +78,26 @@ thread_local! {
     static STORE: RefCell<Store> = RefCell::new(Store::default());
     /// Editors whose text changed, and when.
     static EDITED: RefCell<Vec<(usize, Instant)>> = const { RefCell::new(vec![]) };
+    /// What changed in longer texts since they were stored.
+    static CHANGES: RefCell<Vec<(usize, Changes)>> = const { RefCell::new(vec![]) };
+    /// An editor may have changed without telling what.
+    static UNSURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static APP: std::cell::Cell<*mut App> = const { std::cell::Cell::new(null_mut()) };
     /// Files handed over by another SwiftPad.exe.
     static QUEUE: RefCell<Vec<Vec<String>>> = const { RefCell::new(vec![]) };
 }
-/// Text changed in this editor.
-pub fn edited(h: HWND) {
+/// `n` bytes were inserted or deleted in this editor.
+pub fn edited(h: HWND, insert: bool, at: usize, n: usize) {
+    CHANGES.with(|v| {
+        if let Some((_, c)) = v.borrow_mut().iter_mut().find(|c| c.0 == h as usize) {
+            if insert {
+                c.insert(at, n)
+            } else {
+                c.delete(at, n)
+            }
+        }
+    });
     EDITED.with(|v| {
         let mut v = v.borrow_mut();
         let now = Instant::now();
@@ -81,6 +107,17 @@ pub fn edited(h: HWND) {
         }
     })
 }
+pub fn unsure() {
+    UNSURE.set(true)
+}
+/// This editor has another text now, so there is nothing to compare it with.
+pub fn replaced(h: HWND) {
+    CHANGES.with(|v| v.borrow_mut().retain(|c| c.0 != h as usize))
+}
+fn follow(h: HWND, changes: Changes) {
+    replaced(h);
+    CHANGES.with(|v| v.borrow_mut().push((h as usize, changes)))
+}
 /// Something happened, so check soon whether there is anything to write.
 pub unsafe fn arm(h: HWND) {
     if !ARMED.replace(true) {
@@ -89,6 +126,11 @@ pub unsafe fn arm(h: HWND) {
 }
 unsafe fn again(h: HWND, ms: u32) {
     ARMED.set(true);
+    SetTimer(h, TIMER, ms, None);
+}
+/// The same, unless something else happens before that.
+unsafe fn later(h: HWND, ms: u32) {
+    ARMED.set(false);
     SetTimer(h, TIMER, ms, None);
 }
 pub fn attach(app: *mut App) {
@@ -286,6 +328,7 @@ pub fn forget(h: HWND) {
         }
     });
     EDITED.with(|v| v.borrow_mut().retain(|e| e.0 != h as usize));
+    replaced(h);
 }
 /// Put the window back where it was. True means it was maximised.
 pub unsafe fn place(h: HWND) -> bool {
@@ -370,12 +413,27 @@ fn finish(drafts: Vec<Draft>, stale: Vec<PathBuf>) -> io::Result<()> {
 fn named(number: u32) -> String {
     format!("{number}.txt")
 }
+fn extra(number: u32) -> String {
+    format!("{number}.edit")
+}
 fn nanos(t: SystemTime) -> u128 {
     t.duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos())
 }
 fn moment(n: u128) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::new((n / 1_000_000_000) as u64, (n % 1_000_000_000) as u32)
+}
+
+/// A stored text, and how it differs from the copy it is based on.
+fn stored(dir: &Path, number: u32) -> Option<(Vec<u8>, Changes)> {
+    let whole = fs::read(dir.join(named(number))).ok()?;
+    if let Ok(file) = fs::read(dir.join(extra(number))) {
+        if let Some(v) = Changes::apply(&whole, &file) {
+            return Some(v);
+        }
+    }
+    let changes = Changes::since(whole.len());
+    Some((whole, changes))
 }
 
 /// One line of the list.
@@ -455,6 +513,7 @@ impl Store {
             let _ = fs::remove_dir_all(&self.dir);
         }
         *self = Store::default();
+        CHANGES.with(|v| v.borrow_mut().clear());
     }
     /// Write whatever changed. The last time, wait until it's safely on disk.
     unsafe fn write(&mut self, app: &App, last: bool) -> io::Result<()> {
@@ -478,10 +537,12 @@ impl Store {
             }
         }
         let edits = EDITED.with(|v| v.take());
+        let unsure = UNSURE.replace(false);
         for t in &mut self.texts {
             t.fresh &= !edits.iter().any(|e| e.0 == t.h);
         }
         let mut drafts = vec![];
+        let mut stale = vec![];
         let mut wait = None;
         let mut pending = false;
         let mut list = format!("{HEAD}\n");
@@ -512,13 +573,59 @@ impl Store {
             tab.active = i == app.i;
             if d.dirty() {
                 let at = self.texts.iter().position(|t| t.h == d.h as usize);
-                let fresh = at.is_some_and(|i| self.texts[i].fresh);
+                let mut fresh = at.is_some_and(|i| self.texts[i].fresh);
                 let size = d.get(2006);
                 let typed = edits.iter().find(|e| e.0 == d.h as usize).map(|e| e.1);
+                // Two parts, so the editor doesn't have to move any text.
+                let gap = d.get(2644).min(size);
+                let part = |from: usize, to: usize| {
+                    let p = if to > from {
+                        d.s(2643, from, (to - from) as _) as *const u8
+                    } else {
+                        std::ptr::NonNull::dangling().as_ptr() as *const u8
+                    };
+                    std::slice::from_raw_parts(p, to - from)
+                };
+                let mut changes = CHANGES.with(|v| {
+                    let v = v.borrow();
+                    let c = &v.iter().find(|c| c.0 == d.h as usize)?.1;
+                    let few = c.size()? <= LARGE.max(size / 64);
+                    (!fresh && at.is_some() && few && size > SHORT).then(|| {
+                        c.write(|r, out| {
+                            let middle = gap.clamp(r.start, r.end);
+                            out.extend(part(r.start, middle));
+                            out.extend(part(middle, r.end));
+                        })
+                    })
+                });
+                if let (true, Some(i)) = (unsure, at) {
+                    // See if the files really lead to the text that is there.
+                    let number = self.texts[i].number;
+                    let same = if let Some(c) = &changes {
+                        fs::read(self.dir.join(named(number)))
+                            .ok()
+                            .and_then(|b| Changes::apply(&b, c))
+                    } else if fresh {
+                        stored(&self.dir, number)
+                    } else {
+                        None
+                    }
+                    .is_some_and(|(t, _)| {
+                        t.len() == size && t[..gap] == *part(0, gap) && t[gap..] == *part(gap, size)
+                    });
+                    if !same {
+                        fresh = false;
+                        changes = None;
+                    }
+                }
                 let rest = Duration::from_secs(3);
                 let busy = size > QUICK && typed.is_some_and(|t| t.elapsed() < rest);
-                if !fresh && !last && (busy || size > LIVE) {
-                    if busy && size <= LIVE {
+                let pace = Duration::from_millis((size * 1000 / RATE) as u64);
+                let soon = at
+                    .and_then(|i| self.texts[i].whole)
+                    .is_some_and(|t| t.elapsed() < pace);
+                if !fresh && !last && changes.is_none() && (busy || soon || size > LIVE) {
+                    if size <= LIVE {
                         wait = Some(1000);
                     }
                     pending = true;
@@ -532,27 +639,40 @@ impl Store {
                             h: d.h as usize,
                             number: self.next,
                             fresh: false,
+                            edits: false,
+                            whole: None,
                         });
                         self.next += 1;
                         self.texts.len() - 1
                     });
-                    let number = self.texts[at].number;
-                    if !fresh {
-                        // Two parts, so the editor doesn't have to move any text.
-                        let gap = d.get(2644).min(size);
-                        let part = |from: usize, to: usize| {
-                            let p = if to > from {
-                                d.s(2643, from, (to - from) as _) as *const u8
-                            } else {
-                                std::ptr::NonNull::dangling().as_ptr() as *const u8
-                            };
-                            std::slice::from_raw_parts(p, to - from)
-                        };
-                        let to = self.dir.join(named(number));
+                    let t = &mut self.texts[at];
+                    if fresh {
+                        // Nothing to do.
+                    } else if let Some(bytes) = changes {
+                        let to = self.dir.join(extra(t.number));
+                        drafts.push(Draft::new(to, &[&bytes])?);
+                        t.edits = true;
+                    } else {
+                        if t.edits {
+                            // Those belong to the old copy, so the new one gets another
+                            // number.
+                            stale.push(self.dir.join(named(t.number)));
+                            stale.push(self.dir.join(extra(t.number)));
+                            t.number = self.next;
+                            t.edits = false;
+                            self.next += 1;
+                        }
+                        let to = self.dir.join(named(t.number));
                         drafts.push(Draft::new(to, &[part(0, gap), part(gap, size)])?);
-                        self.texts[at].fresh = true;
+                        t.whole = Some(Instant::now());
+                        if size > SHORT {
+                            follow(d.h, Changes::since(size))
+                        } else {
+                            replaced(d.h)
+                        }
                     }
-                    tab.text = Some(number);
+                    t.fresh = true;
+                    tab.text = Some(t.number);
                 }
             }
             if tab.path.is_none() && tab.text.is_none() {
@@ -569,11 +689,14 @@ impl Store {
             list.push('\n');
             key += l;
         }
-        let mut stale = vec![];
         self.texts.retain(|t| {
             let keep = used.contains(&t.number);
             if !keep {
-                stale.push(self.dir.join(named(t.number)))
+                stale.push(self.dir.join(named(t.number)));
+                if t.edits {
+                    stale.push(self.dir.join(extra(t.number)))
+                }
+                replaced(t.h as HWND)
             }
             keep
         });
@@ -589,22 +712,27 @@ impl Store {
         if list == self.written && drafts.is_empty() && adopted.is_empty() {
             return Ok(());
         }
-        // Moving the caret isn't worth a write every two seconds.
+        // Moving the caret isn't worth writing the list every two seconds.
         let calm = Duration::from_secs(30);
-        if let Some(at) = self.at.filter(|t| t.elapsed() < calm) {
-            if key == self.key && drafts.is_empty() && adopted.is_empty() && !last {
-                again(app.h, (calm - at.elapsed()).as_millis() as u32 + 100);
+        let recent = self.at.map(|t| t.elapsed()).filter(|&t| t < calm);
+        let same = key == self.key && adopted.is_empty() && !last;
+        if let (Some(t), true) = (recent, same) {
+            if wait.is_none() {
+                later(app.h, (calm - t).as_millis() as u32 + 100)
+            }
+            if drafts.is_empty() {
                 return Ok(());
             }
+        } else {
+            drafts.push(Draft::new(self.dir.join("tabs.txt"), &[list.as_bytes()])?);
+            for (path, lock) in adopted {
+                drop(lock);
+                stale.push(path)
+            }
+            self.written = list;
+            self.key = key;
+            self.at = Some(Instant::now());
         }
-        drafts.push(Draft::new(self.dir.join("tabs.txt"), &[list.as_bytes()])?);
-        for (path, lock) in adopted {
-            drop(lock);
-            stale.push(path)
-        }
-        self.written = list;
-        self.key = key;
-        self.at = Some(Instant::now());
         if last {
             let done = finish(drafts, stale);
             if done.is_err() {
@@ -627,6 +755,7 @@ impl Store {
         for t in &mut self.texts {
             t.fresh = false
         }
+        CHANGES.with(|v| v.borrow_mut().clear());
     }
 }
 
@@ -781,6 +910,8 @@ impl App {
                     h,
                     number,
                     fresh: true,
+                    edits: dir.join(extra(number)).exists(),
+                    whole: None,
                 };
                 STORE.with(|s| s.borrow_mut().texts.push(text));
             }
@@ -853,7 +984,11 @@ impl App {
                     .clone()
                     .is_some_and(|p| d.read(&p, at, false).is_ok())
             }
-            Some(n) => fs::read(dir.join(named(n))).is_ok_and(|b| d.unsaved(t, b)),
+            Some(n) => stored(dir, n).is_some_and(|(text, changes)| {
+                let done = d.unsaved(t, text);
+                follow(d.h, changes);
+                done
+            }),
         };
         if !loaded {
             DestroyWindow(d.h);

@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
 if(!$Tests){
- $Tests=@('smoke.ps1','extended.ps1','session.ps1','design.ps1','popups.ps1')
+ $Tests=@('smoke.ps1','extended.ps1','session.ps1','long-text.ps1','design.ps1','popups.ps1')
  $Tests+='edit','files','menu','keys','outline','column','replace'|ForEach-Object{"features.ps1 -Part $_"}
 }
 $env:SWIFTPAD=(Resolve-Path $Exe).Path

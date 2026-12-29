@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 // The setup program only uses the pop-ups and the installer.
 #![cfg_attr(feature = "setup", allow(dead_code, unused_imports))]
+mod changes;
 mod chrome;
 mod column;
 mod edit;
@@ -17,6 +18,7 @@ mod outline;
 mod plugin;
 mod prefs;
 mod replace;
+mod scan;
 mod session;
 mod sheet;
 mod shell;
@@ -41,7 +43,7 @@ use windows_sys::Win32::{
         LibraryLoader::*,
         Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy},
         SystemInformation::{GetLocalTime, GetTickCount},
-        Threading::GetCurrentThreadId,
+        Threading::{GetCurrentProcess, GetCurrentThreadId, SetProcessWorkingSetSize},
     },
     UI::{
         Controls::{Dialogs::*, DRAWITEMSTRUCT, MEASUREITEMSTRUCT},
@@ -62,6 +64,9 @@ fn frombuf(b: &[u16]) -> PathBuf {
 }
 unsafe fn send(h: HWND, m: u32, a: usize, b: isize) -> isize {
     SendMessageW(h, m, a, b)
+}
+fn replaced(n: usize) {
+    prefs::note(format!("{n} replacement{}", if n == 1 { "" } else { "s" }));
 }
 unsafe fn title(h: HWND, s: &str) {
     SetWindowTextW(h, w(s).as_ptr());
@@ -503,6 +508,8 @@ const BAR: [(usize, &str); 15] = [
 const BLINK: u32 = 0x118;
 /// The timer that stops the caret from blinking.
 const REST: usize = 3;
+/// The timer that gives memory back when nothing happens.
+const LEND: usize = 4;
 thread_local! {
     /// The editor whose caret has stopped blinking, and its usual speed.
     static STILL: std::cell::Cell<(HWND, isize)> = const { std::cell::Cell::new((null_mut(), 0)) };
@@ -528,6 +535,7 @@ unsafe fn settle(h: HWND, watch: bool) {
     }
     if !watch {
         KillTimer(h, 1);
+        lend_soon(h);
     } else if pace == 1 {
         SetTimer(h, 1, 500, None);
     }
@@ -539,6 +547,27 @@ unsafe fn tidy() {
     // HeapOptimizeResources for every pool, version 1, no flags.
     let what = [1u32, 0];
     HeapSetInformation(null_mut(), 3, what.as_ptr().cast(), size_of_val(&what));
+}
+fn small() -> bool {
+    use windows_sys::Win32::System::ProcessStatus::*;
+    unsafe {
+        let mut m: PROCESS_MEMORY_COUNTERS = zeroed();
+        let n = size_of_val(&m) as u32;
+        K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, n) != 0
+            && m.PagefileUsage < 32 * 1024 * 1024
+    }
+}
+unsafe fn lend_soon(h: HWND) {
+    SetTimer(h, LEND, if small() { 5000 } else { 60_000 }, None);
+}
+/// Nothing has happened for a while, so let Windows have the memory. The next key
+/// or click brings back the little it needs within a few milliseconds. With a very
+/// large file that takes longer, so then only while another window is in use.
+unsafe fn lend(h: HWND) {
+    KillTimer(h, LEND);
+    if PACE.get() == 0 && (small() || GetForegroundWindow() != h) {
+        SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+    }
 }
 /// The caret blinks for a while after a key, a click or a change of focus, and
 /// then stays still, like in other Windows text boxes.
@@ -655,6 +684,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                     blink(h)
                 }
                 features::notify(h, b);
+            } else if a == 99 {
+                // Another program is talking to the editor. What `b` points to can't
+                // be trusted then.
+                session::unsure();
             }
         }
         2028 if b != 0 && InSendMessageEx(null()) == ISMEX_NOSEND => {
@@ -930,6 +963,7 @@ impl Doc {
         self.s(2242, 3, if on { px(3) as _ } else { 0 });
     }
     unsafe fn set_data(&mut self, d: Data) {
+        session::replaced(self.h);
         self.page = d.page;
         self.range = d.range;
         self.enc = d.enc;
@@ -2065,6 +2099,11 @@ impl App {
         {
             return false;
         }
+        let there = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+        if d.path.as_ref() == Some(&p) && !d.dirty() && there.is_some() && there == d.stamp {
+            // The file already has this text.
+            return true;
+        }
         if let Err(e) = d.write_file(&p) {
             sheet::tell(
                 self.h,
@@ -2151,30 +2190,29 @@ impl App {
         };
         let mut count = 0;
         if id == 63 {
+            if !regex && d.page.is_none() && d.get(2140) == 0 {
+                let n = d.replace_all(q.as_bytes(), flags, r.as_bytes());
+                return replaced(n);
+            }
             d.get(2078);
         }
         loop {
-            d.s(2686, pos, if id == 21 { 0 } else { end as _ });
-            let mut start = d.s(2197, q.len(), q.as_ptr() as _);
-            if start < 0 && id != 63 {
-                d.s(
-                    2686,
-                    if id == 21 { end } else { 0 },
-                    if id == 21 { end as _ } else { 0 },
-                );
-                start = d.s(2197, q.len(), q.as_ptr() as _);
+            let mut hit = d.look(q.as_bytes(), flags, pos, if id == 21 { 0 } else { end });
+            if hit.is_none() && id != 63 {
+                // Go on from the other end of the file.
+                let (from, to) = if id == 21 { (end, 0) } else { (0, end) };
+                hit = d.look(q.as_bytes(), flags, from, to);
             }
-            if start < 0 {
+            let Some((start, finish)) = hit else {
                 break;
-            }
-            let finish = d.get(2193);
-            if id != 63 && (id != 62 || start as usize != d.get(2143) || finish != d.get(2145)) {
-                d.s(2160, start as _, finish as _);
+            };
+            if id != 63 && (id != 62 || start != d.get(2143) || finish != d.get(2145)) {
+                d.s(2160, start, finish as _);
                 d.get(2169);
-                self.tally(&q, flags, start as usize);
+                self.tally(&q, flags, start);
                 return;
             }
-            if d.page.is_some() || start as usize == finish {
+            if d.page.is_some() || start == finish {
                 break;
             }
             let n = d.s(if regex { 2195 } else { 2194 }, r.len(), r.as_ptr() as _);
@@ -2182,7 +2220,7 @@ impl App {
                 break;
             }
             count += 1;
-            pos = start as usize + n as usize;
+            pos = start + n as usize;
             end = d.get(2006);
             if id != 63 {
                 d.s(2556, pos, 0);
@@ -2192,10 +2230,7 @@ impl App {
         }
         if id == 63 {
             d.get(2079);
-            prefs::note(format!(
-                "{count} replacement{}",
-                if count == 1 { "" } else { "s" }
-            ));
+            replaced(count);
         } else {
             if id != 60 {
                 prefs::note(format!("No match for \u{201c}{q}\u{201d}"));
@@ -2552,12 +2587,13 @@ impl App {
                 }
             }
             26 | 27 | 310..=344 | 347 => self.edit_command(id),
+            2340 | 2341 if d.change_case(id == 2341) => {}
             28 => {
                 d.get(2373);
             }
             31..=33 => {
                 let v = [0, 2, 1][id - 31];
-                d.s(2029, v, 0);
+                d.line_ends(v);
                 d.s(2031, v, 0);
             }
             34..=37 => {
@@ -2942,7 +2978,13 @@ fn main() {
                         settle(h, a.watching())
                     }
                 }
-                WM_TIMER if msg.wParam == session::TIMER && msg.hwnd == h => a.remember_soon(),
+                WM_TIMER if msg.wParam == session::TIMER && msg.hwnd == h => {
+                    a.remember_soon();
+                    if PACE.get() == 0 {
+                        lend_soon(h);
+                    }
+                }
+                WM_TIMER if msg.wParam == LEND && msg.hwnd == h => lend(h),
                 WM_TIMER if msg.wParam == REST && msg.hwnd == h => rest(h),
                 WM_KEYDOWN | WM_SYSKEYDOWN if a.key(msg.wParam) => {}
                 WM_DROPFILES => {

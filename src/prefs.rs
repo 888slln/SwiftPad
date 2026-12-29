@@ -135,6 +135,9 @@ pub unsafe fn set_recent(v: Vec<PathBuf>) {
 }
 pub unsafe fn add_recent(p: &Path) {
     let mut v = UI.with(|u| u.borrow().skin.recents.clone());
+    if v.first().is_some_and(|x| x == p) {
+        return;
+    }
     v.retain(|x| x != p);
     v.insert(0, p.into());
     v.truncate(RECENT);

@@ -7,9 +7,11 @@ use std::{
     fs, io as stdio,
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
-        Arc,
+        Arc, Mutex,
     },
 };
+
+const BIG: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone)]
 pub struct Query {
@@ -111,62 +113,29 @@ pub fn survey(
     stop: &AtomicBool,
     missed: &AtomicUsize,
 ) -> stdio::Result<Vec<Entry>> {
-    let mut dirs = vec![root.to_owned()];
-    let mut out = vec![];
-    while let Some(dir) = dirs.pop() {
-        let items = match fs::read_dir(&dir) {
-            Ok(v) => v,
-            Err(e) if dir == root => return Err(e),
+    // Files are read whole, so take the big ones one after another.
+    let big = Mutex::new(());
+    find::sweep(root, stop, missed, private, |path, _| {
+        let size = fs::metadata(path).map_or(0, |m| m.len());
+        let _turn = (size > BIG).then(|| big.lock().unwrap());
+        let data = match read(path) {
+            Ok(d) => d?,
             Err(_) => {
                 missed.fetch_add(1, Ordering::Relaxed);
-                continue;
+                return None;
             }
         };
-        for e in items.flatten() {
-            if stop.load(Ordering::Relaxed) {
-                return Ok(vec![]);
-            }
-            let Ok(kind) = e.file_type() else { continue };
-            if kind.is_symlink() {
-                continue;
-            }
-            let path = e.path();
-            if kind.is_dir() {
-                if !private(&e.file_name()) {
-                    dirs.push(path)
-                }
-                continue;
-            }
-            let data = match read(&path) {
-                Ok(Some(d)) => d,
-                Ok(None) => continue,
-                Err(_) => {
-                    missed.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                }
-            };
-            let Ok(text) = std::str::from_utf8(&data.bytes) else {
-                continue;
-            };
-            let found = matches(text, q);
-            let Some(&(a, b)) = found.first() else {
-                continue;
-            };
-            out.push(Entry {
-                name: path
-                    .strip_prefix(root)
-                    .unwrap_or(&path)
-                    .display()
-                    .to_string(),
-                hit: Some((disk_offset(data.enc, text, a), b - a)),
-                count: found.len(),
-                path,
-                dir: false,
-            });
-        }
-    }
-    out.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-    Ok(out)
+        let text = std::str::from_utf8(&data.bytes).ok()?;
+        let found = matches(text, q);
+        let &(a, b) = found.first()?;
+        Some(Entry {
+            name: String::new(),
+            path: PathBuf::new(),
+            hit: Some((disk_offset(data.enc, text, a), b - a)),
+            count: found.len(),
+            dir: false,
+        })
+    })
 }
 /// `reveal` expects positions as they are on disk.
 fn disk_offset(enc: Encoding, text: &str, at: usize) -> u64 {

@@ -48,6 +48,7 @@ impl Doc {
         let old = self.get(2357) as isize;
         self.s(2376, 0, old);
         self.s(2358, 0, doc);
+        session::replaced(self.h);
         self.s(2377, 0, doc);
         let result = (|| -> io::Result<()> {
             self.s(2037, 65001, 0);
@@ -120,6 +121,7 @@ impl Doc {
         })();
         if result.is_err() {
             self.s(2358, 0, old);
+            session::replaced(self.h);
         }
         self.s(2377, 0, old);
         result.map(|_| true)

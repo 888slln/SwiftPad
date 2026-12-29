@@ -2,10 +2,16 @@
 use super::*;
 use lang::{Lang, Role};
 use prefs::note;
+use scan::Needle;
 use std::collections::{BTreeSet, HashSet};
 
 const SMALL: usize = 8 * 1024 * 1024;
 const MARKED: usize = 8;
+const REGEX: usize = 0xa00000;
+/// More replacements than this are grouped, together with the text between them.
+const MANY: usize = 10_000;
+const NEAR: usize = 4096;
+const PIECE: usize = 1024 * 1024;
 const SAME: usize = 9;
 
 fn split_lines(s: &str) -> Vec<&str> {
@@ -172,6 +178,9 @@ impl Doc {
         (self.get(2143), self.get(2145))
     }
     unsafe fn put(&self, a: usize, b: usize, s: &str) {
+        self.put_bytes(a, b, s.as_bytes())
+    }
+    unsafe fn put_bytes(&self, a: usize, b: usize, s: &[u8]) {
         self.s(2686, a, b as _);
         self.s(2194, s.len(), s.as_ptr() as _);
     }
@@ -228,8 +237,106 @@ impl Doc {
         let y = self.s(2267, a, 1) as usize;
         (x < y).then_some((x, y))
     }
-    /// Visit matches of `q` between two positions until `f` returns false.
+    /// The next match between two positions, or the previous one if `to` comes first.
+    pub unsafe fn look(
+        &self,
+        q: &[u8],
+        flags: usize,
+        from: usize,
+        to: usize,
+    ) -> Option<(usize, usize)> {
+        let mut hit = None;
+        if from <= to && flags & REGEX == 0 {
+            self.matches(q, flags, from, to, |a, b| {
+                hit = Some((a, b));
+                false
+            });
+        } else {
+            self.s(2198, flags, 0);
+            self.s(2686, from, to as _);
+            let a = self.s(2197, q.len(), q.as_ptr() as _);
+            hit = (a >= 0).then(|| (a as usize, self.get(2193)));
+        }
+        if let Some((a, b)) = hit {
+            self.s(2686, a, b as _);
+        }
+        hit
+    }
+    /// Visit matches of `q` between two positions until `f` returns false. `f` must
+    /// not change the text.
     pub unsafe fn matches(
+        &self,
+        q: &[u8],
+        flags: usize,
+        from: usize,
+        to: usize,
+        mut f: impl FnMut(usize, usize) -> bool,
+    ) {
+        let needle = if flags & !6 == 0 {
+            Needle::new(q, flags & 4 != 0, flags & 2 != 0)
+        } else {
+            None
+        };
+        let Some(needle) = needle else {
+            self.engine_matches(q, flags, from, to, f);
+            return;
+        };
+        let len = self.get(2006);
+        let to = to.min(len);
+        // Start of the line at `p`, and of the one after it.
+        let line = |p: usize| {
+            let l = self.s(2166, p, 0);
+            let next = self.s(2167, l as usize + 1, 0);
+            let next = if next < 0 { len } else { next as usize };
+            (self.s(2167, l as _, 0) as usize, next)
+        };
+        // Lines that are only partly in range, and the one where the editor's buffer
+        // is split in two, are left to the editor.
+        let mut cuts = vec![];
+        for p in [from, to, self.get(2644)] {
+            let (a, b) = line(p);
+            if p != a && p != len && p >= from && p <= to {
+                cuts.push((a.max(from), b.min(to)));
+            } else if p > from && p < to {
+                cuts.push((p, p));
+            }
+        }
+        cuts.push((to, to));
+        cuts.sort_unstable();
+        let mut at = from;
+        let go = std::cell::Cell::new(true);
+        let f = std::cell::RefCell::new(&mut f);
+        let visit = |a: usize, b: usize| {
+            go.set((*f.borrow_mut())(a, b));
+            go.get()
+        };
+        for (a, b) in cuts {
+            if a > at {
+                let p = self.s(2643, at, (a - at) as _) as *const u8;
+                if p.is_null() {
+                    return;
+                }
+                let base = at;
+                needle.each(
+                    std::slice::from_raw_parts(p, a - at),
+                    |x| visit(base + x, base + x + needle.len()),
+                    |x, y| {
+                        self.engine_matches(q, flags, base + x, base + y, visit);
+                        go.get()
+                    },
+                );
+            }
+            if go.get() && b > a.max(at) {
+                self.engine_matches(q, flags, a.max(at), b, visit);
+            }
+            if !go.get() {
+                return;
+            }
+            at = at.max(b);
+        }
+    }
+    /// The same with the editor's own search, which knows every kind.
+    unsafe fn engine_matches(
         &self,
         q: &[u8],
         flags: usize,
@@ -246,11 +353,152 @@ impl Doc {
                 break;
             }
             let b = self.get(2193);
-            if b <= a as usize || !f(a as usize, b) {
+            // The editor's search can go past the end of the range.
+            if b <= a as usize || b > to || !f(a as usize, b) {
                 break;
             }
             pos = b;
         }
+    }
+    /// Replace every match as one step to undo.
+    pub unsafe fn replace_all(&self, q: &[u8], flags: usize, with: &[u8]) -> usize {
+        let mut hits = vec![];
+        self.matches(q, flags, 0, self.get(2006), |a, b| {
+            hits.push((a as u32, b as u32));
+            true
+        });
+        self.swap(&hits, with);
+        hits.len()
+    }
+    /// Replace all of `hits`, which are in order and don't overlap. The replacement
+    /// must not add or remove lines.
+    unsafe fn swap(&self, hits: &[(u32, u32)], with: &[u8]) {
+        // One at a time keeps everything around them, but the editor does a lot of work
+        // for each. When there are very many, rewrite the text around them as well.
+        let many = hits.len() > MANY;
+        let grow = |n: usize| n as isize * with.len() as isize;
+        let moved = |p: usize| {
+            // Where a position ends up: after the replacement if it was inside of one.
+            let n = hits.partition_point(|h| (h.0 as usize) < p);
+            let gone: usize = hits[..n].iter().map(|h| (h.1 - h.0) as usize).sum();
+            let inside = n > 0 && hits[n - 1].1 as usize > p;
+            let p = if inside { hits[n - 1].1 as usize } else { p };
+            (p as isize - gone as isize + grow(n)) as usize
+        };
+        let keep = many.then(|| {
+            (
+                moved(self.get(2009)),
+                moved(self.get(2008)),
+                self.get(2152),
+                self.bookmarks(),
+            )
+        });
+        self.get(2078);
+        let mut out = vec![];
+        let mut shift = 0isize;
+        let mut i = 0;
+        while i < hits.len() {
+            let (a, mut b) = (hits[i].0 as usize, hits[i].1 as usize);
+            let mut j = i + 1;
+            while many && j < hits.len() && hits[j].0 as usize - b < NEAR && b - a < PIECE {
+                b = hits[j].1 as usize;
+                j += 1;
+            }
+            let at = |p: usize| (p as isize + shift) as usize;
+            if j == i + 1 {
+                self.put_bytes(at(a), at(b), with);
+            } else {
+                out.clear();
+                let p = self.s(2643, at(a), (b - a) as _) as *const u8;
+                let old = std::slice::from_raw_parts(p, b - a);
+                let mut from = 0;
+                for h in &hits[i..j] {
+                    out.extend_from_slice(&old[from..h.0 as usize - a]);
+                    out.extend_from_slice(with);
+                    from = h.1 as usize - a;
+                }
+                self.put_bytes(at(a), at(b), &out);
+            }
+            let gone: usize = hits[i..j].iter().map(|h| (h.1 - h.0) as usize).sum();
+            shift += grow(j - i) - gone as isize;
+            i = j;
+        }
+        if let Some((anchor, caret, top, marks)) = keep {
+            self.s(2045, 0, 0);
+            for l in marks {
+                self.s(2043, l, 0);
+            }
+            self.s(2026, anchor, 0);
+            self.s(2141, caret, 0);
+            self.s(2613, top, 0);
+        }
+        self.get(2079);
+    }
+    unsafe fn bookmarks(&self) -> Vec<usize> {
+        let mut out = vec![];
+        let mut line = self.s(2047, 0, 1);
+        while line >= 0 {
+            out.push(line as usize);
+            line = self.s(2047, line as usize + 1, 1);
+        }
+        out
+    }
+    /// Give every line the same ending: 0 for CR LF, 1 for CR and 2 for LF.
+    pub unsafe fn line_ends(&self, kind: usize) {
+        let with: &[u8] = [&b"\r\n"[..], b"\r", b"\n"][kind.min(2)];
+        let mut hits = vec![];
+        if self.get(2154) > MANY && self.get(2140) == 0 {
+            let len = self.get(2006);
+            let p = self.s(2643, 0, len as _) as *const u8;
+            let text = std::slice::from_raw_parts(p, len);
+            let mut i = 0;
+            while let Some(n) = scan::line_end(&text[i..]) {
+                let a = i + n;
+                i = a + 1 + text[a..].starts_with(b"\r\n") as usize;
+                if text[a..i] != *with {
+                    hits.push((a as u32, i as u32));
+                }
+            }
+        }
+        if hits.len() > MANY {
+            self.swap(&hits, with)
+        } else {
+            self.s(2029, kind, 0);
+        }
+    }
+    /// Capitals or small letters for a large plain selection. Returns false to leave
+    /// it to the editor.
+    pub unsafe fn change_case(&self, up: bool) -> bool {
+        let (a, b) = self.range();
+        if b - a < PIECE || self.get(2570) != 1 || self.get(2140) != 0 {
+            return false;
+        }
+        let mut text = self.slice(a, b);
+        if scan::ascii(&text) < text.len() {
+            return false;
+        }
+        let other = |c: &u8| {
+            if up {
+                c.is_ascii_lowercase()
+            } else {
+                c.is_ascii_uppercase()
+            }
+        };
+        let Some(first) = text.iter().position(other) else {
+            return true;
+        };
+        let last = text.iter().rposition(other).unwrap() + 1;
+        if up {
+            text.make_ascii_uppercase()
+        } else {
+            text.make_ascii_lowercase()
+        }
+        let (anchor, caret, top) = (self.get(2009), self.get(2008), self.get(2152));
+        self.put_bytes(a + first, a + last, &text[first..last]);
+        self.s(2026, anchor, 0);
+        self.s(2141, caret, 0);
+        self.s(2613, top, 0);
+        true
     }
     /// Light up the matching brace and other copies of the selected word.
     pub unsafe fn highlight(&self) {
@@ -355,12 +603,7 @@ impl App {
                 }
             }
             321 | 322 => {
-                let mut rows = vec![];
-                let mut line = d.s(2047, 0, 1);
-                while line >= 0 {
-                    rows.push(line as usize);
-                    line = d.s(2047, line as usize + 1, 1);
-                }
+                let rows = d.bookmarks();
                 if rows.is_empty() {
                     note("No bookmarked lines");
                 } else if id == 321 {
@@ -451,9 +694,15 @@ impl App {
                     return;
                 }
                 let mut n = 0;
+                // Calling the editor directly is quicker than sending a message to it.
+                type Call = unsafe extern "C" fn(isize, u32, usize, isize) -> isize;
+                let call: Option<Call> = transmute(d.s(2184, 0, 0));
+                let (Some(call), editor) = (call, d.s(2185, 0, 0)) else {
+                    return;
+                };
                 d.matches(&q, flags, 0, d.get(2006), |a, b| {
                     if id == 331 {
-                        d.s(2504, a, (b - a) as _);
+                        call(editor, 2504, a, (b - a) as _);
                     }
                     n += 1;
                     true
@@ -772,5 +1021,131 @@ mod tests {
         );
         assert!(digest(2, b"").unwrap().starts_with("e3b0c44298fc1c14"));
         assert_eq!(digest(3, b"").unwrap().len(), 128);
+    }
+}
+
+/// The fast ways have to give the same result as the editor's own.
+#[cfg(test)]
+mod fast {
+    use super::*;
+
+    unsafe fn blank() -> Doc {
+        let dll = std::env::current_dir()
+            .unwrap()
+            .join("vendor/Scintilla.dll");
+        assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
+        let h = CreateWindowExW(
+            0,
+            w("Scintilla").as_ptr(),
+            null(),
+            WS_POPUP,
+            0,
+            0,
+            800,
+            600,
+            null_mut(),
+            null_mut(),
+            GetModuleHandleW(null()),
+            null(),
+        );
+        assert!(!h.is_null());
+        let d = Doc::view(h, lang::plain());
+        d.s(2037, 65001, 0);
+        d
+    }
+    #[test]
+    fn same_matches() {
+        unsafe {
+            let doc = blank();
+            let mut dice = scan::Dice(99);
+            let mut some = 0;
+            for round in 0..4000 {
+                let odd = round % 3 > 0;
+                let text = dice.text(120, odd);
+                let q = dice.text(4, odd);
+                if q.is_empty() {
+                    continue;
+                }
+                doc.get(2004);
+                doc.s(2001, text.len(), text.as_ptr() as _);
+                // Typing somewhere splits the buffer there.
+                let place = |n: usize| doc.s(2417, n, 0) as usize;
+                let at = place(dice.roll(doc.get(2006) + 1));
+                doc.put(at, at, "a");
+                let len = doc.get(2006);
+                let mut ends = [0, len];
+                if round % 2 == 0 {
+                    ends = ends.map(|_| place(dice.roll(len + 1)));
+                    ends.sort();
+                }
+                let [from, to] = ends;
+                for flags in [0, 2, 4, 6] {
+                    let (mut fast, mut slow) = (vec![], vec![]);
+                    doc.matches(q.as_bytes(), flags, from, to, |a, b| {
+                        fast.push((a, b));
+                        true
+                    });
+                    doc.engine_matches(q.as_bytes(), flags, from, to, |a, b| {
+                        slow.push((a, b));
+                        true
+                    });
+                    assert_eq!(fast, slow, "{q:?} {flags} {from}..{to} in {text:?}");
+                    let first = doc.look(q.as_bytes(), flags, from, to);
+                    assert_eq!(first, slow.first().copied());
+                    some += slow.len();
+                }
+            }
+            assert!(some > 5000, "{some}");
+            DestroyWindow(doc.h);
+        }
+    }
+    #[test]
+    fn many_replacements() {
+        unsafe {
+            let doc = blank();
+            let line = "one two\r\nThree é two\ntwo\rfour\n";
+            let text = line.repeat(6000);
+            doc.s(2001, text.len(), text.as_ptr() as _);
+            doc.get(2175);
+            for l in [3, 7000, 23_000] {
+                doc.s(2043, l, 0);
+            }
+            let caret = 5000 * line.len() + line.find("four").unwrap();
+            let read = || String::from_utf8(doc.slice(0, doc.get(2006))).unwrap();
+            let next = |s: &str| {
+                let at = doc.get(2008);
+                doc.slice(at, at + s.len()) == s.as_bytes()
+            };
+            doc.s(2025, caret, 0);
+            assert_eq!(doc.replace_all(b"TWO", 0, b"number 2"), 18_000);
+            assert_eq!(read(), text.replace("two", "number 2"));
+            assert_eq!(doc.bookmarks(), [3, 7000, 23_000]);
+            assert!(next("four"));
+            doc.get(2176);
+            assert_eq!(read(), text);
+            assert_eq!(doc.get(2174), 0, "one step to undo");
+            for (kind, end) in [(2, "\n"), (0, "\r\n"), (1, "\r")] {
+                doc.s(2025, caret, 0);
+                doc.line_ends(kind);
+                let plain = text.replace("\r\n", "\n").replace('\r', "\n");
+                assert_eq!(read(), plain.replace('\n', end));
+                assert!(next("four"));
+                doc.get(2176);
+                assert_eq!(read(), text);
+            }
+            // Capitals for a large plain selection.
+            let plain = "Some Words 12\n".repeat(100_000);
+            doc.get(2004);
+            doc.s(2001, plain.len(), plain.as_ptr() as _);
+            doc.s(2160, 0, plain.len() as _);
+            assert!(doc.change_case(true));
+            assert_eq!(read(), plain.to_uppercase());
+            assert_eq!((doc.get(2143), doc.get(2145)), (0, plain.len()));
+            doc.get(2176);
+            assert_eq!(read(), plain);
+            doc.s(2160, 0, 100);
+            assert!(!doc.change_case(false));
+            DestroyWindow(doc.h);
+        }
     }
 }

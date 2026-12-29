@@ -1,13 +1,20 @@
 # Measure memory and processor use while idle, in use and after closing files.
 # Everything: .\benchmarks\memory.ps1
 # One case:   .\benchmarks\memory.ps1 -Case tabs
-param([ValidateSet('empty','code','tabs','large','log','utf16','folder','paged')][string]$Case,[int]$Rounds=5)
-$cases='empty','code','tabs','large','log','utf16','folder','paged'
+# One program, keeping the saved results of the others: .\benchmarks\memory.ps1 -Only Notepad
+param([ValidateSet('empty','one','code','tabs','large','log','utf16','folder','paged')][string]$Case,[int]$Rounds=5,[ValidateSet('SwiftPad','Notepad++','Notepad')][string]$Only)
+$cases='empty','one','code','tabs','large','log','utf16','folder','paged'
+# Windows Notepad opens one file per window and has no folder view.
+$single='empty','one','log','utf16','large'
 if(!$Case){
+ if($Only -eq 'Notepad'){$cases=$single}
  # Each case has its own processes, so they can run side by side.
- & "$PSScriptRoot\..\tests\run.ps1" -Exe dist/SwiftPad/SwiftPad.exe -Seconds 1800 -Tests ($cases|ForEach-Object{"benchmarks\memory.ps1 -Case $_ -Rounds $Rounds"})
+ & "$PSScriptRoot\..\tests\run.ps1" -Exe dist/SwiftPad/SwiftPad.exe -Seconds 1800 -Tests ($cases|ForEach-Object{"benchmarks\memory.ps1 -Case $_ -Rounds $Rounds$(if($Only){" -Only $Only"})"})
  if($LASTEXITCODE){exit 1}
- $cases|ForEach-Object{Import-Csv "$PSScriptRoot\..\target\memory-$_.csv"}|Export-Csv "$PSScriptRoot\results\memory.csv" -NoTypeInformation
+ $file="$PSScriptRoot\results\memory.csv"
+ $rows=@(if($Only){Import-Csv $file|Where-Object App -ne $Only})
+ $rows+=$cases|ForEach-Object{Import-Csv "$PSScriptRoot\..\target\memory-$_$Only.csv"}
+ $rows|Export-Csv $file -NoTypeInformation
  exit
 }
 . "$PSScriptRoot\..\tests\probe.ps1"
@@ -29,6 +36,12 @@ public class Mem{
  static double peak;static bool on;static Thread t;
  public static void Watch(Process p){peak=0;on=true;t=new Thread(()=>{while(on){try{peak=Math.Max(peak,Now(p)[0]);}catch{}Thread.Sleep(15);}});t.Start();}
  public static double Peak(){on=false;t.Join();return peak;}
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);
+ [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
+ [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr h);
+ // A standard dialog that belongs to this program.
+ public static IntPtr Dialog(int pid){IntPtr h=IntPtr.Zero;while((h=FindWindowEx(IntPtr.Zero,h,"#32770",null))!=IntPtr.Zero){uint id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h))return h;}return h;}
  public static void Focus(IntPtr h){uint a=GetCurrentThreadId(),b=GetWindowThreadProcessId(h,IntPtr.Zero);AttachThreadInput(a,b,true);SetFocus(h);AttachThreadInput(a,b,false);}
 }
 '@
@@ -38,6 +51,14 @@ $dir=Join-Path $work "memory-$Case"
 $copy=Join-Path $dir 'npp'
 if(!(Test-Path $copy)){Copy-Item (Split-Path $npp) $copy -Recurse;Remove-Item "$copy\config.xml","$copy\session.xml" -ErrorAction SilentlyContinue}
 $npp=Join-Path $copy 'notepad++.exe'
+# The classic Notepad, from a renamed copy. The original name opens the newer app,
+# which brings back the tabs someone left open, so it can't be tested safely.
+$classic="$work\classic\classic-notepad.exe"
+if(!(Test-Path $classic)){
+ [void][IO.Directory]::CreateDirectory((Split-Path $classic))
+ Get-ChildItem "$env:SystemRoot\System32\*-*\notepad.exe.mui"|ForEach-Object{$d="$work\classic\$($_.Directory.Name)";[void][IO.Directory]::CreateDirectory($d);Copy-Item $_ "$d\classic-notepad.exe.mui" -Force}
+ Copy-Item "$env:SystemRoot\System32\notepad.exe" $classic -Force
+}
 # Every file has its own length, so a check can tell the tabs apart.
 function New-Code($path,$lines,$n){
  $s=[Text.StringBuilder]::new("// needle$n`n")
@@ -46,6 +67,7 @@ function New-Code($path,$lines,$n){
 }
 $files=@();$open=@();$count=0
 switch($Case){
+ 'one'{$f="$dir\one.js";if(!(Test-Path $f)){New-Code $f 750 1};$files+=$f}
  'code'{1..10|ForEach-Object{$f="$dir\file$_.js";New-Code $f 750 $_;$files+=$f}}
  'tabs'{1..100|ForEach-Object{$f="$dir\f$_.js";New-Code $f 150 $_;$files+=$f}}
  'folder'{
@@ -92,9 +114,69 @@ function Measure-Peak([scriptblock]$step){[Mem]::Watch($p);try{. $step}finally{$
 # Notepad++ checks the whole text for word suggestions on every key press, which
 # takes over a minute in files this long, so type less there.
 $typed=if($Case -in 'log','utf16'){2}else{40}
+# The steps for Windows Notepad, which has a standard Windows text box.
+function Measure-Classic {
+ $app='Notepad';$start=@{FilePath=$classic;WorkingDirectory=$dir;PassThru=$true}
+ if($files){$start.ArgumentList="`"$($files[0])`""}
+ $p=Start-Process @start;[Mem]::Watch($p)
+ try{
+  try{$h=[Probe]::Opened($p.Id);Wait-Quiet}finally{$load=[Mem]::Peak()}
+  $e=[Probe]::Children($h,'Edit')[0];$n=[Probe]::S($e,14);$long=$n -gt 100
+  Test-Step ($n -ge $(if($Case -eq 'utf16'){60MB}elseif($files){$sizes[0]}else{0})) 'open the whole file'
+  [Mem]::Focus($e);Start-Sleep 3;$idle=[Mem]::Now($p)
+  $cpu=[Mem]::Busy($p);Start-Sleep 10;$cpu=([Mem]::Busy($p)-$cpu)/10
+  $v=[ordered]@{Case=$Case;App=$app;Round=$r;OpenMiB=[math]::Round($load,1);IdleMiB=[math]::Round($idle[0],1);IdleCommitMiB=[math]::Round($idle[1],1);IdleCpuMsPerS=[math]::Round($cpu,2)}
+  # It moves the whole text on every key press, which is slow in a 256 MiB file.
+  $typed=if($n -gt 1MB){2}else{40}
+  $v.TypeMiB=Measure-Peak {
+   [void][Probe]::S($e,0xB1,0,0)
+   foreach($line in 1..$typed){foreach($c in "let total = first + second * 3; // more text here.`r".ToCharArray()){[void][Probe]::PostMessage($e,258,[int]$c,1)};Start-Sleep -Milliseconds 40}
+   Wait-Quiet;Test-Step ([Probe]::S($e,14) -ge $n+$typed*48) "type $typed lines"
+  }
+  if($long){
+   $lines=[Probe]::S($e,0xBA)
+   $v.ScrollMiB=Measure-Peak {
+    foreach($i in 0..150){[void][Probe]::S($e,0xB6,0,[int]($lines*$i/150)-[int][Probe]::S($e,0xCE));Start-Sleep -Milliseconds 12};Wait-Quiet
+    Test-Step ([Probe]::S($e,0xCE) -gt $lines*.8) 'scroll to the end'
+   }
+   $v.SearchMiB=Measure-Peak {
+    # Find the word in the first line of the file, then the next one.
+    [void][Probe]::S($e,0xB1,0,0);[void][Probe]::S($e,0xB7);Test-Step ([Probe]::S($e,0xCE) -eq 0) 'go back to the top'
+    [void][Probe]::PostMessage($h,273,21,0);$box=0
+    foreach($i in 1..100){Start-Sleep -Milliseconds 50;$box=[Mem]::Dialog($p.Id);if($box -ne 0){break}}
+    Test-Step ($box -ne 0) 'open Find'
+    [void][Probe]::SetWindowText([Probe]::Children($box,'Edit')[0],'needle1')
+    # It remembers the last direction, so choose Down.
+    $down=[Probe]::Children($box,'Button')|Where-Object{[Mem]::GetDlgCtrlID($_) -eq 1057}
+    [void][Probe]::S($down,0xF5);Test-Step ([Probe]::S($down,0xF0) -eq 1) 'search down';Start-Sleep -Milliseconds 200
+    foreach($i in 1,2){[void][Probe]::PostMessage($box,273,1,0);Start-Sleep -Milliseconds 300;Wait-Quiet}
+    Test-Step ([Probe]::S($e,0xCE) -gt $lines*.8) 'find the word in the last line'
+    [void][Probe]::PostMessage($box,273,2,0)
+   }
+  }
+  if($Case -eq 'log'){
+   $v.SaveMiB=Measure-Peak {[void][Probe]::PostMessage($h,273,3,0);Start-Sleep 1;Wait-Quiet;Test-Step ([Probe]::S($e,0xB8) -eq 0 -and (Get-Item $files[0]).Length -ge $sizes[0]+90) 'save the file'}
+  }
+  $v.UseMiB=($v.TypeMiB,$v.ScrollMiB,$v.SearchMiB,$v.SaveMiB|Measure-Object -Maximum).Maximum
+  Start-Sleep 5;$v.RestMiB=[math]::Round([Mem]::Now($p)[0],1)
+  # Mark the text as saved, then choose New.
+  [void][Probe]::S($e,0xB9,0);[void][Probe]::PostMessage($h,273,1,0);Start-Sleep 1;Wait-Quiet;Start-Sleep 3
+  Test-Step ([Probe]::S($e,14) -eq 0) 'close the file'
+  $v.ClosedMiB=[math]::Round([Mem]::Now($p)[0],1)
+  [pscustomobject]$v
+ }finally{if(!$p.HasExited){$p.Kill();$p.WaitForExit()}}
+}
 $rows=@()
 foreach($r in 0..$Rounds){
- foreach($exe in $(if($r%2){$swift,$npp}else{$npp,$swift})){
+ $order=$(if($r%2){$swift,$npp,$classic}else{$classic,$npp,$swift})
+ foreach($exe in $order){
+  if($Only -and $Only -ne $(if($exe -eq $swift){'SwiftPad'}elseif($exe -eq $npp){'Notepad++'}else{'Notepad'})){continue}
+  if($exe -eq $classic){
+   if($Case -notin $single){continue}
+   if($Case -eq 'log'){Copy-Item $f $files[0] -Force}
+   $row=Measure-Classic;$row|ConvertTo-Json -Compress;if($r){$rows+=$row}
+   continue
+  }
   $sp=$exe -eq $swift
   # Only SwiftPad can open a huge file one page at a time.
   if($Case -eq 'paged' -and !$sp){continue}
@@ -161,4 +243,4 @@ foreach($r in 0..$Rounds){
   }finally{if(!$p.HasExited){$p.Kill();$p.WaitForExit()}}
  }
 }
-$rows|Select-Object Case,App,Round,OpenMiB,IdleMiB,IdleCommitMiB,IdleCpuMsPerS,TabsMiB,TypeMiB,ScrollMiB,SearchMiB,SaveMiB,DoubleMiB,UndoMiB,UseMiB,RestMiB,ClosedMiB|Export-Csv "$root\target\memory-$Case.csv" -NoTypeInformation
+$rows|Select-Object Case,App,Round,OpenMiB,IdleMiB,IdleCommitMiB,IdleCpuMsPerS,TabsMiB,TypeMiB,ScrollMiB,SearchMiB,SaveMiB,DoubleMiB,UndoMiB,UseMiB,RestMiB,ClosedMiB|Export-Csv "$root\target\memory-$Case$Only.csv" -NoTypeInformation

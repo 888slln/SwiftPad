@@ -90,7 +90,7 @@ Times run from launch until everything is loaded and ready. Measured with SwiftP
 
 ### Memory
 
-With everyday files, SwiftPad 0.6.1 uses 3 to 12 MiB and Notepad++ uses 32 to 40 MiB, as shown in Task Manager. SwiftPad also used less with every large file tested.
+With everyday files, SwiftPad 0.6.1 uses 3 to 12 MiB and Notepad++ uses 32 to 40 MiB, as shown in Task Manager. SwiftPad also used less with every large file tested. The classic Windows Notepad is lighter still with one small file, at 2.3 MiB against 4.6 MiB, but it needs 1.8 to 2.7 times as much as SwiftPad for large ones.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 

@@ -16,7 +16,7 @@ public class Probe {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,string s); public static bool SetWindowText(IntPtr h,string s){return SendMessage(h,12,IntPtr.Zero,s)!=IntPtr.Zero;}
  public static long S(IntPtr h,int m,int a=0,int b=0){return SendMessage(h,m,(IntPtr)a,(IntPtr)b).ToInt64();}
  public static string Class(IntPtr h){var b=new StringBuilder(128);GetClassName(h,b,128);return b.ToString();}
- public static IntPtr Window(int pid){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&(Class(h)=="SwiftPadWindow"||Class(h)=="Notepad++")){found=h;return false;}return true;},IntPtr.Zero);return found;}
+ public static IntPtr Window(int pid){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&(Class(h)=="SwiftPadWindow"||Class(h)=="Notepad++"||Class(h)=="Notepad")){found=h;return false;}return true;},IntPtr.Zero);return found;}
  // Wait for a program's window, so slow or busy computers don't fail a test.
  public static IntPtr Opened(int pid){var w=Stopwatch.StartNew();bool late=false;while(w.ElapsedMilliseconds<20000){IntPtr h=Window(pid);if(h!=IntPtr.Zero){S(h,0);if(late){Thread.Sleep(400);S(h,0);}return h;}late=true;Thread.Sleep(20);}throw new Exception("The window did not open");}
  public static IntPtr[] Children(IntPtr h,string name){var l=new List<IntPtr>();EnumChildWindows(h,(c,p)=>{if(IsWindowVisible(c)&&(name==""||Class(c)==name))l.Add(c);return true;},IntPtr.Zero);return l.ToArray();}

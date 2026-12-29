@@ -32,7 +32,7 @@ SwiftPad is a native Windows editor in the spirit of Notepad++. It has the every
 
 SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the ZIP's SHA-256 hash so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
 
-To uninstall, delete the SwiftPad folder and `%LOCALAPPDATA%\SwiftPad`, which holds its settings and backups.
+To uninstall, delete the SwiftPad folder and `%LOCALAPPDATA%\SwiftPad`, which holds its settings and backups. If you set up text files in Windows, remove that first in Settings > Text files in Windows.
 
 ## What it does
 
@@ -90,7 +90,7 @@ Times run from launch until everything is loaded and ready. Measured with SwiftP
 
 ### Memory
 
-With everyday files, SwiftPad 0.6 uses 3 to 19 MiB and Notepad++ uses 29 to 37 MiB, as shown in Task Manager. Editing a 256 MiB file is the exception: SwiftPad needs more memory there, with a peak of 508 MiB against 298 MiB.
+With everyday files, SwiftPad 0.6.1 uses 3 to 12 MiB and Notepad++ uses 32 to 40 MiB, as shown in Task Manager. SwiftPad also used less with every large file tested.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 

@@ -206,7 +206,7 @@ impl Doc {
         }
         let bytes = self.slice(start, end);
         let Ok(text) = std::str::from_utf8(&bytes) else {
-            note("This text is not valid UTF-8");
+            note("This only works with valid UTF-8 text");
             return;
         };
         let eol = ["\r\n", "\r", "\n"][self.get(2030).min(2)];

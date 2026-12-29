@@ -8,7 +8,7 @@ Once the application is approved, this applies to every signed release:
 
 ## What gets signed
 
-Only `SwiftPad.exe`, built by [GitHub Actions](https://github.com/888slln/SwiftPad/actions) from the source code in this repository. `Scintilla.dll` and `Lexilla.dll` come from another open source project and won't be signed with this certificate. [Building](building.md#the-editing-engine) explains where they come from and the one change made to Scintilla.
+Only `SwiftPad.exe`, built by [GitHub Actions](https://github.com/888slln/SwiftPad/actions) from the source code in this repository. `Scintilla.dll` and `Lexilla.dll` come from another open source project and won't be signed with this certificate. [Building](building.md#the-editing-engine) explains where they come from and the changes made to Scintilla.
 
 ## Team
 

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="280" viewBox="0 0 820 280" font-family="-apple-system,'Segoe UI',system-ui,sans-serif" font-size="13" role="img" aria-label="Memory with large files">
+<text x="0" y="18" font-size="17" font-weight="600" fill="#191919">Memory with large files</text>
+<text x="0" y="39" fill="#666666">The most memory used while editing, scrolling and searching. Shorter is better.</text>
+<rect x="122" y="55" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="139" y="65" fill="#191919">SwiftPad</text><rect x="214" y="55" width="11" height="11" rx="2" fill="#8c8c8c"/><text x="231" y="65" fill="#191919">Notepad++</text>
+<line x1="122.5" y1="84" x2="122.5" y2="246" stroke="#e7e7e7"/><text x="122.5" y="266" text-anchor="middle" font-size="12" fill="#666666">0</text>
+<line x1="277.5" y1="84" x2="277.5" y2="246" stroke="#e7e7e7"/><text x="277.5" y="266" text-anchor="middle" font-size="12" fill="#666666">100 MiB</text>
+<line x1="432.5" y1="84" x2="432.5" y2="246" stroke="#e7e7e7"/><text x="432.5" y="266" text-anchor="middle" font-size="12" fill="#666666">200 MiB</text>
+<line x1="587.5" y1="84" x2="587.5" y2="246" stroke="#e7e7e7"/><text x="587.5" y="266" text-anchor="middle" font-size="12" fill="#666666">300 MiB</text>
+<line x1="742.5" y1="84" x2="742.5" y2="246" stroke="#e7e7e7"/><text x="742.5" y="266" text-anchor="middle" font-size="12" fill="#666666">400 MiB</text>
+<text x="110" y="115" text-anchor="end" fill="#191919">64 MiB log</text>
+<path d="M123 93h110a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-110z" fill="#6a4ce2"/><text x="244" y="106" font-weight="600" fill="#191919">73.6 MiB</text>
+<path d="M123 112h264a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-264z" fill="#8c8c8c"/><text x="398" y="125" font-weight="400" fill="#191919">173 MiB</text>
+<text x="110" y="169" text-anchor="end" fill="#191919">120 MiB UTF-16</text>
+<path d="M123 147h105a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-105z" fill="#6a4ce2"/><text x="239" y="160" font-weight="600" fill="#191919">70.1 MiB</text>
+<path d="M123 166h431a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-431z" fill="#8c8c8c"/><text x="565" y="179" font-weight="400" fill="#191919">280 MiB</text>
+<text x="110" y="223" text-anchor="end" fill="#191919">256 MiB file</text>
+<path d="M123 201h412a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-412z" fill="#6a4ce2"/><text x="546" y="214" font-weight="600" fill="#191919">268 MiB</text>
+<path d="M123 220h467a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-467z" fill="#8c8c8c"/><text x="601" y="233" font-weight="400" fill="#191919">304 MiB</text>
+</svg>

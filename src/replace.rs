@@ -203,7 +203,7 @@ fn apply(files: &[PathBuf], q: &Query, with: &str, store: &Path) -> Report {
     let mut r = Report::default();
     if let Err(e) = fs::create_dir_all(store) {
         r.failed
-            .push(format!("No safety copies could be made: {e}"));
+            .push(format!("SwiftPad couldn't make safety copies: {e}"));
         return r;
     }
     for (i, path) in files.iter().enumerate() {
@@ -364,7 +364,7 @@ impl App {
         let missed = plan.missed.load(Ordering::Relaxed);
         if missed > 0 {
             text += &format!(
-                "\n\n{} could not be read or is over 128 MB, and will be skipped.",
+                "\n\nAlso skipped: {} over 128 MiB or not readable.",
                 plural(missed, "item")
             );
         }

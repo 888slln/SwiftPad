@@ -32,6 +32,10 @@ pub fn recording() -> bool {
 pub fn recorded() -> bool {
     TAPE.with(|v| !v.borrow().steps.is_empty())
 }
+/// Whether this only says that an editor has drawn itself.
+pub unsafe fn painted(p: isize) -> bool {
+    p != 0 && (*(p as *const Notice)).code == 2013
+}
 pub unsafe fn notify(h: HWND, p: isize) {
     if p == 0 {
         return;
@@ -299,13 +303,13 @@ impl Backup {
                 self.files.push((d.h as usize, path, lock, 0));
                 self.files.len() - 1
             };
-            let data = d.bytes();
+            let data = d.text()?;
             use std::hash::{DefaultHasher, Hash, Hasher};
             let mut hash = DefaultHasher::new();
             data.hash(&mut hash);
             let digest = hash.finish();
             if self.files[idx].3 != digest {
-                save(&self.files[idx].1, &data, Encoding::Utf8)?;
+                save(&self.files[idx].1, data, Encoding::Utf8)?;
                 self.files[idx].3 = digest;
             }
         }

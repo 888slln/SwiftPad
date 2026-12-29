@@ -28,34 +28,40 @@ SwiftPad 0.5, with both programs measured in the same session.
 
 ## Memory while idle and in use
 
-SwiftPad 0.6. These are the numbers Task Manager shows for each program.
+SwiftPad 0.6.1. These are the numbers Task Manager shows for each program.
 
 <!-- memory -->
 
 | Open | SwiftPad idle | in use | after closing | Notepad++ idle | in use | after closing |
 |---|---:|---:|---:|---:|---:|---:|
-| Empty window | 4.0 MiB | 4.1 MiB | 4.1 MiB | 28.6 MiB | 28.8 MiB | 28.9 MiB |
-| 10 code files | 5.2 MiB | 5.7 MiB | 2.5 MiB | 29.7 MiB | 31.0 MiB | 28.1 MiB |
-| 100 code files | 17.9 MiB | 18.5 MiB | 3.6 MiB | 35.7 MiB | 37.4 MiB | 29.3 MiB |
-| 10,000-file folder | 3.4 MiB | 3.5 MiB | 3.5 MiB | 30.8 MiB | 30.9 MiB | 30.9 MiB |
-| 256 MiB file | 267 MiB | 508 MiB | 2.1 MiB | 298 MiB | 298 MiB | 25.1 MiB |
+| Empty window | 4.0 MiB | 4.1 MiB | 4.1 MiB | 32.6 MiB | 32.9 MiB | 32.9 MiB |
+| 10 code files | 4.6 MiB | 5.0 MiB | 2.4 MiB | 33.7 MiB | 35.0 MiB | 32.3 MiB |
+| 100 code files | 11.2 MiB | 11.4 MiB | 3.5 MiB | 37.8 MiB | 39.3 MiB | 31.5 MiB |
+| 10,000-file folder | 3.3 MiB | 3.4 MiB | 3.4 MiB | 32.8 MiB | 32.9 MiB | 32.9 MiB |
+| 64 MiB log | 72.7 MiB | 73.6 MiB | 2.0 MiB | 173 MiB | 173 MiB | 31.5 MiB |
+| 120 MiB UTF-16 | 67.8 MiB | 70.1 MiB | 2.1 MiB | 280 MiB | 280 MiB | 31.7 MiB |
+| 256 MiB file | 267 MiB | 268 MiB | 2.0 MiB | 304 MiB | 304 MiB | 31.1 MiB |
 
 <!-- /memory -->
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/memory-use-dark.svg"><img src="images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 
-- **Everyday files:** SwiftPad used 3 to 19 MiB and Notepad++ used 29 to 37 MiB. Typing, scrolling, searching and changing tabs added less than 2 MiB.
-- **Very large files:** loading 256 MiB took less memory in SwiftPad, but editing took more. SwiftPad peaked at 508 MiB when typing started, then settled at 330 MiB. Notepad++ stayed at 298 MiB.
-- **One page at a time:** a 1 GiB file used 6.1 MiB in SwiftPad's default view, which loads only the current page.
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/memory-big-dark.svg"><img src="images/memory-big-light.svg" alt="Bar chart of the most memory used with large files"></picture>
+
+- **Everyday files:** SwiftPad used 3 to 12 MiB and Notepad++ used 32 to 40 MiB. Typing, scrolling, searching and changing tabs added less than 1 MiB in SwiftPad.
+- **Very large files:** SwiftPad needs little more than the text itself. Editing a 256 MiB file took 268 MiB, down from 508 MiB in SwiftPad 0.6.0.
+- **Highlighting:** Notepad++ keeps style information for the log and the UTF-16 file, which takes as much memory as the text. SwiftPad shows files over 8 MiB without syntax colours, which is a large part of the difference there.
+- **A huge edit:** doubling the text of the 64 MiB log peaked at 267 MiB in SwiftPad and 475 MiB in Notepad++.
+- **One page at a time:** a 1 GiB file used 6.0 MiB in SwiftPad's default view, which loads only the current page.
 - **After closing files:** both programs gave most of the memory for large files back to Windows.
-- **Idle processor use:** both averaged less than 1% of one processor core.
+- **Idle processor use:** SwiftPad used 1.2 to 2.9 ms per second and Notepad++ used 5.1 to 6.5 ms. Both are well under 1% of one processor core.
 
 ### How memory was measured
 
-- **Steps:** open the files, wait until the program settles, leave it idle for 10 seconds, show every tab, type 40 lines, scroll to the end, search the whole file, wait 5 seconds, then close everything. The script checks that each step worked. An empty window and the folder only had the typing step.
+- **Steps:** open the files, wait until the program settles, leave it idle for 10 seconds, show every tab, type 40 lines, scroll to the end, search the whole file, wait 5 seconds, then close everything. The script checks that each step worked. An empty window and the folder only had the typing step. The log was also saved. In the log and the UTF-16 file only two lines were typed, because Notepad++ took over a minute to handle more.
 - **In use:** the highest reading during those steps, checked about every 15 ms.
 - **Runs:** one warm-up, then five measured runs of each program, alternating which went first. The table shows medians. The cases ran side by side on a hidden desktop.
-- **Files:** the 10 code files are about 100 KB of JavaScript each, and the 100 code files about 20 KB each. SwiftPad loaded the 256 MiB file in full.
+- **Files:** the 10 code files are about 100 KB of JavaScript each, and the 100 code files about 20 KB each. The log has 1.3 million short lines. SwiftPad loaded the 256 MiB file in full.
 - **Notepad++:** the portable version with default settings and its bundled plugins.
 - **Why the speed table shows more:** it uses the full working set, which includes Windows files shared with other programs. These numbers leave that out.
 
@@ -84,6 +90,7 @@ Each comparison ran two SwiftPad versions side by side in its own session. Compa
 | 0.3 → 0.4 | 56.8 → 58.8 ms | 156.0 → 158.9 ms | 59.2 → 65.8 ms |
 | 0.4 → 0.5 | 48.7 → 49.9 ms | 149.3 → 148.7 ms | 54.1 → 56.2 ms |
 | 0.5 → 0.6 | 48.9 → 49.5 ms | 165.7 → 165.4 ms | 59.6 → 57.8 ms |
+| 0.6 → 0.6.1 | 49.2 → 49.9 ms | 152.1 → 136.7 ms | 51.9 → 52.8 ms |
 
 ## Run them yourself
 

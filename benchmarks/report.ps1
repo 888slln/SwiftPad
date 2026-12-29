@@ -55,7 +55,7 @@ $r=Get-Rows $files SwiftMem NppMem
 Write-Chart 'memory' 'Memory with a file open' 'Working set shortly after loading. Shorter is better.' $r (Get-Top $r 250) 250 {param($v)'{0:n0} MiB' -f $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
 # Memory while idle, in use and after closing everything.
 $all=@(Import-Csv benchmarks/results/memory.csv)
-$cases=[ordered]@{empty='Empty window';code='10 code files';tabs='100 code files';folder='10,000-file folder';large='256 MiB file'}
+$cases=[ordered]@{empty='Empty window';code='10 code files';tabs='100 code files';folder='10,000-file folder';log='64 MiB log';utf16='120 MiB UTF-16';large='256 MiB file'}
 $data=foreach($c in $cases.Keys){
  $d=[ordered]@{Case=$c;Name=$cases[$c]}
  foreach($f in 'Idle','Use','Closed'){$d["Swift$f"]=Get-Median $c SwiftPad "${f}MiB";$d["Npp$f"]=Get-Median $c 'Notepad++' "${f}MiB"}
@@ -69,8 +69,14 @@ $new=[regex]::Replace($text,'(?s)(<!-- memory -->\n).*?(\n<!-- /memory -->)',{pa
 [IO.File]::WriteAllText("$PWD/docs/benchmarks.md",$new)
 $r=Get-Rows ('empty','code','tabs','folder') SwiftUse NppUse
 Write-Chart 'memory-use' 'Memory in everyday use' 'The most memory used while typing, scrolling, searching and switching tabs. Shorter is better.' $r (Get-Top $r 10) 10 {param($v)Format-Memory $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
+$r=Get-Rows ('log','utf16','large') SwiftUse NppUse
+Write-Chart 'memory-big' 'Memory with large files' 'The most memory used while editing, scrolling and searching. Shorter is better.' $r (Get-Top $r 100) 100 {param($v)Format-Memory $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
 $table
 $use
+'Highest while opening:'
+$cases.Keys|ForEach-Object{'{0,-10} {1} and {2}' -f $_,(Format-Memory (Get-Median $_ SwiftPad OpenMiB)),(Format-Memory (Get-Median $_ 'Notepad++' OpenMiB))}
+'Saving, doubling the text and undoing that, in the log:'
+'SaveMiB','DoubleMiB','UndoMiB'|ForEach-Object{'{0,-10} {1} and {2}' -f $_,(Format-Memory (Get-Median log SwiftPad $_)),(Format-Memory (Get-Median log 'Notepad++' $_))}
 'Idle processor use in ms per second:'
-$all|Group-Object Case,App|ForEach-Object{'{0,-20} {1,5:n1}' -f $_.Name,($_.Group|Measure-Object IdleCpuMsPerS -Average).Average}
+$all|Group-Object Case,App|ForEach-Object{'{0,-20} {1,6:n2}' -f $_.Name,(Get-Median $_.Group[0].Case $_.Group[0].App IdleCpuMsPerS)}
 'One page of a 1 GiB file: '+(Format-Memory (Get-Median paged SwiftPad IdleMiB))

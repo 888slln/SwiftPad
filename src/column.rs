@@ -151,7 +151,7 @@ impl App {
         let end = d.s(2136, last, 0) as usize;
         let bytes = d.slice(start, end);
         let Ok(text) = std::str::from_utf8(&bytes) else {
-            note("This text is not valid UTF-8");
+            note("This only works with valid UTF-8 text");
             return;
         };
         let mut out = String::with_capacity(text.len() + spans.len() * 4);

@@ -1,6 +1,6 @@
 # SwiftPad guide
 
-SwiftPad is a portable text editor for 64-bit Windows. Extract the ZIP, keep the files together and run `SwiftPad.exe`. It keeps settings, recent files and sessions in `%LOCALAPPDATA%\SwiftPad`. To remove SwiftPad, delete both folders.
+SwiftPad is a portable text editor for 64-bit Windows. Extract the ZIP, keep the files together and run `SwiftPad.exe`. It keeps settings, recent files and sessions in `%LOCALAPPDATA%\SwiftPad`. To remove SwiftPad, delete both folders. If you set up text files in Windows, remove that first in Settings > Text files in Windows.
 
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
@@ -20,6 +20,8 @@ SwiftPad is a portable text editor for 64-bit Windows. Extract the ZIP, keep the
 - **Theme:** the sun or moon at the far right switches it. SwiftPad starts dark.
 
 Settings has the editor font and size, tab width, spaces for tabs, auto-indent, word suggestions, bracket closing and reopening the last session.
+
+**Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with and gives the text files it opens their own icon. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
 
 ## Open and navigate
 
@@ -61,8 +63,8 @@ Open a folder, then press Ctrl+Shift+H. Find all lists the matching files with t
 
 SwiftPad shows files over 128 MiB one page at a time, about 1 MiB each. Alt+Left and Alt+Right change the page, and Ctrl+J jumps to one. Line numbers, undo, selections and Find apply to the current page. A very long line can continue on the next page.
 
-- **Edit one page (UTF-8 only):** choose File > Large file > Enable editing this UTF-8 page. Save or undo your edits before you change pages. Saving writes a complete new copy before it replaces the original, so you need enough free disk space for one. If another program has changed the file, SwiftPad cancels the save.
-- **Edit the whole file:** choose File > Large file > Load entire file for editing, or run `SwiftPad.exe --full "D:\logs\example.txt"`. This works up to 2 GB. The window doesn't respond until the file has loaded, and UTF-16 files need extra memory. You also need this for Save as and for changing the encoding.
+- **Edit one page (UTF-8 only):** choose File > Large file > Edit this page. Save or undo your edits before you change pages. Saving writes a complete new copy before it replaces the original, so you need enough free disk space for one. If another program has changed the file, SwiftPad cancels the save.
+- **Edit the whole file:** choose File > Large file > Load whole file, or run `SwiftPad.exe --full "D:\logs\example.txt"`. This works up to 2 GB. The window doesn't respond until the file has loaded. You also need this for Save as and for changing the encoding.
 
 Files over 8 MiB are shown without syntax colours.
 

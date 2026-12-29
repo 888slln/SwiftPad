@@ -340,7 +340,7 @@ pub unsafe fn print_to(
 }
 #[cfg(test)]
 #[test]
-#[ignore = "Requires the Microsoft Print to PDF printer"]
+#[ignore = "needs the Microsoft Print to PDF printer"]
 fn prints_to_pdf() {
     unsafe {
         let dll = std::env::current_dir()

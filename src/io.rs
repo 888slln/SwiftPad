@@ -77,7 +77,9 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
         len
     };
     if n > 2_000_000_000 {
-        return Err(io::Error::other("Full editing is limited to 2 GB."));
+        return Err(io::Error::other(
+            "Files over 2 GB can only be opened one page at a time.",
+        ));
     }
     let mut bytes = Vec::new();
     bytes
@@ -86,7 +88,9 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
     f.seek(SeekFrom::Start(start))?;
     f.take(n).read_to_end(&mut bytes)?;
     if bytes.len() != n as usize {
-        return Err(io::Error::other("File changed while reading."));
+        return Err(io::Error::other(
+            "The file changed while it was being read. Try again.",
+        ));
     }
     if start > 0 && wide {
         bytes.splice(..0, header);
@@ -99,7 +103,9 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
     {
         let be = bytes[0] == 254;
         if bytes.len() % 2 != 0 {
-            return Err(io::Error::other("Incomplete UTF-16 character"));
+            return Err(io::Error::other(
+                "The file ends in the middle of a UTF-16 character.",
+            ));
         }
         let units = bytes[2..]
             .chunks_exact(2)
@@ -138,6 +144,69 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
         len,
         stamp,
     })
+}
+/// Decodes UTF-16 a piece at a time, so a big file never needs a second copy.
+pub struct Utf16 {
+    be: bool,
+    odd: Option<u8>,
+    high: Option<u16>,
+}
+impl Utf16 {
+    pub fn new(be: bool) -> Self {
+        Self {
+            be,
+            odd: None,
+            high: None,
+        }
+    }
+    pub fn encoding(&self) -> Encoding {
+        if self.be {
+            Encoding::Be
+        } else {
+            Encoding::Le
+        }
+    }
+    pub fn decode(&mut self, mut b: &[u8], last: bool, out: &mut String) -> io::Result<()> {
+        let be = self.be;
+        let unit = |a: u8, b: u8| {
+            if be {
+                u16::from_be_bytes([a, b])
+            } else {
+                u16::from_le_bytes([a, b])
+            }
+        };
+        let mut first = [self.high.take(), None];
+        if let (Some(a), Some((&c, rest))) = (self.odd, b.split_first()) {
+            first[1] = Some(unit(a, c));
+            self.odd = None;
+            b = rest;
+        }
+        let pairs = b.chunks_exact(2);
+        if let [a] = pairs.remainder() {
+            self.odd = Some(*a);
+        }
+        let units = first
+            .into_iter()
+            .flatten()
+            .chain(pairs.map(|v| unit(v[0], v[1])));
+        let mut chars = char::decode_utf16(units).peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                Ok(c) => out.push(c),
+                // The other half of this character is in the next piece.
+                Err(e) if !last && e.unpaired_surrogate() < 0xdc00 && chars.peek().is_none() => {
+                    self.high = Some(e.unpaired_surrogate())
+                }
+                Err(_) => return Err(io::Error::other("This isn't valid UTF-16 text.")),
+            }
+        }
+        if last && self.odd.is_some() {
+            return Err(io::Error::other(
+                "The file ends in the middle of a UTF-16 character.",
+            ));
+        }
+        Ok(())
+    }
 }
 fn code_page() -> u32 {
     // Windows can be set to use UTF-8 here, which would not be a legacy page.
@@ -189,7 +258,7 @@ pub fn save(path: &Path, b: &[u8], enc: Encoding) -> io::Result<()> {
 fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     if path.is_symlink() {
         return Err(io::Error::other(
-            "Open the link target directly or use Save As.",
+            "This is a symbolic link. Open the original file, or use Save as.",
         ));
     }
     let tmp = path.with_file_name(format!(
@@ -236,7 +305,7 @@ fn encode(f: &mut File, b: &[u8], enc: Encoding) -> io::Result<()> {
         let text = std::str::from_utf8(b).map_err(io::Error::other)?;
         let out = to_ansi(text).ok_or_else(|| {
             io::Error::other(
-                "Some characters do not exist in ANSI. Choose Encoding > UTF-8, then save again.",
+                "ANSI can't store some of the characters in this file. Choose Encoding > UTF-8, then save again.",
             )
         })?;
         f.write_all(&out)
@@ -261,7 +330,7 @@ pub fn replace_page(
         let m = std::fs::metadata(path)?;
         if m.len() != len || m.modified()? != stamp || range.end > len || range.start > range.end {
             return Err(io::Error::other(
-                "File changed. Save cancelled to protect other edits.",
+                "Another program changed this file, so SwiftPad didn't save over it.",
             ));
         }
         Ok(())
@@ -376,6 +445,30 @@ mod tests {
         assert!(replace_page(&p, 6..9, t, 14, b"oops", Encoding::Utf8).is_err());
         assert_eq!(fs::read(&p).unwrap(), b"beforeNEW!after");
         fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn utf16_in_pieces() {
+        let text = "a😀b\r\né漢🚀".repeat(3);
+        for be in [false, true] {
+            let raw: Vec<u8> = text
+                .encode_utf16()
+                .flat_map(|u| if be { u.to_be_bytes() } else { u.to_le_bytes() })
+                .collect();
+            for size in 1..9 {
+                let (mut w, mut out) = (Utf16::new(be), String::new());
+                let n = raw.chunks(size).count();
+                for (i, b) in raw.chunks(size).enumerate() {
+                    w.decode(b, i + 1 == n, &mut out).unwrap();
+                }
+                assert_eq!(out, text);
+            }
+        }
+        let bad = |b: &[u8]| {
+            Utf16::new(false)
+                .decode(b, true, &mut String::new())
+                .is_err()
+        };
+        assert!(bad(&[0x3d, 0xd8]) && bad(&[0x3d, 0xd8, 65, 0]) && bad(&[0, 0xde]) && bad(&[65]));
     }
     #[test]
     fn page_unicode() {

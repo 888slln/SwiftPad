@@ -1137,7 +1137,7 @@ impl App {
     unsafe fn build_outline(&mut self) {
         let d = self.d();
         let (found, about) = if d.page.is_some() || d.get(2006) > MOST {
-            (vec![], "File is too large to list")
+            (vec![], "This file is too large to list")
         } else {
             match symbols(d.lang.name, &d.slice(0, d.get(2006))) {
                 None => (vec![], "Nothing to list in this language"),

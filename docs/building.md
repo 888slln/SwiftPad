@@ -46,4 +46,13 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 
 ## The editing engine
 
-`vendor/Lexilla.dll` comes from the official [SciTE archive](https://www.scintilla.org/wscite570.zip). `vendor/Scintilla.dll` is Scintilla 5.7.0 rebuilt with one change, a faster scan for line breaks. `tools/build-engine.ps1` downloads the original source, checks its hash, applies the change and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
+`vendor/Lexilla.dll` comes from the official [SciTE archive](https://www.scintilla.org/wscite570.zip). `vendor/Scintilla.dll` is Scintilla 5.7.0 with the changes in [`tools/engine.patch`](../tools/engine.patch):
+
+- A faster scan for line breaks.
+- Large text buffers grow in place, so the text is never copied to make room.
+- Styles, keyboard shortcuts and control character names are shared between tabs until one of them changes.
+- Hidden tabs keep no drawing data.
+
+`tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
+
+`tests/engine.c` checks the changed engine against the original. It makes the same random edits in both and stops at the first difference. The top of the file shows how to run it.

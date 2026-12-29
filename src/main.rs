@@ -13,6 +13,7 @@ mod plugin;
 mod prefs;
 mod replace;
 mod sheet;
+mod shell;
 mod view;
 use io::*;
 use sheet::Tone;
@@ -144,8 +145,8 @@ unsafe fn menu(_h: HWND) {
     let recent = CreatePopupMenu();
     let large = build(
         &[
-            (45, "Enable editing this UTF-8 page"),
-            (18, "Load entire file for editing"),
+            (45, "Edit this page"),
+            (18, "Load whole file"),
             sep,
             (46, "Jump to page…\tCtrl+J"),
             (16, "Previous page\tAlt+Left"),
@@ -159,7 +160,7 @@ unsafe fn menu(_h: HWND) {
         &[
             (31, "Windows (CR LF)"),
             (32, "Unix (LF)"),
-            (33, "Macintosh (CR)"),
+            (33, "Old Mac (CR)"),
         ],
         &[],
     );
@@ -168,7 +169,7 @@ unsafe fn menu(_h: HWND) {
             (2341, "UPPERCASE\tCtrl+Shift+U"),
             (2340, "lowercase\tCtrl+U"),
             (319, "Title Case"),
-            (320, "iNVERT cASE"),
+            (320, "Invert case"),
         ],
         &[],
     );
@@ -335,10 +336,10 @@ unsafe fn menu(_h: HWND) {
             (9, "Next tab\tCtrl+Tab"),
             (377, "Previous tab\tCtrl+Shift+Tab"),
             sep,
-            (375, "Follow file changes (tail)"),
+            (375, "Follow file changes"),
             (370, "Always on top"),
             (371, "Full screen\tF11"),
-            (15, "Switch light / dark"),
+            (15, "Switch between light and dark"),
         ],
         &[
             (394, "ANSI"),
@@ -361,6 +362,8 @@ unsafe fn menu(_h: HWND) {
             sep,
             (388, "Reopen last session at startup"),
             (56, "Keep crash backups…"),
+            sep,
+            (509, "Text files in Windows…"),
         ],
         &[
             (339, "Document summary"),
@@ -371,11 +374,11 @@ unsafe fn menu(_h: HWND) {
             (343, "Copy SHA-512"),
         ],
         &[
-            (51, "Start / stop recording\tCtrl+Shift+R"),
+            (51, "Start or stop recording\tCtrl+Shift+R"),
             (52, "Play once\tCtrl+Shift+P"),
             (53, "Play ten times"),
         ],
-        &[(64, "Load trusted x64 command DLL…")],
+        &[(64, "Load plugin…")],
         &[(41, "About SwiftPad")],
     ];
     let bar = CreatePopupMenu();
@@ -414,6 +417,7 @@ struct Ui {
     noted: Option<std::time::Instant>,
 }
 thread_local! {static UI:RefCell<Ui>=RefCell::new(Ui::default());}
+thread_local! {static PACE:std::cell::Cell<u8>=const{std::cell::Cell::new(8)};}
 fn px(i: i32) -> i32 {
     i * chrome::DPI.get() / 96
 }
@@ -451,7 +455,28 @@ unsafe fn size(h: HWND) -> (i32, i32) {
     GetClientRect(h, &mut a);
     (a.right, a.bottom)
 }
+/// WM_SYSTIMER, which Windows uses to blink the caret.
+const BLINK: u32 = 0x118;
+/// The window updates every 65 ms while something is happening and for half a
+/// second afterwards, then twice a second.
+unsafe fn stir(h: HWND) {
+    if PACE.replace(8) == 0 {
+        SetTimer(h, 1, 65, None);
+    }
+}
+unsafe fn settle(h: HWND) {
+    let pace = PACE.get();
+    PACE.set(pace.saturating_sub(1));
+    if pace == 1 {
+        SetTimer(h, 1, 500, None);
+    }
+}
 unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
+    // A blinking caret only causes timers and painting.
+    let quiet = m == WM_NOTIFY && InSendMessageEx(null()) == ISMEX_NOSEND && features::painted(b);
+    if !quiet && !matches!(m, WM_TIMER | WM_PAINT | WM_ERASEBKGND) {
+        stir(h)
+    }
     match m {
         WM_NCCALCSIZE if a != 0 => {
             if IsZoomed(h) != 0 {
@@ -837,13 +862,6 @@ impl Doc {
         self.syntax();
         self.theme();
     }
-    unsafe fn bytes(&self) -> Vec<u8> {
-        let n = self.get(2006);
-        let mut b = vec![0u8; n + 1];
-        self.s(2182, n + 1, b.as_mut_ptr() as _);
-        b.truncate(n);
-        b
-    }
 }
 struct App {
     h: HWND,
@@ -865,7 +883,7 @@ struct App {
     map_look: (isize, &'static str, bool, i32),
     full: Option<(isize, RECT, bool)>,
     top: bool,
-    beat: u8,
+    looked: std::time::Instant,
     outline: outline::Outline,
     plan: Option<replace::Plan>,
     work: Option<mpsc::Receiver<replace::Report>>,
@@ -1355,7 +1373,7 @@ impl App {
     unsafe fn save_copy(&self) {
         let d = self.d();
         if d.page.is_some() {
-            return prefs::note("Load the entire file first");
+            return prefs::note("Load the whole file first");
         }
         let name = d.name().trim_start_matches("● ").to_owned();
         let Some(p) = dialog(self.h, true, &name).into_iter().next() else {
@@ -1365,7 +1383,7 @@ impl App {
             self.taken(&p);
             return;
         }
-        match save(&p, &d.bytes(), d.enc) {
+        match d.text().and_then(|b| save(&p, b, d.enc)) {
             Ok(()) => prefs::note(format!("Saved a copy to {}", p.display())),
             Err(e) => sheet::tell(
                 self.h,
@@ -1477,7 +1495,7 @@ impl App {
             400..=499 if id - 400 < lang::LANGS.len() => {
                 let d = &mut self.docs[self.i];
                 if d.page.is_some() || d.get(2006) > 8 * 1024 * 1024 {
-                    prefs::note("Large files are shown without colouring");
+                    prefs::note("Files over 8 MiB are shown without syntax colours");
                 } else {
                     d.picked = true;
                     d.set_lang(&lang::LANGS[id - 400]);
@@ -1749,8 +1767,8 @@ impl App {
         InvalidateRect(self.list, null(), 1);
     }
     unsafe fn tick(&mut self) {
-        self.beat = self.beat.wrapping_add(1);
-        if self.beat % 8 == 0 {
+        if self.looked.elapsed().as_millis() >= 450 {
+            self.looked = std::time::Instant::now();
             self.check_disk(true);
         }
         if self.backups {
@@ -2397,6 +2415,7 @@ impl App {
             }
             501 => self.jump_symbol(),
             508 => self.undo_replace(),
+            509 => shell::ask(self.h),
             38 | 102 | 105..=109 | 301..=308 | 346..=393 | 400..=499 => self.extra(id, arg),
             41 => {
                 sheet::about(self.h);
@@ -2577,6 +2596,13 @@ impl App {
 fn main() {
     unsafe {
         let mut paths = std::env::args_os().skip(1).peekable();
+        if let Some(on) = paths.peek().and_then(|p| match p.to_str() {
+            Some("--register") => Some(true),
+            Some("--unregister") => Some(false),
+            _ => None,
+        }) {
+            std::process::exit(shell::register(on).is_err() as i32)
+        }
         let early = paths
             .peek()
             .and_then(|p| std::path::absolute(p).ok())
@@ -2746,7 +2772,7 @@ fn main() {
             map_look: (0, "", false, 0),
             full: None,
             top: false,
-            beat: 0,
+            looked: std::time::Instant::now(),
             outline: Default::default(),
             plan: None,
             work: None,
@@ -2785,10 +2811,16 @@ fn main() {
         SetTimer(h, 1, 65, None);
         let mut msg = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            if !matches!(msg.message, WM_TIMER | WM_PAINT | BLINK) {
+                stir(h)
+            }
             match msg.message {
                 CMD => a.command(msg.wParam, msg.lParam),
                 m if (m == WM_TIMER && msg.wParam == 1 || m == WM_APP + 2) && msg.hwnd == h => {
-                    a.tick()
+                    a.tick();
+                    if msg.message == WM_TIMER {
+                        settle(h)
+                    }
                 }
                 WM_KEYDOWN | WM_SYSKEYDOWN if a.key(msg.wParam) => {}
                 WM_DROPFILES => {

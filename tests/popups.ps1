@@ -40,6 +40,9 @@ try{
  Send-Action 346;$w=Wait-For 'print did not open' {$x=[Pop]::Find($p.Id,'SwiftPadPopup');if($x -ne 0){$x}}
  Assert-Popup ([Pop]::Text($w) -in 'Print','No printer found') 'the print window opens'
  Send-Key $w 27;Wait-Closed
+ Send-Action 509;$w=Get-Popup 'Text files in Windows'
+ Assert-Popup ((Get-Part $w 6) -and [Pop]::Text((Get-Part $w 2)) -eq 'Cancel') 'the text file setup asks first'
+ Send-Key $w 27;Wait-Closed
  $at=47+65536*14;[void][Probe]::PostMessage($h,513,1,$at);[void](Get-Menu);Start-Sleep -Milliseconds 500
  $p.Refresh();$busy=$p.TotalProcessorTime.TotalMilliseconds;Start-Sleep -Milliseconds 1000;$p.Refresh()
  Assert-Popup ($p.TotalProcessorTime.TotalMilliseconds-$busy -lt 100) 'an open menu does no work'

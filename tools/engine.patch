@@ -1,0 +1,770 @@
+diff --git a/src/CellBuffer.cxx b/src/CellBuffer.cxx
+index 3f10294..caa0ff6 100644
+--- a/src/CellBuffer.cxx
++++ b/src/CellBuffer.cxx
+@@ -5,6 +5,8 @@
+ // Copyright 1998-2001 by Neil Hodgson <neilh@scintilla.org>
+ // The License.txt file describes the conditions under which this software may be distributed.
+ 
++#include <emmintrin.h>
++
+ #include <cstddef>
+ #include <cstdlib>
+ #include <cstdint>
+@@ -911,7 +913,23 @@ void CellBuffer::BasicInsertString(Sci::Position position, const char *s, Sci::P
+ 		}
+ 
+ 		do {
+-			// skip to line end
++			// SwiftPad: skip 16 bytes at a time while there is no CR or LF.
++			// The last byte and Unicode line ends are left to the code below.
++			if (utf8LineEnds != LineEndType::Unicode) {
++				while (end - ptr >= 16) {
++					const __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i *>(ptr));
++					const unsigned breaks = _mm_movemask_epi8(_mm_or_si128(
++						_mm_cmpeq_epi8(v, _mm_set1_epi8(13)),
++						_mm_cmpeq_epi8(v, _mm_set1_epi8(10))));
++					if (breaks) {
++						ptr += __builtin_ctz(breaks);
++						break;
++					}
++					ptr += 16;
++				}
++				if (ptr == end)
++					break;
++			}
+ 			ch = *ptr++;
+ 			uint8_t type;
+ 			while ((type = eolTable[ch]) == 0 && ptr < end) {
+diff --git a/src/EditView.cxx b/src/EditView.cxx
+index 4efede1..8b83d04 100644
+--- a/src/EditView.cxx
++++ b/src/EditView.cxx
+@@ -2753,7 +2753,7 @@ Sci::Position EditView::FormatRange(bool draw, CharacterRangeFull chrg, Rectangl
+ 	}
+ 	// White background for the line numbers if PrintOption::ScreenColours isn't used
+ 	if (colourMode != PrintOption::ScreenColours) {
+-		vsPrint.styles[StyleLineNumber].back = white;
++		vsPrint.styles.Edit(StyleLineNumber).back = white;
+ 	}
+ 
+ 	// Printing uses different margins, so reset screen margins
+diff --git a/src/Editor.cxx b/src/Editor.cxx
+index 44edf00..1f7ad8e 100644
+--- a/src/Editor.cxx
++++ b/src/Editor.cxx
+@@ -6049,31 +6049,31 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 	vs.EnsureStyle(wParam);
+ 	switch (iMessage) {
+ 	case Message::StyleSetFore:
+-		vs.styles[wParam].fore = ColourRGBA::FromIpRGB(lParam);
++		vs.styles.Edit(wParam).fore = ColourRGBA::FromIpRGB(lParam);
+ 		break;
+ 	case Message::StyleSetBack:
+-		vs.styles[wParam].back = ColourRGBA::FromIpRGB(lParam);
++		vs.styles.Edit(wParam).back = ColourRGBA::FromIpRGB(lParam);
+ 		break;
+ 	case Message::StyleSetBold:
+-		vs.styles[wParam].weight = lParam != 0 ? FontWeight::Bold : FontWeight::Normal;
++		vs.styles.Edit(wParam).weight = lParam != 0 ? FontWeight::Bold : FontWeight::Normal;
+ 		break;
+ 	case Message::StyleSetWeight:
+-		vs.styles[wParam].weight = static_cast<FontWeight>(lParam);
++		vs.styles.Edit(wParam).weight = static_cast<FontWeight>(lParam);
+ 		break;
+ 	case Message::StyleSetStretch:
+-		vs.styles[wParam].stretch = static_cast<FontStretch>(lParam);
++		vs.styles.Edit(wParam).stretch = static_cast<FontStretch>(lParam);
+ 		break;
+ 	case Message::StyleSetItalic:
+-		vs.styles[wParam].italic = lParam != 0;
++		vs.styles.Edit(wParam).italic = lParam != 0;
+ 		break;
+ 	case Message::StyleSetEOLFilled:
+-		vs.styles[wParam].eolFilled = lParam != 0;
++		vs.styles.Edit(wParam).eolFilled = lParam != 0;
+ 		break;
+ 	case Message::StyleSetSize:
+-		vs.styles[wParam].size = static_cast<int>(lParam * FontSizeMultiplier);
++		vs.styles.Edit(wParam).size = static_cast<int>(lParam * FontSizeMultiplier);
+ 		break;
+ 	case Message::StyleSetSizeFractional:
+-		vs.styles[wParam].size = static_cast<int>(lParam);
++		vs.styles.Edit(wParam).size = static_cast<int>(lParam);
+ 		break;
+ 	case Message::StyleSetFont:
+ 		if (lParam != 0) {
+@@ -6081,21 +6081,21 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 		}
+ 		break;
+ 	case Message::StyleSetUnderline:
+-		vs.styles[wParam].underline = lParam != 0;
++		vs.styles.Edit(wParam).underline = lParam != 0;
+ 		break;
+ 	case Message::StyleSetCase:
+-		vs.styles[wParam].caseForce = static_cast<Style::CaseForce>(lParam);
++		vs.styles.Edit(wParam).caseForce = static_cast<Style::CaseForce>(lParam);
+ 		break;
+ 	case Message::StyleSetCharacterSet:
+-		vs.styles[wParam].characterSet = static_cast<CharacterSet>(lParam);
++		vs.styles.Edit(wParam).characterSet = static_cast<CharacterSet>(lParam);
+ 		pdoc->SetCaseFolder(nullptr);
+ 		break;
+ 	case Message::StyleSetVisible:
+-		vs.styles[wParam].visible = lParam != 0;
++		vs.styles.Edit(wParam).visible = lParam != 0;
+ 		break;
+ 	case Message::StyleSetInvisibleRepresentation: {
+ 		const char *utf8 = ConstCharPtrFromSPtr(lParam);
+-		char *rep = vs.styles[wParam].invisibleRepresentation;
++		char *rep = vs.styles.Edit(wParam).invisibleRepresentation;
+ 		const int classified = UTF8Classify(utf8);
+ 		if (!(classified & UTF8MaskInvalid)) {
+ 			// valid UTF-8
+@@ -6107,13 +6107,13 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 		break;
+ 	}
+ 	case Message::StyleSetChangeable:
+-		vs.styles[wParam].changeable = lParam != 0;
++		vs.styles.Edit(wParam).changeable = lParam != 0;
+ 		break;
+ 	case Message::StyleSetHotSpot:
+-		vs.styles[wParam].hotspot = lParam != 0;
++		vs.styles.Edit(wParam).hotspot = lParam != 0;
+ 		break;
+ 	case Message::StyleSetCheckMonospaced:
+-		vs.styles[wParam].checkMonospaced = lParam != 0;
++		vs.styles.Edit(wParam).checkMonospaced = lParam != 0;
+ 		break;
+ 	default:
+ 		break;
+diff --git a/src/KeyMap.cxx b/src/KeyMap.cxx
+index b935b36..7ce76f9 100644
+--- a/src/KeyMap.cxx
++++ b/src/KeyMap.cxx
+@@ -29,28 +29,38 @@ using namespace Scintilla;
+ using namespace Scintilla::Internal;
+ 
+ KeyMap::KeyMap() {
+-	for (int i = 0; static_cast<int>(MapDefault[i].key); i++) {
+-		AssignCmdKey(MapDefault[i].key,
+-			MapDefault[i].modifiers,
+-			MapDefault[i].msg);
++	static const std::shared_ptr<Map> defaults = [] {
++		std::shared_ptr<Map> map = std::make_shared<Map>();
++		for (int i = 0; static_cast<int>(MapDefault[i].key); i++) {
++			(*map)[KeyModifiers(MapDefault[i].key, MapDefault[i].modifiers)] = MapDefault[i].msg;
++		}
++		return map;
++	}();
++	kmap = defaults;
++}
++
++KeyMap::Map &KeyMap::Own() {
++	if (kmap.use_count() > 1) {
++		kmap = std::make_shared<Map>(*kmap);
+ 	}
++	return *kmap;
+ }
+ 
+-void KeyMap::Clear() noexcept {
+-	kmap.clear();
++void KeyMap::Clear() {
++	Own().clear();
+ }
+ 
+ void KeyMap::AssignCmdKey(Keys key, KeyMod modifiers, Message msg) {
+-	kmap[KeyModifiers(key, modifiers)] = msg;
++	Own()[KeyModifiers(key, modifiers)] = msg;
+ }
+ 
+ Message KeyMap::Find(Keys key, KeyMod modifiers) const {
+-	std::map<KeyModifiers, Message>::const_iterator it = kmap.find(KeyModifiers(key, modifiers));
+-	return (it == kmap.end()) ? static_cast<Message>(0) : it->second;
++	std::map<KeyModifiers, Message>::const_iterator it = kmap->find(KeyModifiers(key, modifiers));
++	return (it == kmap->end()) ? static_cast<Message>(0) : it->second;
+ }
+ 
+ const std::map<KeyModifiers, Message> &KeyMap::GetKeyMap() const noexcept {
+-	return kmap;
++	return *kmap;
+ }
+ 
+ #if PLAT_GTK_MACOSX
+diff --git a/src/KeyMap.h b/src/KeyMap.h
+index 4afe2ba..7ac372c 100644
+--- a/src/KeyMap.h
++++ b/src/KeyMap.h
+@@ -44,12 +44,14 @@ public:
+ /**
+  */
+ class KeyMap {
+-	std::map<KeyModifiers, Scintilla::Message> kmap;
++	using Map = std::map<KeyModifiers, Scintilla::Message>;
++	std::shared_ptr<Map> kmap;	// SwiftPad: shared by all editors until changed
++	Map &Own();
+ 	static const KeyToCommand MapDefault[];
+ 
+ public:
+ 	KeyMap();
+-	void Clear() noexcept;
++	void Clear();
+ 	void AssignCmdKey(Scintilla::Keys key, Scintilla::KeyMod modifiers, Scintilla::Message msg);
+ 	Scintilla::Message Find(Scintilla::Keys key, Scintilla::KeyMod modifiers) const;	// 0 returned on failure
+ 	const std::map<KeyModifiers, Scintilla::Message> &GetKeyMap() const noexcept;
+diff --git a/src/PositionCache.cxx b/src/PositionCache.cxx
+index 409c785..ba4b208 100644
+--- a/src/PositionCache.cxx
++++ b/src/PositionCache.cxx
+@@ -745,10 +745,17 @@ void Hexits(char *hexits, int ch) noexcept {
+ 
+ }
+ 
++MapRepresentation &SpecialRepresentations::Own() {
++	if (shared.use_count() > 1) {
++		shared = std::make_shared<MapRepresentation>(*shared);
++	}
++	return *shared;
++}
++
+ void SpecialRepresentations::SetRepresentation(std::string_view charBytes, std::string_view value) {
+ 	if ((charBytes.length() <= 4) && (value.length() <= Representation::maxLength)) {
+ 		const unsigned int key = KeyFromString(charBytes);
+-		const bool inserted = mapReprs.insert_or_assign(key, Representation(value)).second;
++		const bool inserted = Own().insert_or_assign(key, Representation(value)).second;
+ 		if (inserted) {
+ 			// New entry so increment for first byte
+ 			const unsigned char ucStart = charBytes.empty() ? 0 : charBytes[0];
+@@ -764,6 +771,7 @@ void SpecialRepresentations::SetRepresentation(std::string_view charBytes, std::
+ void SpecialRepresentations::SetRepresentationAppearance(std::string_view charBytes, RepresentationAppearance appearance) {
+ 	if (charBytes.length() <= 4) {
+ 		const unsigned int key = KeyFromString(charBytes);
++		MapRepresentation &mapReprs = Own();
+ 		const MapRepresentation::iterator it = mapReprs.find(key);
+ 		if (it == mapReprs.end()) {
+ 			// Not present so fail
+@@ -776,6 +784,7 @@ void SpecialRepresentations::SetRepresentationAppearance(std::string_view charBy
+ void SpecialRepresentations::SetRepresentationColour(std::string_view charBytes, ColourRGBA colour) {
+ 	if (charBytes.length() <= 4) {
+ 		const unsigned int key = KeyFromString(charBytes);
++		MapRepresentation &mapReprs = Own();
+ 		const MapRepresentation::iterator it = mapReprs.find(key);
+ 		if (it == mapReprs.end()) {
+ 			// Not present so fail
+@@ -789,6 +798,7 @@ void SpecialRepresentations::SetRepresentationColour(std::string_view charBytes,
+ void SpecialRepresentations::ClearRepresentation(std::string_view charBytes) {
+ 	if (charBytes.length() <= 4) {
+ 		const unsigned int key = KeyFromString(charBytes);
++		MapRepresentation &mapReprs = Own();
+ 		const MapRepresentation::iterator it = mapReprs.find(key);
+ 		if (it != mapReprs.end()) {
+ 			mapReprs.erase(it);
+@@ -809,8 +819,8 @@ const Representation *SpecialRepresentations::GetRepresentation(std::string_view
+ 	if (key > maxKey) {
+ 		return nullptr;
+ 	}
+-	const MapRepresentation::const_iterator it = mapReprs.find(key);
+-	if (it != mapReprs.end()) {
++	const MapRepresentation::const_iterator it = shared->find(key);
++	if (it != shared->end()) {
+ 		return &(it->second);
+ 	}
+ 	return nullptr;
+@@ -827,7 +837,7 @@ const Representation *SpecialRepresentations::RepresentationFromCharacter(std::s
+ }
+ 
+ void SpecialRepresentations::Clear() {
+-	mapReprs.clear();
++	shared = std::make_shared<MapRepresentation>();
+ 	constexpr unsigned short none = 0;
+ 	std::fill(startByteHasReprs, std::end(startByteHasReprs), none);
+ 	maxKey = 0;
+@@ -835,6 +845,12 @@ void SpecialRepresentations::Clear() {
+ }
+ 
+ void SpecialRepresentations::SetDefaultRepresentations(int dbcsCodePage) {
++	static std::map<int, SpecialRepresentations> defaults;
++	const std::map<int, SpecialRepresentations>::const_iterator known = defaults.find(dbcsCodePage);
++	if (known != defaults.end()) {
++		*this = known->second;
++		return;
++	}
+ 	Clear();
+ 
+ 	// C0 control set
+@@ -868,6 +884,7 @@ void SpecialRepresentations::SetDefaultRepresentations(int dbcsCodePage) {
+ 			}
+ 		}
+ 	}
++	defaults[dbcsCodePage] = *this;
+ }
+ 
+ void BreakFinder::Insert(Sci::Position val) {
+@@ -1067,7 +1084,8 @@ public:
+ };
+ 
+ class PositionCache : public IPositionCache {
+-	std::vector<PositionCacheEntry> pces{ positionCacheDefaultSize };
++	size_t entries = positionCacheDefaultSize;
++	std::vector<PositionCacheEntry> pces;	// SwiftPad: empty until something is measured
+ 	std::mutex mutex;
+ 	uint16_t clock = 1;
+ 	bool allClear = true;
+@@ -1156,22 +1174,18 @@ void PositionCacheEntry::ResetClock() noexcept {
+ PositionCache::PositionCache() = default;
+ 
+ void PositionCache::Clear() noexcept {
+-	if (!allClear) {
+-		for (PositionCacheEntry &pce : pces) {
+-			pce.Clear();
+-		}
+-	}
++	std::vector<PositionCacheEntry>().swap(pces);
+ 	clock = 1;
+ 	allClear = true;
+ }
+ 
+ void PositionCache::SetSize(size_t size_) {
+ 	Clear();
+-	pces.resize(size_);
++	entries = size_;
+ }
+ 
+ size_t PositionCache::GetSize() const noexcept {
+-	return pces.size();
++	return entries;
+ }
+ 
+ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, unsigned int styleNumber,
+@@ -1188,22 +1202,25 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
+ 	}
+ 
+ 	constexpr size_t maxCachedLength = 40;
+-	size_t probe = pces.size();	// Out of bounds
+-	if ((!pces.empty()) && (sv.length() < maxCachedLength)) {
++	size_t probe = entries;	// Out of bounds
++	if ((entries != 0) && (sv.length() < maxCachedLength)) {
+ 		// Only store short strings in the cache so it doesn't churn with
+ 		// long comments with only a single comment.
+ 
+ 		// Two way associative: try two probe positions.
+ 		const size_t hashValue = PositionCacheEntry::Hash(styleNumber, unicode, sv);
+-		probe = hashValue % pces.size();
++		probe = hashValue % entries;
+ 		std::unique_lock<std::mutex> guard(mutex, std::defer_lock);
+ 		if (needsLocking) {
+ 			guard.lock();
+ 		}
++		if (pces.empty()) {
++			pces.resize(entries);
++		}
+ 		if (pces[probe].Retrieve(styleNumber, unicode, sv, positions)) {
+ 			return;
+ 		}
+-		const size_t probe2 = (hashValue * 37) % pces.size();
++		const size_t probe2 = (hashValue * 37) % entries;
+ 		if (pces[probe2].Retrieve(styleNumber, unicode, sv, positions)) {
+ 			return;
+ 		}
+@@ -1219,7 +1236,7 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
+ 	} else {
+ 		surface->MeasureWidths(fontStyle, sv, positions);
+ 	}
+-	if (probe < pces.size()) {
++	if (probe < entries) {
+ 		// Store into cache
+ 		std::unique_lock<std::mutex> guard(mutex, std::defer_lock);
+ 		if (needsLocking) {
+diff --git a/src/PositionCache.h b/src/PositionCache.h
+index 26432fb..170ee2a 100644
+--- a/src/PositionCache.h
++++ b/src/PositionCache.h
+@@ -221,7 +221,8 @@ const char *ControlCharacterString(unsigned char ch) noexcept;
+ void Hexits(char *hexits, int ch) noexcept;
+ 
+ class SpecialRepresentations {
+-	MapRepresentation mapReprs;
++	std::shared_ptr<MapRepresentation> shared = std::make_shared<MapRepresentation>();	// SwiftPad: shared by all editors until changed
++	MapRepresentation &Own();
+ 	unsigned short startByteHasReprs[byteValues] {};
+ 	unsigned int maxKey = 0;
+ 	bool crlf = false;
+diff --git b/src/Room.h b/src/Room.h
+new file mode 100644
+index 0000000..4c0631e
+--- /dev/null
++++ b/src/Room.h
+@@ -0,0 +1,144 @@
++/** @file Room.h
++ ** Storage for SplitVector, added for SwiftPad.
++ ** Small buffers live on the heap. Large ones reserve a range of addresses and
++ ** commit memory as they grow, so growing never makes a second copy.
++ ** Windows only gives pages real memory once they are written to.
++ **/
++
++#ifndef ROOM_H
++#define ROOM_H
++
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++
++namespace Scintilla::Internal {
++
++/// Storage for plain values.
++template <typename T>
++class FlatRoom {
++	static constexpr size_t large = 1024 * 1024;
++	static constexpr size_t granule = 64 * 1024;
++	static constexpr size_t addressRange = size_t{4} << 30;
++	T *memory = nullptr;
++	size_t count = 0;
++	size_t committed = 0;	// Bytes, only for large buffers
++	size_t reserved = 0;	// Bytes, 0 when on the heap
++
++	static constexpr size_t RoundUp(size_t bytes) noexcept {
++		return (bytes + granule - 1) / granule * granule;
++	}
++	static void Release(T *p, size_t reservedBytes) noexcept {
++		if (reservedBytes)
++			::VirtualFree(p, 0, MEM_RELEASE);
++		else
++			std::free(p);
++	}
++	void Adopt(T *p, size_t committed_, size_t reserved_) noexcept {
++		if (count)
++			std::memcpy(p, memory, count * sizeof(T));
++		Release(memory, reserved);
++		memory = p;
++		committed = committed_;
++		reserved = reserved_;
++	}
++public:
++	FlatRoom() noexcept = default;
++	FlatRoom(const FlatRoom &) = delete;
++	FlatRoom &operator=(const FlatRoom &) = delete;
++	FlatRoom(FlatRoom &&other) noexcept {
++		Swap(other);
++	}
++	FlatRoom &operator=(FlatRoom &&other) noexcept {
++		if (this != &other) {
++			Clear();
++			Swap(other);
++		}
++		return *this;
++	}
++	~FlatRoom() {
++		Release(memory, reserved);
++	}
++	void Swap(FlatRoom &other) noexcept {
++		std::swap(memory, other.memory);
++		std::swap(count, other.count);
++		std::swap(committed, other.committed);
++		std::swap(reserved, other.reserved);
++	}
++	void Clear() noexcept {
++		Release(memory, reserved);
++		memory = nullptr;
++		count = committed = reserved = 0;
++	}
++	/// Extend to newCount elements, with the new ones zero.
++	void Grow(size_t newCount) {
++		if (newCount <= count)
++			return;
++		if (newCount > SIZE_MAX / sizeof(T) / 4)
++			throw std::bad_alloc();
++		const size_t bytes = newCount * sizeof(T);
++		if (bytes < large) {
++			T *p = static_cast<T *>(std::calloc(newCount, sizeof(T)));
++			if (!p)
++				throw std::bad_alloc();
++			Adopt(p, 0, 0);
++		} else if (bytes > committed) {
++			const size_t wanted = RoundUp(bytes);
++			if (wanted <= reserved) {
++				if (!::VirtualAlloc(reinterpret_cast<char *>(memory) + committed, wanted - committed, MEM_COMMIT, PAGE_READWRITE))
++					throw std::bad_alloc();
++				committed = wanted;
++			} else {
++				const size_t range = std::max(addressRange, wanted * 2);
++				void *p = ::VirtualAlloc(nullptr, range, MEM_RESERVE, PAGE_READWRITE);
++				if (!p)
++					throw std::bad_alloc();
++				if (!::VirtualAlloc(p, wanted, MEM_COMMIT, PAGE_READWRITE)) {
++					::VirtualFree(p, 0, MEM_RELEASE);
++					throw std::bad_alloc();
++				}
++				Adopt(static_cast<T *>(p), wanted, range);
++			}
++		}
++		count = newCount;
++	}
++	[[nodiscard]] bool InPlace() const noexcept { return reserved != 0; }
++	[[nodiscard]] size_t size() const noexcept { return count; }
++	[[nodiscard]] T *data() noexcept { return memory; }
++	[[nodiscard]] const T *data() const noexcept { return memory; }
++	T &operator[](size_t i) noexcept { return memory[i]; }
++	const T &operator[](size_t i) const noexcept { return memory[i]; }
++};
++
++/// Storage for values that own something, such as unique_ptr.
++template <typename T>
++class ObjectRoom {
++	std::vector<T> items;
++public:
++	void Clear() {
++		items.clear();
++		items.shrink_to_fit();
++	}
++	void Grow(size_t newCount) {
++		// Reserve first so resize allocates exactly the amount wanted.
++		items.reserve(newCount);
++		items.resize(newCount);
++	}
++	[[nodiscard]] bool InPlace() const noexcept { return false; }
++	[[nodiscard]] size_t size() const noexcept { return items.size(); }
++	[[nodiscard]] T *data() noexcept { return items.data(); }
++	[[nodiscard]] const T *data() const noexcept { return items.data(); }
++	T &operator[](size_t i) noexcept { return items[i]; }
++	const T &operator[](size_t i) const noexcept { return items[i]; }
++};
++
++template <typename T>
++using Room = std::conditional_t<std::is_trivially_copyable_v<T>, FlatRoom<T>, ObjectRoom<T>>;
++
++}
++
++#endif
+diff --git a/src/ScintillaBase.cxx b/src/ScintillaBase.cxx
+index 9f5cb3a..6693485 100644
+--- a/src/ScintillaBase.cxx
++++ b/src/ScintillaBase.cxx
+@@ -1025,13 +1025,13 @@ sptr_t ScintillaBase::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 
+ 	case Message::CallTipSetBack:
+ 		ct.colourBG = ColourRGBA::FromIpRGB(SPtrFromUPtr(wParam));
+-		vs.styles[StyleCallTip].back = ct.colourBG;
++		vs.styles.Edit(StyleCallTip).back = ct.colourBG;
+ 		InvalidateStyleRedraw();
+ 		break;
+ 
+ 	case Message::CallTipSetFore:
+ 		ct.colourUnSel = ColourRGBA::FromIpRGB(SPtrFromUPtr(wParam));
+-		vs.styles[StyleCallTip].fore = ct.colourUnSel;
++		vs.styles.Edit(StyleCallTip).fore = ct.colourUnSel;
+ 		InvalidateStyleRedraw();
+ 		break;
+ 
+diff --git a/src/SplitVector.h b/src/SplitVector.h
+index 40980b5..6906396 100644
+--- a/src/SplitVector.h
++++ b/src/SplitVector.h
+@@ -9,19 +9,32 @@
+ #ifndef SPLITVECTOR_H
+ #define SPLITVECTOR_H
+ 
++#include <cstdlib>
++#include <cstring>
++#include <cstdint>
++#include <new>
++#include <type_traits>
++#include <utility>
++#include <vector>
++#include <algorithm>
++
++#include "Room.h"
++
+ namespace Scintilla::Internal {
+ 
+ template <typename T>
+ class SplitVector {
+ 	static constexpr size_t growthPortion = 6;
+ 	static constexpr size_t initialGrowSize = 8;
++	static constexpr size_t firstGrowInPlace = 1024 * 1024 / sizeof(T);
+ protected:
+-	std::vector<T> body;
++	Room<T> body;
+ 	T empty;	/// Returned as the result of out-of-bounds access.
+ 	ptrdiff_t lengthBody = 0;
+ 	ptrdiff_t part1Length = 0;
+ 	ptrdiff_t gapLength = 0;	/// invariant: gapLength == body.size() - lengthBody
+ 	size_t growSize = initialGrowSize;
++	size_t growInPlace = firstGrowInPlace;
+ 
+ 	/// Move the gap to a particular position so that insertion and
+ 	/// deletion at that point will not require much copying and
+@@ -58,17 +71,23 @@ protected:
+ 		if (gapLength < insertionLength) {
+ 			while (growSize < (body.size() / growthPortion))
+ 				growSize *= 2;
+-			ReAllocate(body.size() + insertionLength + growSize);
++			size_t extra = growSize;
++			if (body.InPlace() && growInPlace < growSize) {
++				// Growing is cheap here, so start with a small gap.
++				extra = growInPlace;
++				growInPlace *= 2;
++			}
++			ReAllocate(body.size() + insertionLength + extra);
+ 		}
+ 	}
+ 
+ 	void Init() {
+-		body.clear();
+-		body.shrink_to_fit();
++		body.Clear();
+ 		lengthBody = 0;
+ 		part1Length = 0;
+ 		gapLength = 0;
+ 		growSize = initialGrowSize;
++		growInPlace = firstGrowInPlace;
+ 	}
+ 
+ public:
+@@ -92,11 +111,7 @@ public:
+ 			// Move the gap to the end
+ 			GapTo(lengthBody);
+ 			gapLength += newSize - body.size();
+-			// RoomFor implements a growth strategy but so does vector::resize so
+-			// ensure vector::resize allocates exactly the amount wanted by
+-			// calling reserve first.
+-			body.reserve(newSize);
+-			body.resize(newSize);
++			body.Grow(newSize);
+ 		}
+ 	}
+ 
+diff --git a/src/ViewStyle.cxx b/src/ViewStyle.cxx
+index eee3ad9..2abd23d 100644
+--- a/src/ViewStyle.cxx
++++ b/src/ViewStyle.cxx
+@@ -205,8 +205,8 @@ ViewStyle::ViewStyle(size_t stylesSize_) :
+ 	controlCharWidth = 0;
+ 	selbar = Platform::Chrome();
+ 	selbarlight = Platform::ChromeHighlight();
+-	styles[StyleLineNumber].fore = black;
+-	styles[StyleLineNumber].back = Platform::Chrome();
++	styles.Edit(StyleLineNumber).fore = black;
++	styles.Edit(StyleLineNumber).back = Platform::Chrome();
+ 
+ 	elementBaseColours[Element::Caret] = black;
+ 	elementBaseColours[Element::CaretAdditional] = ColourRGBA::Grey(half);
+@@ -462,25 +462,21 @@ void ViewStyle::EnsureStyle(size_t index) {
+ }
+ 
+ void ViewStyle::ResetDefaultStyle() {
+-	styles[StyleDefault] = Style(fontNames.Save(Platform::DefaultFont()));
++	styles.Edit(StyleDefault) = Style(fontNames.Save(Platform::DefaultFont()));
+ }
+ 
+ void ViewStyle::ClearStyles() {
+ 	// Reset all styles to be like the default style
+-	for (size_t i=0; i<styles.size(); i++) {
+-		if (i != StyleDefault) {
+-			styles[i] = styles[StyleDefault];
+-		}
+-	}
+-	styles[StyleLineNumber].back = Platform::Chrome();
++	styles.Reset();
++	styles.Edit(StyleLineNumber).back = Platform::Chrome();
+ 
+ 	// Set call tip fore/back to match the values previously set for call tips
+-	styles[StyleCallTip].back = white;
+-	styles[StyleCallTip].fore = ColourRGBA::Grey(mid);
++	styles.Edit(StyleCallTip).back = white;
++	styles.Edit(StyleCallTip).fore = ColourRGBA::Grey(mid);
+ }
+ 
+ void ViewStyle::SetStyleFontName(int styleIndex, const char *name) {
+-	styles[styleIndex].fontName = fontNames.Save(name);
++	styles.Edit(styleIndex).fontName = fontNames.Save(name);
+ }
+ 
+ void ViewStyle::SetFontLocaleName(const char *name) {
+@@ -767,11 +763,12 @@ ViewStyle::CaretShape ViewStyle::CaretShapeForMode(bool inOverstrike, bool isMai
+ 
+ void ViewStyle::AllocStyles(size_t sizeNew) {
+ 	size_t i=styles.size();
+-	styles.resize(sizeNew);
++	styles.Extend(sizeNew);
+ 	if (styles.size() > StyleDefault) {
+ 		for (; i<sizeNew; i++) {
+ 			if (i != StyleDefault) {
+-				styles[i] = styles[StyleDefault];
++				const Style base = styles[StyleDefault];
++				styles.Edit(i) = base;
+ 			}
+ 		}
+ 	}
+diff --git a/src/ViewStyle.h b/src/ViewStyle.h
+index d995dec..e5cec85 100644
+--- a/src/ViewStyle.h
++++ b/src/ViewStyle.h
+@@ -109,11 +109,43 @@ enum StyleIndices {
+ 
+ /**
+  */
++/// SwiftPad: only stores the styles that differ. The rest share the first slot.
++class StyleTable {
++	std::vector<Style> slots;
++	std::vector<uint16_t> index;
++public:
++	explicit StyleTable(size_t count) : slots(1), index(count) {
++	}
++	[[nodiscard]] size_t size() const noexcept { return index.size(); }
++	const Style &operator[](size_t i) const noexcept { return slots[index[i]]; }
++	/// A style that can be changed without affecting the others.
++	Style &Edit(size_t i) {
++		if (index[i] == 0) {
++			slots.push_back(slots[0]);
++			index[i] = static_cast<uint16_t>(slots.size() - 1);
++		}
++		return slots[index[i]];
++	}
++	void Extend(size_t count) { index.resize(count); }
++	/// Make every style the same as the default one.
++	void Reset() {
++		const Style base = slots[index[StyleDefault]];
++		slots.assign(2, base);
++		std::fill(index.begin(), index.end(), uint16_t{0});
++		index[StyleDefault] = 1;
++	}
++	// Each distinct style once.
++	auto begin() noexcept { return slots.begin(); }
++	auto end() noexcept { return slots.end(); }
++	auto begin() const noexcept { return slots.begin(); }
++	auto end() const noexcept { return slots.end(); }
++};
++
+ class ViewStyle {
+ 	UniqueStringSet fontNames;
+ 	FontMap fonts;
+ public:
+-	std::vector<Style> styles;
++	StyleTable styles;
+ 	int nextExtendedStyle;
+ 	std::vector<LineMarker> markers;
+ 	int largestMarkerHeight;
+diff --git a/win32/ScintillaWin.cxx b/win32/ScintillaWin.cxx
+index 31ffb1b..a5e3c32 100644
+--- a/win32/ScintillaWin.cxx
++++ b/win32/ScintillaWin.cxx
+@@ -2321,6 +2321,15 @@ sptr_t ScintillaWin::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 			HorizontalScrollMessage(wParam);
+ 			break;
+ 
++		case WM_SHOWWINDOW:
++			if (!wParam) {
++				// SwiftPad: a hidden editor needs no drawing data.
++				DropGraphics();
++				view.llc.Deallocate();
++				view.posCache->Clear();
++			}
++			return ::DefWindowProc(MainHWND(), msg, wParam, lParam);
++
+ 		case WM_SIZE:
+ 			SizeWindow();
+ 			break;

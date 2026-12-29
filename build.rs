@@ -53,12 +53,66 @@ fn pixel(x: f32, y: f32) -> [u8; 4] {
     }
     c
 }
-fn main() {
-    println!("cargo:rerun-if-changed=build.rs");
-    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    let mut ico = vec![0, 0, 1, 0, 6, 0];
+/// A sheet of paper with a folded corner and lines of text, for text files.
+/// Measured in whole pixels so the small sizes stay sharp.
+fn paper(x: f32, y: f32, size: f32) -> [u8; 4] {
+    let at = |v: f32| (v * size).round();
+    let edge = at(1. / 48.).max(1.);
+    let (left, top) = (at(0.14), at(0.05));
+    let (right, bottom) = (size - left, size - top);
+    let fold = at(0.25);
+    let (px, py) = (x * size, y * size);
+    // The badge sits on the lower right corner once there is room for it.
+    if size >= 40. {
+        let badge = at(0.46);
+        let (bx, by) = (size - badge - at(0.02), size - badge - at(0.01));
+        let c = pixel((px - bx) / badge, (py - by) / badge);
+        if c[3] != 0 {
+            return c;
+        }
+    }
+    // How far inside the sheet this point is.
+    let corner = (right - px) + (py - top) - fold;
+    let inside = (px - left)
+        .min(right - px)
+        .min(py - top)
+        .min(bottom - py)
+        .min(corner * 0.7071);
+    if inside < 0. {
+        return [0; 4];
+    }
+    if inside < edge {
+        return [126, 116, 176, 255];
+    }
+    if px > right - fold && py < top + fold {
+        return if px < right - fold + edge || py > top + fold - edge {
+            [126, 116, 176, 255]
+        } else {
+            [214, 206, 252, 255]
+        };
+    }
+    let thick = at(0.0625).max(1.);
+    let gap = at(0.135).max(2.);
+    let start = top + fold + at(0.06).max(1.);
+    let margin = left + edge + at(0.09).max(1.);
+    let row = ((py - start) / gap).floor();
+    let end = right - edge - at(0.09).max(1.) - if row == 3. { at(0.2) } else { 0. };
+    let last = if size >= 40. { 3. } else { 4. };
+    if (0. ..=last).contains(&row)
+        && py - start - row * gap < thick
+        && start + row * gap + thick < bottom - edge
+        && px >= margin
+        && px < end
+    {
+        return [112, 88, 224, 255];
+    }
+    [255, 255, 255, 255]
+}
+/// Draw an icon at each size and pack them into one file.
+fn icon(sizes: &[u32], draw: impl Fn(f32, f32, f32) -> [u8; 4]) -> Vec<u8> {
+    let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
     let mut icons = Vec::new();
-    for n in [16u32, 24, 32, 48, 64, 128] {
+    for &n in sizes {
         let mut data = vec![];
         for a in [40, n, n * 2, 0x00200001, 0, n * n * 4, 0, 0, 0, 0] {
             data.extend(a.to_le_bytes());
@@ -68,12 +122,13 @@ fn main() {
                 let mut sum = [0u32; 4];
                 for sy in 0..4 {
                     for sx in 0..4 {
-                        let c = pixel(
+                        let c = draw(
                             (x as f32 + (sx as f32 + 0.5) / 4.) / n as f32,
                             (y as f32 + (sy as f32 + 0.5) / 4.) / n as f32,
+                            n as f32,
                         );
                         for i in 0..4 {
-                            sum[i] += c[i] as u32
+                            sum[i] += c[i] as u32 * (c[3] != 0) as u32
                         }
                     }
                 }
@@ -89,18 +144,26 @@ fn main() {
         data.resize(data.len() + (n.div_ceil(32) * 4 * n) as usize, 0);
         ico.extend([n as u8, n as u8, 0, 0, 1, 0, 32, 0]);
         ico.extend((data.len() as u32).to_le_bytes());
-        ico.extend((102 + icons.len() as u32).to_le_bytes());
+        ico.extend(((6 + 16 * sizes.len() + icons.len()) as u32).to_le_bytes());
         icons.extend(data);
     }
     ico.extend(icons);
-    fs::write(dir.join("app.ico"), ico).unwrap();
+    ico
+}
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    let dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let app = icon(&[16, 24, 32, 48, 64, 128], |x, y, _| pixel(x, y));
+    fs::write(dir.join("app.ico"), app).unwrap();
+    let text = icon(&[16, 20, 24, 32, 40, 48, 64, 128], paper);
+    fs::write(dir.join("text.ico"), text).unwrap();
     let version = env::var("CARGO_PKG_VERSION").unwrap();
     let details = [
         ("CompanyName", "SwiftPad"),
-        ("FileDescription", "SwiftPad text editor"),
+        ("FileDescription", "SwiftPad"),
         ("FileVersion", &version),
         ("InternalName", "SwiftPad"),
-        ("LegalCopyright", "MIT License"),
+        ("LegalCopyright", "Copyright (c) 2026 888slln. MIT License."),
         ("OriginalFilename", "SwiftPad.exe"),
         ("ProductName", "SwiftPad"),
         ("ProductVersion", &version),
@@ -109,7 +172,7 @@ fn main() {
     .concat();
     let number = version.replace('.', ",") + ",0";
     let rc = format!(
-        "1 ICON \"app.ico\"\n1 VERSIONINFO\nFILEVERSION {number}\nPRODUCTVERSION {number}\n\
+        "1 ICON \"app.ico\"\n2 ICON \"text.ico\"\n1 VERSIONINFO\nFILEVERSION {number}\nPRODUCTVERSION {number}\n\
          FILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\n\
          BLOCK \"040904B0\"\nBEGIN\n{details}END\nEND\n\
          BLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"

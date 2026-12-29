@@ -56,11 +56,11 @@ impl Plugins {
             GetProcAddress(dll, c"getFuncsArray".as_ptr().cast()),
             GetProcAddress(dll, c"isUnicode".as_ptr().cast()),
         ) else {
-            return Err("Missing Notepad++ command exports.".into());
+            return Err("This isn't a Notepad++ plugin.".into());
         };
         let unicode: unsafe extern "C" fn() -> i32 = transmute(unicode);
         if unicode() == 0 {
-            return Err("ANSI plug-ins are unsupported.".into());
+            return Err("This plugin is too old. SwiftPad needs a Unicode version.".into());
         }
         let bind: Bind = transmute(set);
         bind(Handles {
@@ -114,7 +114,7 @@ impl Plugins {
 
 #[cfg(test)]
 #[test]
-#[ignore = "Requires verified Notepad++ portable NppConverter and Windows"]
+#[ignore = "needs the NppConverter plugin in target/npp"]
 fn converter() {
     unsafe {
         let path = std::env::current_dir().unwrap();

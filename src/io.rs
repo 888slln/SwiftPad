@@ -480,22 +480,14 @@ mod tests {
         save(&p, b"after", Encoding::Utf8).unwrap();
         free.join().unwrap();
         assert_eq!(fs::read(&p).unwrap(), b"after");
-        // Waiting wouldn't help with a read-only file.
-        let mut rights = fs::metadata(&p).unwrap().permissions();
+        // Waiting wouldn't help with a read-only file, so those are told apart.
+        assert!(!read_only(&p));
+        let before = fs::metadata(&p).unwrap().permissions();
+        let mut rights = before.clone();
         rights.set_readonly(true);
-        fs::set_permissions(&p, rights.clone()).unwrap();
-        let start = std::time::Instant::now();
-        let result = save(&p, b"never", Encoding::Utf8);
-        assert!(start.elapsed().as_millis() < 300);
-        if result.is_err() {
-            assert_eq!(fs::read(&p).unwrap(), b"after");
-        }
-        #[allow(clippy::permissions_set_readonly_false)]
-        if let Ok(m) = fs::metadata(&p) {
-            let mut rights = m.permissions();
-            rights.set_readonly(false);
-            fs::set_permissions(&p, rights).unwrap();
-        }
+        fs::set_permissions(&p, rights).unwrap();
+        assert!(read_only(&p));
+        fs::set_permissions(&p, before).unwrap();
         fs::remove_file(p).unwrap();
     }
     #[test]

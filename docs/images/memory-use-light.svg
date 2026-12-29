@@ -1,26 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="388" viewBox="0 0 820 388" font-family="-apple-system,'Segoe UI',system-ui,sans-serif" font-size="13" role="img" aria-label="Memory in everyday use">
-<text x="0" y="18" font-size="17" font-weight="600" fill="#191919">Memory in everyday use</text>
-<text x="0" y="39" fill="#666666">The most memory used while typing, scrolling, searching and switching tabs. Shorter is better.</text>
-<rect x="122" y="55" width="11" height="11" rx="2" fill="#6a4ce2"/><text x="139" y="65" fill="#191919">SwiftPad</text><rect x="214" y="55" width="11" height="11" rx="2" fill="#8c8c8c"/><text x="231" y="65" fill="#191919">Notepad++</text>
-<line x1="122.5" y1="84" x2="122.5" y2="354" stroke="#e7e7e7"/><text x="122.5" y="374" text-anchor="middle" font-size="12" fill="#666666">0</text>
-<line x1="246.5" y1="84" x2="246.5" y2="354" stroke="#e7e7e7"/><text x="246.5" y="374" text-anchor="middle" font-size="12" fill="#666666">10 MiB</text>
-<line x1="370.5" y1="84" x2="370.5" y2="354" stroke="#e7e7e7"/><text x="370.5" y="374" text-anchor="middle" font-size="12" fill="#666666">20 MiB</text>
-<line x1="494.5" y1="84" x2="494.5" y2="354" stroke="#e7e7e7"/><text x="494.5" y="374" text-anchor="middle" font-size="12" fill="#666666">30 MiB</text>
-<line x1="618.5" y1="84" x2="618.5" y2="354" stroke="#e7e7e7"/><text x="618.5" y="374" text-anchor="middle" font-size="12" fill="#666666">40 MiB</text>
-<line x1="742.5" y1="84" x2="742.5" y2="354" stroke="#e7e7e7"/><text x="742.5" y="374" text-anchor="middle" font-size="12" fill="#666666">50 MiB</text>
-<text x="110" y="115" text-anchor="end" fill="#191919">Empty window</text>
-<path d="M123 93h15a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-15z" fill="#6a4ce2"/><text x="149" y="106" font-weight="600" fill="#191919">1.5 MiB</text>
-<path d="M123 112h378a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-378z" fill="#8c8c8c"/><text x="512" y="125" font-weight="400" fill="#191919">30.8 MiB</text>
-<text x="110" y="169" text-anchor="end" fill="#191919">1 code file</text>
-<path d="M123 147h21a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-21z" fill="#6a4ce2"/><text x="155" y="160" font-weight="600" fill="#191919">2.0 MiB</text>
-<path d="M123 166h389a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-389z" fill="#8c8c8c"/><text x="523" y="179" font-weight="400" fill="#191919">31.7 MiB</text>
-<text x="110" y="223" text-anchor="end" fill="#191919">10 code files</text>
-<path d="M123 201h51a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-51z" fill="#6a4ce2"/><text x="185" y="214" font-weight="600" fill="#191919">4.4 MiB</text>
-<path d="M123 220h429a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-429z" fill="#8c8c8c"/><text x="563" y="233" font-weight="400" fill="#191919">34.9 MiB</text>
-<text x="110" y="277" text-anchor="end" fill="#191919">100 code files</text>
-<path d="M123 255h131a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-131z" fill="#6a4ce2"/><text x="265" y="268" font-weight="600" fill="#191919">10.9 MiB</text>
-<path d="M123 274h508a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-508z" fill="#8c8c8c"/><text x="642" y="287" font-weight="400" fill="#191919">41.3 MiB</text>
-<text x="110" y="331" text-anchor="end" fill="#191919">10,000-file folder</text>
-<path d="M123 309h32a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-32z" fill="#6a4ce2"/><text x="166" y="322" font-weight="600" fill="#191919">2.9 MiB</text>
-<path d="M123 328h428a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-428z" fill="#8c8c8c"/><text x="562" y="341" font-weight="400" fill="#191919">34.8 MiB</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="416" viewBox="0 0 860 416" font-family="-apple-system,'Segoe UI',system-ui,sans-serif" font-size="14" role="img" aria-label="Uses up to 21× less memory">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="166" x2="416" y1="0" y2="0"><stop stop-color="#8a6bff"/><stop offset="1" stop-color="#5f3fe0"/></linearGradient></defs>
+<rect x=".5" y=".5" width="859" height="415" rx="14" fill="#fbfaff" stroke="#e6e2f6"/>
+<text x="28" y="42" font-size="21" font-weight="700" fill="#1c1a27">Uses up to 21× less memory</text>
+<text x="28" y="66" fill="#6b6780">The most memory used while typing, scrolling, searching and switching tabs</text>
+<rect x="645" y="29" width="12" height="12" rx="3" fill="#8a6bff"/><text x="663" y="40" font-weight="600" fill="#1c1a27">SwiftPad</text><rect x="741" y="29" width="12" height="12" rx="3" fill="#b3afc4"/><text x="832" y="40" text-anchor="end" fill="#6b6780">Notepad++</text>
+<path d="M28 90.5H832" stroke="#edeaf8"/><text x="28" y="126" font-weight="600" fill="#1c1a27">Empty window</text>
+<rect x="166" y="102" width="18" height="17" rx="5" fill="url(#g)"/><text x="193" y="115.5" font-weight="700" fill="#1c1a27">1.5 MiB</text>
+<rect x="166" y="123" width="373" height="17" rx="5" fill="#b3afc4"/><text x="548" y="136.5" font-weight="400" fill="#6b6780">30.8 MiB</text>
+<text x="832" y="123" text-anchor="end" font-size="23" font-weight="700" fill="#1c1a27">21×</text><text x="832" y="140" text-anchor="end" font-size="12" fill="#6b6780">less</text>
+<path d="M28 152.5H832" stroke="#edeaf8"/><text x="28" y="188" font-weight="600" fill="#1c1a27">1 code file</text>
+<rect x="166" y="164" width="24" height="17" rx="5" fill="url(#g)"/><text x="199" y="177.5" font-weight="700" fill="#1c1a27">2.0 MiB</text>
+<rect x="166" y="185" width="384" height="17" rx="5" fill="#b3afc4"/><text x="559" y="198.5" font-weight="400" fill="#6b6780">31.7 MiB</text>
+<text x="832" y="185" text-anchor="end" font-size="23" font-weight="700" fill="#1c1a27">16×</text><text x="832" y="202" text-anchor="end" font-size="12" fill="#6b6780">less</text>
+<path d="M28 214.5H832" stroke="#edeaf8"/><text x="28" y="250" font-weight="600" fill="#1c1a27">10 code files</text>
+<rect x="166" y="226" width="53" height="17" rx="5" fill="url(#g)"/><text x="228" y="239.5" font-weight="700" fill="#1c1a27">4.4 MiB</text>
+<rect x="166" y="247" width="422" height="17" rx="5" fill="#b3afc4"/><text x="597" y="260.5" font-weight="400" fill="#6b6780">34.9 MiB</text>
+<text x="832" y="247" text-anchor="end" font-size="23" font-weight="700" fill="#1c1a27">7.9×</text><text x="832" y="264" text-anchor="end" font-size="12" fill="#6b6780">less</text>
+<path d="M28 276.5H832" stroke="#edeaf8"/><text x="28" y="312" font-weight="600" fill="#1c1a27">100 code files</text>
+<rect x="166" y="288" width="132" height="17" rx="5" fill="url(#g)"/><text x="307" y="301.5" font-weight="700" fill="#1c1a27">10.9 MiB</text>
+<rect x="166" y="309" width="500" height="17" rx="5" fill="#b3afc4"/><text x="675" y="322.5" font-weight="400" fill="#6b6780">41.3 MiB</text>
+<text x="832" y="309" text-anchor="end" font-size="23" font-weight="700" fill="#1c1a27">3.8×</text><text x="832" y="326" text-anchor="end" font-size="12" fill="#6b6780">less</text>
+<path d="M28 338.5H832" stroke="#edeaf8"/><text x="28" y="374" font-weight="600" fill="#1c1a27">10,000-file folder</text>
+<rect x="166" y="350" width="35" height="17" rx="5" fill="url(#g)"/><text x="210" y="363.5" font-weight="700" fill="#1c1a27">2.9 MiB</text>
+<rect x="166" y="371" width="421" height="17" rx="5" fill="#b3afc4"/><text x="596" y="384.5" font-weight="400" fill="#6b6780">34.8 MiB</text>
+<text x="832" y="371" text-anchor="end" font-size="23" font-weight="700" fill="#1c1a27">12×</text><text x="832" y="388" text-anchor="end" font-size="12" fill="#6b6780">less</text>
 </svg>

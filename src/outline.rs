@@ -1092,7 +1092,7 @@ pub fn symbols(lang: &str, text: &[u8]) -> Option<Vec<Symbol>> {
 pub type Look = (isize, &'static str, usize);
 #[derive(Default)]
 pub struct Outline {
-    pub list: HWND,
+    pub list: std::cell::OnceCell<HWND>,
     look: Look,
     /// Last state seen, and for how many ticks it has been unchanged.
     seen: Look,
@@ -1129,7 +1129,7 @@ impl App {
                 .partition_point(|s| s.line <= line)
                 .wrapping_sub(1) as isize
         });
-        let list = self.outline.list;
+        let list = self.symbol_list();
         if send(list, LB_GETCURSEL, 0, 0) != at {
             send(list, LB_SETCURSEL, at as usize, 0);
         }
@@ -1145,7 +1145,7 @@ impl App {
                 Some(v) => (v, ""),
             }
         };
-        let list = self.outline.list;
+        let list = self.symbol_list();
         let same = UI.with(|u| {
             let s = &mut u.borrow_mut().skin;
             let same = s.symbols.len() == found.len();
@@ -1163,12 +1163,12 @@ impl App {
             SendMessageW(list, WM_SETREDRAW, 1, 0);
         }
         ShowWindow(list, if about.is_empty() { SW_SHOWNA } else { SW_HIDE });
-        InvalidateRect(list, null(), 1);
+        redraw(list);
         InvalidateRect(self.h, null(), 0);
     }
     /// Go to the entry picked in the list.
     pub unsafe fn jump_symbol(&self) {
-        let i = send(self.outline.list, LB_GETCURSEL, 0, 0) as usize;
+        let i = send(self.symbol_list(), LB_GETCURSEL, 0, 0) as usize;
         let line = UI.with(|u| u.borrow().skin.symbols.get(i).map(|s| s.line));
         let Some(line) = line else { return };
         let d = self.d();

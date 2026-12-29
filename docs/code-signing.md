@@ -8,7 +8,7 @@ Once the application is approved, this applies to every signed release:
 
 ## What gets signed
 
-Only `SwiftPad.exe`, built by [GitHub Actions](https://github.com/888slln/SwiftPad/actions) from the source code in this repository. `Scintilla.dll` and `Lexilla.dll` come from another open source project and won't be signed with this certificate. [Building](building.md#the-editing-engine) explains where they come from and the changes made to Scintilla.
+Only `SwiftPad.exe` and `SwiftPad-Setup-x64.exe`, built by [GitHub Actions](https://github.com/888slln/SwiftPad/actions) from the source code in this repository. `Scintilla.dll` and `Lexilla.dll` come from another open source project and won't be signed with this certificate. [Building](building.md#the-editing-engine) explains where they come from and the changes made to Scintilla.
 
 ## Team
 
@@ -24,7 +24,7 @@ Changes proposed by anyone else are reviewed before they are merged. The approve
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-SwiftPad has no telemetry, accounts or update checks. Settings, sessions and backups stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins that you choose to load are separate software and aren't covered by this policy.
+SwiftPad has no telemetry, accounts or update checks. Settings, sessions and remembered tabs stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins that you choose to load are separate software and aren't covered by this policy.
 
 ## Report a problem
 

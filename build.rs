@@ -158,13 +158,20 @@ fn main() {
     let text = icon(&[16, 20, 24, 32, 40, 48, 64, 128], paper);
     fs::write(dir.join("text.ico"), text).unwrap();
     let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let setup = env::var_os("CARGO_FEATURE_SETUP").is_some();
+    let (about, file) = if setup {
+        println!("cargo:rerun-if-changed=target/setup/files.bin");
+        ("SwiftPad Setup", "SwiftPad-Setup-x64.exe")
+    } else {
+        ("SwiftPad", "SwiftPad.exe")
+    };
     let details = [
         ("CompanyName", "SwiftPad"),
-        ("FileDescription", "SwiftPad"),
+        ("FileDescription", about),
         ("FileVersion", &version),
-        ("InternalName", "SwiftPad"),
+        ("InternalName", about),
         ("LegalCopyright", "Copyright (c) 2026 888slln. MIT License."),
-        ("OriginalFilename", "SwiftPad.exe"),
+        ("OriginalFilename", file),
         ("ProductName", "SwiftPad"),
         ("ProductVersion", &version),
     ]

@@ -8,7 +8,7 @@ You need [Rust](https://rustup.rs) and [PowerShell 7](https://github.com/PowerSh
 .\build.ps1
 ```
 
-The build goes to `dist/SwiftPad`, with a ZIP next to it. Add `-Test` to run the unit tests too.
+The build goes to `dist/SwiftPad`, with a ZIP and the setup program next to it. Add `-Test` to run the unit tests too.
 
 If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published builds are made that way.
 
@@ -25,6 +25,8 @@ cargo test
 .\tests\run.ps1 'features.ps1 -Part column'
 ```
 
+The test for the setup program isn't part of these, because installing changes your registry. `.\tests\run.ps1 'setup.ps1'` only opens it and cancels. Adding `-Full` installs SwiftPad and removes it again, so use a spare PC or a virtual machine for that.
+
 Three unit tests are skipped by default. Two need the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
 
 ## Project layout
@@ -39,7 +41,10 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
 | `src/view.rs`, `src/prefs.rs` | Document map, printing and settings |
-| `src/features.rs`, `src/plugin.rs` | Macros, sessions, recovery and plugins |
+| `src/session.rs` | Remembered tabs and the shared window |
+| `src/features.rs`, `src/plugin.rs` | Macros, saved sessions and plugins |
+| `src/install.rs`, `src/shell.rs` | Setup, removal, Open with and file icons |
+| `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |
 | `tests/` | GUI tests |
 | `benchmarks/` | Speed and memory measurements, with their results |
 | `vendor/` | Scintilla and Lexilla |
@@ -52,6 +57,8 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 - Large text buffers grow in place, so the text is never copied to make room.
 - Styles, keyboard shortcuts and control character names are shared between tabs until one of them changes.
 - Hidden tabs keep no drawing data.
+- C++ objects share the memory pool of the main program.
+- Drag and drop gets ready just after the window opens, not before.
 
 `tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
 

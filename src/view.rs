@@ -44,7 +44,7 @@ unsafe extern "system" fn map_proc(
         WM_RBUTTONDOWN | WM_SETFOCUS | WM_CONTEXTMENU => return 0,
         _ => {}
     }
-    DefSubclassProc(h, m, a, l)
+    hook::next(h, m, a, l)
 }
 impl App {
     pub fn map_shown(&self) -> bool {
@@ -90,7 +90,7 @@ impl App {
         }
         if self.map.is_null() {
             self.map = child(self.h, "Scintilla", "", WS_CLIPSIBLINGS, 98);
-            SetWindowSubclass(self.map, Some(map_proc), self.h as usize, 1);
+            hook::add(self.map, map_proc, self.h as usize, 1);
             chrome::see_through(self.map, self.h);
         }
         let d = self.d();
@@ -258,7 +258,7 @@ impl App {
                 .current_dir(p.parent().unwrap_or(&p))
                 .spawn(),
             _ => {
-                let code = ShellExecuteW(
+                let code = late::ShellExecuteW(
                     self.h,
                     w("open").as_ptr(),
                     wide(&p).as_ptr(),

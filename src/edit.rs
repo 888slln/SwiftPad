@@ -481,6 +481,7 @@ impl App {
                 if let Some((a, b)) = d.word() {
                     d.s(2160, a, b as _);
                     let q = String::from_utf8_lossy(&d.slice(a, b)).into_owned();
+                    self.make_bar();
                     title(self.bar[0], &q);
                     self.search(if id == 336 { 20 } else { 21 });
                 }
@@ -596,7 +597,7 @@ fn digest(kind: usize, data: &[u8]) -> Option<String> {
     ][kind];
     let mut out = [0u8; 64];
     let len = u32::try_from(data.len()).ok()?;
-    let ok = unsafe { BCryptHash(alg, null(), 0, data.as_ptr(), len, out.as_mut_ptr(), n) };
+    let ok = unsafe { late::BCryptHash(alg, null(), 0, data.as_ptr(), len, out.as_mut_ptr(), n) };
     (ok == 0).then(|| {
         out[..n as usize]
             .iter()

@@ -3,8 +3,8 @@
 <h3 align="center">A fast, compact text and code editor for Windows</h3>
 
 <p align="center">
-Opens in about 50 ms. Loads a 1 GiB file in about half a second.<br>
-No installer, no account, no telemetry.
+Opens in about 35 ms. Loads a 1 GiB file in under half a second.<br>
+No account, no telemetry, no administrator rights.
 </p>
 
 <p align="center">
@@ -26,13 +26,14 @@ SwiftPad is a native Windows editor in the spirit of Notepad++. It has the every
 
 ## Install
 
-1. Download `SwiftPad-x64.zip` from the [latest release](https://github.com/888slln/SwiftPad/releases/latest).
-2. Extract it anywhere.
-3. Run `SwiftPad.exe`.
+Pick one from the [latest release](https://github.com/888slln/SwiftPad/releases/latest):
 
-SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the ZIP's SHA-256 hash so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
+- **`SwiftPad-Setup-x64.exe`** installs SwiftPad for your account and adds it to the Start menu and to Open with for text files. Run a newer one to update.
+- **`SwiftPad-x64.zip`** needs no installation. Extract it anywhere and run `SwiftPad.exe`.
 
-To uninstall, delete the SwiftPad folder and `%LOCALAPPDATA%\SwiftPad`, which holds its settings and backups. If you set up text files in Windows, remove that first in Settings > Text files in Windows.
+SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the SHA-256 hash of both files so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
+
+To uninstall, remove SwiftPad in Windows Settings > Apps. If you used the ZIP, turn off Settings > Text files in Windows if you set it up, then delete the folder. Settings and remembered tabs stay in `%LOCALAPPDATA%\SwiftPad` until you delete that too.
 
 ## What it does
 
@@ -55,7 +56,8 @@ See every matching file and its count before anything changes. SwiftPad keeps en
 | **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
 | **Finding** | Find and replace with regular expressions, count and mark all, find in files, filter files by name |
-| **Files** | Folder panel, tabs you can drag, split view, recent files, sessions, crash backups, live log following |
+| **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
+| **Files** | Folder panel, recent files and live log following |
 | **Large files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
 | **Look** | Dark and light themes, document map, full screen, zoom, printing |
@@ -64,11 +66,11 @@ See the [guide](docs/guide.md) for details.
 
 ## Benchmarks
 
-SwiftPad compared with Notepad++ 8.9.9.1 on the same PC.
+SwiftPad 0.6.1 compared with Notepad++ 8.9.9.1 and the classic Windows Notepad on the same PC.
 
 ### Speed
 
-Times run from launch until everything is loaded and ready. Measured with SwiftPad 0.5.
+Times run from launch until everything is loaded and ready. The number in brackets is how many times as long it took as SwiftPad. Windows Notepad has no folder view and can't open the 1 GiB file.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-files-dark.svg"><img src="docs/images/speed-files-light.svg" alt="Bar chart of the time to open files of different sizes"></picture>
 
@@ -76,21 +78,22 @@ Times run from launch until everything is loaded and ready. Measured with SwiftP
 
 <!-- results -->
 
-| Open | SwiftPad | Notepad++ | Speedup | SwiftPad memory | Notepad++ memory |
-|---|---:|---:|---:|---:|---:|
-| Empty window | **52 ms** | 338 ms | 6.5× | 28 MiB | 66 MiB |
-| 32 MiB file | **66 ms** | 369 ms | 5.6× | 61 MiB | 135 MiB |
-| 256 MiB file | **173 ms** | 590 ms | 3.4× | 293 MiB | 340 MiB |
-| 1 GiB file | **490 ms** | 1.36 s | 2.8× | 1,086 MiB | 1,156 MiB |
-| 10,000 files | **56 ms** | 706 ms | 13× | 30 MiB | 70 MiB |
-| 50,000 files | **57 ms** | 7.49 s | 131× | 35 MiB | 86 MiB |
-| 100,000 files | **68 ms** | 23.5 s | 344× | 41 MiB | 107 MiB |
+| Open | SwiftPad | Notepad++ | Windows Notepad |
+|---|---:|---:|---:|
+| Empty window | **35 ms** | 360 ms (10×) | 42 ms (1.2×) |
+| 1 code file | **31 ms** | 288 ms (9.3×) | 54 ms (1.7×) |
+| 32 MiB file | **44 ms** | 316 ms (7.1×) | 146 ms (3.3×) |
+| 256 MiB file | **139 ms** | 594 ms (4.3×) | 779 ms (5.6×) |
+| 1 GiB file | **358 ms** | 1.17 s (3.3×) | — |
+| 10,000 files | **41 ms** | 677 ms (17×) | — |
+| 50,000 files | **44 ms** | 6.66 s (153×) | — |
+| 100,000 files | **68 ms** | 28.1 s (411×) | — |
 
 <!-- /results -->
 
 ### Memory
 
-With everyday files, SwiftPad 0.6.1 uses 3 to 12 MiB and Notepad++ uses 32 to 40 MiB, as shown in Task Manager. SwiftPad also used less with every large file tested. The classic Windows Notepad is lighter still with one small file, at 2.3 MiB against 4.6 MiB, but it needs 1.8 to 2.7 times as much as SwiftPad for large ones.
+With everyday files, SwiftPad uses 2 to 11 MiB and Notepad++ uses 31 to 41 MiB, as shown in Task Manager. The classic Windows Notepad comes close with one small file, at 2.3 MiB against 2.0 MiB. For large files it needs 1.8 to 2.8 times as much as SwiftPad.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 

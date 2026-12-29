@@ -185,7 +185,14 @@ pub unsafe fn icon(n: i32) -> HICON {
         LR_DEFAULTCOLOR,
     ) as _
 }
-pub fn menu_handle() -> HMENU {
+/// The menus are made when one is first needed.
+pub unsafe fn menu_handle() -> HMENU {
+    let made = UI.with(|u| u.borrow().skin.menu);
+    if !made.is_null() {
+        return made;
+    }
+    menu();
+    prefs::fill_recent();
     UI.with(|u| u.borrow().skin.menu)
 }
 pub unsafe fn theme(h: HWND, d: bool) {
@@ -286,27 +293,58 @@ pub unsafe fn text(
     color: u32,
     center: bool,
 ) {
-    if r <= x {
+    if r <= x || s.is_empty() {
         return;
     }
     let old = SelectObject(dc, f);
     SetTextColor(dc, rgb(color));
-    let mut a = RECT {
+    // DrawText could do this too, but its first use takes 4 ms.
+    let mut t: Vec<u16> = s.encode_utf16().collect();
+    let wide = |t: &[u16]| {
+        let mut sz: SIZE = zeroed();
+        GetTextExtentPoint32W(dc, t.as_ptr(), t.len() as i32, &mut sz);
+        sz
+    };
+    let mut sz = wide(&t);
+    if sz.cx > r - x {
+        let dots = [b'.' as u16; 3];
+        let room = (r - x - wide(&dots).cx).max(0);
+        let mut n = 0;
+        GetTextExtentExPointW(
+            dc,
+            t.as_ptr(),
+            t.len() as i32,
+            room,
+            &mut n,
+            null_mut(),
+            &mut sz,
+        );
+        let mut n = (n as usize).max(1);
+        // Never keep half of a character.
+        if n > 1 && (0xd800..0xdc00).contains(&t[n - 1]) {
+            n -= 1;
+        }
+        t.truncate(n);
+        t.extend(dots);
+        sz = wide(&t);
+    }
+    let left = if center { x + (r - x - sz.cx) / 2 } else { x };
+    let top = y + (b - y - sz.cy) / 2;
+    let clip = RECT {
         left: x,
         top: y,
         right: r,
         bottom: b,
     };
-    DrawTextW(
+    ExtTextOutW(
         dc,
-        w(s).as_ptr(),
-        -1,
-        &mut a,
-        DT_SINGLELINE
-            | DT_VCENTER
-            | DT_END_ELLIPSIS
-            | DT_NOPREFIX
-            | if center { DT_CENTER } else { 0 },
+        left,
+        top,
+        ETO_CLIPPED,
+        &clip,
+        t.as_ptr(),
+        t.len() as u32,
+        null(),
     );
     SelectObject(dc, old);
 }
@@ -381,21 +419,17 @@ pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
         DeleteObject(pen);
         return;
     }
-    let mut a = RECT {
-        left: x - px(15),
-        top: y - px(13),
-        right: x + px(15),
-        bottom: y + px(13),
-    };
     let old = SelectObject(dc, f);
     SetTextColor(dc, rgb(c));
-    DrawTextW(
-        dc,
-        [ch as u16].as_ptr(),
-        1,
-        &mut a,
-        DT_CENTER | DT_SINGLELINE | DT_VCENTER,
-    );
+    // By glyph number, which needs no text layout.
+    let mut n = 0u16;
+    GetGlyphIndicesW(dc, &(ch as u16), 1, &mut n, 0);
+    let mut sz = zeroed();
+    GetTextExtentPointI(dc, &n, 1, &mut sz);
+    let (x, y) = (x - px(15), y - px(13));
+    let left = x + (px(15) * 2 - sz.cx) / 2;
+    let top = y + (px(13) * 2 - sz.cy) / 2;
+    ExtTextOutW(dc, left, top, ETO_GLYPH_INDEX, null(), &n, 1, null());
     SelectObject(dc, old);
 }
 fn file_icon(name: &str, c: Colors) -> (u32, u32) {
@@ -1337,7 +1371,7 @@ unsafe fn edge(h: HWND, pt: POINT) -> Option<u32> {
 }
 /// Editors reach the window edge, so they pass resize hits through to the frame.
 pub unsafe fn see_through(h: HWND, parent: HWND) {
-    SetWindowSubclass(h, Some(frame_proc), parent as usize, 0);
+    hook::add(h, frame_proc, parent as usize, 0);
 }
 unsafe extern "system" fn frame_proc(
     h: HWND,
@@ -1355,7 +1389,7 @@ unsafe extern "system" fn frame_proc(
             return HTTRANSPARENT as _;
         }
     }
-    DefSubclassProc(h, m, a, l)
+    hook::next(h, m, a, l)
 }
 pub fn menu_select(a: usize, l: isize) {
     CHOSEN.set((l as HMENU, (a >> 16) as u32 & MF_POPUP != 0));
@@ -1419,6 +1453,7 @@ pub unsafe fn popup(h: HWND, id: usize) {
         CLOSED.set((0, 0));
         return;
     }
+    let main = menu_handle();
     sync_menu();
     hide_tip();
     let hook = SetWindowsHookExW(
@@ -1437,7 +1472,6 @@ pub unsafe fn popup(h: HWND, id: usize) {
             y: if above { r.top } else { r.bottom - px(2) },
         };
         ClientToScreen(h, &mut pt);
-        let main = menu_handle();
         let m = match id {
             MENU => main,
             TABS => tab_menu(),
@@ -1664,8 +1698,16 @@ unsafe fn drag_tab(h: HWND, from: usize, x: i32) {
         PostMessageW(h, CMD, 102, (from | to << 16) as _);
     }
 }
-pub unsafe fn intro(h: HWND, parent: HWND) {
-    SetWindowSubclass(h, Some(landing), parent as usize, 0);
+pub unsafe fn intro(parent: HWND) -> HWND {
+    let class = w("SwiftPadWelcome");
+    let mut wc: WNDCLASSW = zeroed();
+    wc.lpszClassName = class.as_ptr();
+    wc.hInstance = GetModuleHandleW(null());
+    wc.lpfnWndProc = Some(DefWindowProcW);
+    RegisterClassW(&wc);
+    let h = child(parent, "SwiftPadWelcome", "", 0, 77);
+    hook::add(h, landing, parent as usize, 0);
+    h
 }
 const ROW: i32 = 28;
 const ROWS: i32 = 88;
@@ -1673,7 +1715,6 @@ fn choices(u: &Ui) -> Vec<(usize, u32, String, &'static str)> {
     let mut v = vec![
         (2, 0xe838, "Open file".to_string(), "Ctrl+O"),
         (3, 0xe8b7, "Open folder".into(), "Ctrl+Shift+O"),
-        (55, 0xe81c, "Restore session".into(), ""),
     ];
     for (i, p) in u.skin.recents.iter().take(5).enumerate() {
         let name = p.file_name().unwrap_or(p.as_os_str());
@@ -1684,7 +1725,7 @@ fn choices(u: &Ui) -> Vec<(usize, u32, String, &'static str)> {
 /// Welcome panel size, including recent files.
 pub fn intro_size() -> (i32, i32) {
     let rows = UI.with(|u| choices(&u.borrow()).len()) as i32;
-    let gap = if rows > 3 { 26 } else { 0 };
+    let gap = if rows > 2 { 26 } else { 0 };
     (px(280), px(ROWS + rows * ROW + gap + 4))
 }
 unsafe extern "system" fn landing(
@@ -1698,7 +1739,7 @@ unsafe extern "system" fn landing(
     let width = size(h).0;
     let p = px;
     let (x, y) = coords(l);
-    let top = |i: usize| p(ROWS + i as i32 * ROW + if i >= 3 { 26 } else { 0 });
+    let top = |i: usize| p(ROWS + i as i32 * ROW + if i >= 2 { 26 } else { 0 });
     let choice = || {
         let n = UI.with(|u| choices(&u.borrow()).len());
         (0..n)
@@ -1767,7 +1808,7 @@ unsafe extern "system" fn landing(
                 text(dc, u.font, line, p(62), p(33), width, p(53), c.sub, false);
                 for (i, (_, ic, name, key)) in choices(&u).iter().enumerate() {
                     let y = top(i);
-                    if i == 3 {
+                    if i == 2 {
                         text(
                             dc,
                             s.small,
@@ -1798,7 +1839,7 @@ unsafe extern "system" fn landing(
                 EndPaint(h, &ps);
             }
         }
-        _ => return DefSubclassProc(h, m, a, l),
+        _ => return hook::next(h, m, a, l),
     }
     0
 }

@@ -73,12 +73,7 @@ if($Part -in 'all','files'){
   Send-Action 374 300;Assert-Editor ([Probe]::Children($h,'Scintilla').Count -eq 1) 'document map closes'
   Send-Action 371 300;Assert-Editor (([Win]::GetWindowLong($h,-16) -band 0x40000) -eq 0) 'full screen'
   Send-Action 371 300;Assert-Editor (([Win]::GetWindowLong($h,-16) -band 0x40000) -ne 0) 'leave full screen'
-  Send-Action 388;Assert-Editor ([Probe]::PostMessage([Probe]::Window($p.Id),16,0,0) -and $p.WaitForExit(10000)) 'clean exit'
- }finally{Stop-Editor}
- $p=Start-Process $swift -PassThru
- try{
-  Start-Sleep -Milliseconds 800;$h=[Probe]::Opened($p.Id);$e=Get-Editor
-  Assert-Editor ((Get-Text) -eq "one${n}two$n") 'last session reopens at startup'
+  Assert-Editor ([Probe]::PostMessage([Probe]::Window($p.Id),16,0,0) -and $p.WaitForExit(10000)) 'clean exit'
  }finally{Stop-Editor}
 }
 if($Part -in 'all','menu'){

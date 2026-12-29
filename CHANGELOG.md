@@ -2,10 +2,15 @@
 
 ## 0.6.1
 
+- Open tabs and unsaved text come back when you open SwiftPad again, even after a restart, a crash or a power cut. This replaces crash backups. You can turn it off in Settings.
+- New setup program that installs SwiftPad for your account. The ZIP is still available.
+- Opens faster. An empty window and a large file both take about a quarter less time than in 0.6.0.
+- Opening another file adds a tab to the open window. File > Open new window opens a separate one.
+- SwiftPad does nothing at all while it's idle, and the caret stops blinking after a while, as in other Windows text boxes.
+- Lower memory use, with or without files open.
 - Editing a very large file no longer needs a second copy of it in memory.
 - Each open tab uses less memory, and hidden tabs give back what they used for drawing.
 - Large UTF-16 files load a piece at a time and use far less memory.
-- Less processor use while nothing is happening.
 - Settings > Text files in Windows adds SwiftPad to Open with and gives text files their own icon.
 - Other apps now show the name SwiftPad instead of SwiftPad.exe.
 - Clearer menu names and error messages.

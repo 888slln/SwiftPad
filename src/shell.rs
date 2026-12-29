@@ -10,13 +10,13 @@ const TYPES: [&str; 14] = [
 const DOCUMENT: &str = "SwiftPad.Document";
 
 /// The part of the registry to write in. Tests use their own.
-struct Hive(&'static str);
+pub struct Hive(pub &'static str);
 
 impl Hive {
     fn path(&self, key: &str) -> Vec<u16> {
         w(&format!("{}{key}", self.0))
     }
-    unsafe fn set(&self, key: &str, name: &str, value: &str) -> std::io::Result<()> {
+    pub unsafe fn set(&self, key: &str, name: &str, value: &str) -> std::io::Result<()> {
         let data = w(value);
         match RegSetKeyValueW(
             HKEY_CURRENT_USER,
@@ -30,7 +30,40 @@ impl Hive {
             e => Err(std::io::Error::from_raw_os_error(e as i32)),
         }
     }
-    unsafe fn has(&self, key: &str) -> bool {
+    #[cfg(any(feature = "setup", test))]
+    pub unsafe fn set_number(&self, key: &str, name: &str, value: u32) -> std::io::Result<()> {
+        match RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            self.path(key).as_ptr(),
+            w(name).as_ptr(),
+            REG_DWORD,
+            (&raw const value).cast(),
+            4,
+        ) {
+            0 => Ok(()),
+            e => Err(std::io::Error::from_raw_os_error(e as i32)),
+        }
+    }
+    pub unsafe fn get(&self, key: &str, name: &str) -> Option<String> {
+        let mut b = [0u16; 1024];
+        let mut n = size_of_val(&b) as u32;
+        let code = RegGetValueW(
+            HKEY_CURRENT_USER,
+            self.path(key).as_ptr(),
+            w(name).as_ptr(),
+            RRF_RT_REG_SZ,
+            null_mut(),
+            b.as_mut_ptr().cast(),
+            &mut n,
+        );
+        (code == 0).then(|| frombuf(&b).display().to_string())
+    }
+    /// Whether text files are set up for this copy of the program.
+    pub unsafe fn opens_with(&self, exe: &Path) -> bool {
+        self.get(&format!("Classes\\{DOCUMENT}\\shell\\open\\command"), "")
+            .is_some_and(|c| c.starts_with(&format!("\"{}\"", exe.display())))
+    }
+    pub unsafe fn has(&self, key: &str) -> bool {
         let mut h = null_mut();
         let path = self.path(key);
         let found = RegOpenKeyExW(HKEY_CURRENT_USER, path.as_ptr(), 0, KEY_READ, &mut h) == 0;
@@ -42,10 +75,10 @@ impl Hive {
     unsafe fn drop_value(&self, key: &str, name: &str) {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, self.path(key).as_ptr(), w(name).as_ptr());
     }
-    unsafe fn drop_key(&self, key: &str) {
+    pub unsafe fn drop_key(&self, key: &str) {
         RegDeleteTreeW(HKEY_CURRENT_USER, self.path(key).as_ptr());
     }
-    unsafe fn add(&self, exe: &Path) -> std::io::Result<()> {
+    pub unsafe fn add(&self, exe: &Path) -> std::io::Result<()> {
         let exe = exe.display();
         let icon = format!("\"{exe}\",-2");
         let command = format!("\"{exe}\" \"%1\"");
@@ -79,7 +112,7 @@ impl Hive {
         )
     }
     /// Files that already open in SwiftPad keep doing so.
-    unsafe fn remove(&self) {
+    pub unsafe fn remove(&self) {
         self.drop_value("RegisteredApplications", "SwiftPad");
         for t in TYPES {
             self.drop_value(&format!("Classes\\.{t}\\OpenWithProgids"), DOCUMENT);
@@ -93,7 +126,7 @@ impl Hive {
     }
 }
 
-const USER: Hive = Hive("Software\\");
+pub const USER: Hive = Hive("Software\\");
 
 /// Add or remove SwiftPad, then have open windows redraw their icons.
 pub unsafe fn register(on: bool) -> std::io::Result<()> {
@@ -103,8 +136,23 @@ pub unsafe fn register(on: bool) -> std::io::Result<()> {
         USER.remove();
         Ok(())
     };
-    SHChangeNotify(SHCNE_ASSOCCHANGED as _, SHCNF_IDLIST, null(), null());
+    refresh();
     result
+}
+/// Have open windows redraw their icons.
+pub unsafe fn refresh() {
+    late::SHChangeNotify(SHCNE_ASSOCCHANGED as _, SHCNF_IDLIST, null(), null());
+}
+/// Open the page of Windows Settings where SwiftPad can become the default app.
+pub unsafe fn choose_default(h: HWND) {
+    late::ShellExecuteW(
+        h,
+        w("open").as_ptr(),
+        w("ms-settings:defaultapps?registeredAppUser=SwiftPad").as_ptr(),
+        null(),
+        null(),
+        SW_SHOWNORMAL,
+    );
 }
 pub unsafe fn ask(h: HWND) {
     let known = USER.has("SwiftPad\\Capabilities");
@@ -139,17 +187,14 @@ pub unsafe fn ask(h: HWND) {
         "Open Settings",
         "Done",
     ) {
-        ShellExecuteW(
-            h,
-            w("open").as_ptr(),
-            w("ms-settings:defaultapps?registeredAppUser=SwiftPad").as_ptr(),
-            null(),
-            null(),
-            SW_SHOWNORMAL,
-        );
+        choose_default(h)
     }
 }
 
+#[cfg(test)]
+pub unsafe fn drop_tree(key: &str) {
+    RegDeleteTreeW(HKEY_CURRENT_USER, w(key).as_ptr());
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -158,19 +203,7 @@ mod tests {
         let test = Hive("Software\\SwiftPad-test\\");
         unsafe {
             test.add(Path::new("C:\\A, b\\SwiftPad.exe")).unwrap();
-            let read = |key: &str, name: &str| {
-                let (mut b, mut n) = ([0u16; 200], 400u32);
-                let code = RegGetValueW(
-                    HKEY_CURRENT_USER,
-                    test.path(key).as_ptr(),
-                    w(name).as_ptr(),
-                    RRF_RT_REG_SZ,
-                    null_mut(),
-                    b.as_mut_ptr().cast(),
-                    &mut n,
-                );
-                (code == 0).then(|| frombuf(&b).display().to_string())
-            };
+            let read = |key: &str, name: &str| test.get(key, name);
             let app = "Classes\\Applications\\SwiftPad.exe";
             let is =
                 |key: &str, name: &str, v: &str| assert_eq!(read(key, name).as_deref(), Some(v));
@@ -193,7 +226,7 @@ mod tests {
                 "",
                 "\"C:\\A, b\\SwiftPad.exe\" \"%1\"",
             );
-            RegDeleteTreeW(HKEY_CURRENT_USER, w("Software\\SwiftPad-test").as_ptr());
+            drop_tree("Software\\SwiftPad-test");
         }
     }
 }

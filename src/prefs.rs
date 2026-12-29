@@ -26,7 +26,8 @@ pub struct Prefs {
     pub ends: bool,
     pub map: bool,
     pub outline: bool,
-    pub restore: bool,
+    /// Keep tabs and unsaved text after closing.
+    pub remember: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -45,7 +46,7 @@ impl Default for Prefs {
             ends: false,
             map: false,
             outline: false,
-            restore: false,
+            remember: true,
         }
     }
 }
@@ -63,7 +64,7 @@ impl Prefs {
             ("line-ends", &mut self.ends),
             ("map", &mut self.map),
             ("functions", &mut self.outline),
-            ("restore", &mut self.restore),
+            ("remember", &mut self.remember),
         ]
     }
     fn parse(text: &str) -> Self {
@@ -140,7 +141,18 @@ pub unsafe fn add_recent(p: &Path) {
     set_recent(v)
 }
 pub unsafe fn show_recent(v: Vec<PathBuf>) {
-    let menu = UI.with(|u| u.borrow().skin.recent);
+    UI.with(|u| u.borrow_mut().skin.recents = v);
+    fill_recent();
+}
+/// Put the recent files in their menu, if there is one yet.
+pub unsafe fn fill_recent() {
+    let (menu, v) = UI.with(|u| {
+        let s = &u.borrow().skin;
+        (s.recent, s.recents.clone())
+    });
+    if menu.is_null() {
+        return;
+    }
     while DeleteMenu(menu, 0, MF_BYPOSITION) != 0 {}
     for (i, p) in v.iter().enumerate() {
         let name = p.display().to_string().replace('&', "&&");
@@ -157,7 +169,6 @@ pub unsafe fn show_recent(v: Vec<PathBuf>) {
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         AppendMenuW(menu, MF_STRING, 360, w("Clear list").as_ptr());
     }
-    UI.with(|u| u.borrow_mut().skin.recents = v);
 }
 #[cfg(test)]
 mod tests {

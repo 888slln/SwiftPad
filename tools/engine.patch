@@ -389,7 +389,7 @@ index 26432fb..170ee2a 100644
  	unsigned short startByteHasReprs[byteValues] {};
  	unsigned int maxKey = 0;
  	bool crlf = false;
-diff --git b/src/Room.h b/src/Room.h
+diff --git a/src/Room.h b/src/Room.h
 new file mode 100644
 index 0000000..4c0631e
 --- /dev/null
@@ -748,11 +748,126 @@ index d995dec..e5cec85 100644
  	int nextExtendedStyle;
  	std::vector<LineMarker> markers;
  	int largestMarkerHeight;
+diff --git a/win32/Pool.cxx b/win32/Pool.cxx
+new file mode 100644
+index 0000000..3338173
+--- /dev/null
++++ b/win32/Pool.cxx
+@@ -0,0 +1,31 @@
++// Scintilla source code edit control
++/** @file Pool.cxx
++ ** Memory for C++ objects comes from the pool that the whole program shares, not
++ ** from a second one that belongs to the C library.
++ **/
++
++#include <cstddef>
++#include <new>
++
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++
++void *operator new(std::size_t size) {
++	for (;;) {
++		if (void *p = ::HeapAlloc(::GetProcessHeap(), 0, size))
++			return p;
++		if (const std::new_handler handler = std::get_new_handler())
++			handler();
++		else
++			throw std::bad_alloc();
++	}
++}
++
++void operator delete(void *p) noexcept {
++	if (p)
++		::HeapFree(::GetProcessHeap(), 0, p);
++}
++
++void operator delete(void *p, std::size_t) noexcept {
++	::operator delete(p);
++}
 diff --git a/win32/ScintillaWin.cxx b/win32/ScintillaWin.cxx
-index 31ffb1b..a5e3c32 100644
+index 31ffb1b..273a201 100644
 --- a/win32/ScintillaWin.cxx
 +++ b/win32/ScintillaWin.cxx
-@@ -2321,6 +2321,15 @@ sptr_t ScintillaWin::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -535,6 +535,8 @@ class ScintillaWin :
+ 	CLIPFORMAT cfVSLineTag;
+ 
+ 	HRESULT hrOle;
++	bool dropReady = false;
++	void PrepareDrop();
+ 	DropSource ds;
+ 	DataObject dob;
+ 	DropTarget dt;
+@@ -583,7 +585,7 @@ class ScintillaWin :
+ 	static LRESULT CALLBACK CTWndProc(
+ 		    HWND hWnd, UINT iMessage, WPARAM wParam, LPARAM lParam);
+ 
+-	enum : UINT_PTR { invalidTimerID, standardTimerID, idleTimerID, fineTimerStart };
++	enum : UINT_PTR { invalidTimerID, standardTimerID, idleTimerID, fineTimerStart, dropTimerID = 0x100 };
+ 
+ 	void DisplayCursor(Window::Cursor c) override;
+ 	bool DragThreshold(Point ptStart, Point ptNow) override;
+@@ -784,11 +786,6 @@ ScintillaWin::ScintillaWin(HWND hwnd) {
+ 	if (caret.period < 0)
+ 		caret.period = 0;
+ 
+-	// Initialize COM.  If the app has already done this it will have
+-	// no effect.  If the app hasn't, we really shouldn't ask them to call
+-	// it just so this internal feature works.
+-	hrOle = ::OleInitialize(nullptr);
+-
+ 	// Find SetCoalescableTimer which is only available from Windows 8+
+ 	HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+ 	SetCoalescableTimerFn = DLLFunction<SetCoalescableTimerSig>(user32, "SetCoalescableTimer");
+@@ -806,6 +803,20 @@ ScintillaWin::~ScintillaWin() {
+ 	}
+ }
+ 
++// SwiftPad: getting ready for drag and drop loads several system libraries, so
++// it waits until the window has been on screen for a moment.
++void ScintillaWin::PrepareDrop() {
++	::KillTimer(MainHWND(), dropTimerID);
++	if (dropReady)
++		return;
++	dropReady = true;
++	// Initialize COM.  If the app has already done this it will have
++	// no effect.  If the app hasn't, we really shouldn't ask them to call
++	// it just so this internal feature works.
++	hrOle = ::OleInitialize(nullptr);
++	::RegisterDragDrop(MainHWND(), &dt);
++}
++
+ void ScintillaWin::Finalise() {
+ 	ScintillaBase::Finalise();
+ 	for (TickReason tr = TickReason::caret; tr <= TickReason::dwell;
+@@ -814,7 +825,9 @@ void ScintillaWin::Finalise() {
+ 	}
+ 	SetIdle(false);
+ 	DropRenderTarget();
+-	::RevokeDragDrop(MainHWND());
++	::KillTimer(MainHWND(), dropTimerID);
++	if (dropReady)
++		::RevokeDragDrop(MainHWND());
+ 	if (SUCCEEDED(hrOle)) {
+ 		::OleUninitialize();
+ 	}
+@@ -1086,6 +1099,7 @@ bool ScintillaWin::DragThreshold(Point ptStart, Point ptNow) {
+ }
+ 
+ void ScintillaWin::StartDrag() {
++	PrepareDrop();
+ 	inDragDrop = DragDrop::dragging;
+ 	DWORD dwEffect = 0;
+ 	dropWentOutside = true;
+@@ -2294,7 +2308,6 @@ sptr_t ScintillaWin::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 			UpdateBaseElements();
+ 			// Get Intellimouse scroll line parameters
+ 			GetMouseParameters();
+-			::RegisterDragDrop(MainHWND(), &dt);
+ 			break;
+ 
+ 		case WM_COMMAND:
+@@ -2321,12 +2334,25 @@ sptr_t ScintillaWin::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
  			HorizontalScrollMessage(wParam);
  			break;
  
@@ -762,9 +877,41 @@ index 31ffb1b..a5e3c32 100644
 +				DropGraphics();
 +				view.llc.Deallocate();
 +				view.posCache->Clear();
++			} else if (!dropReady) {
++				::SetTimer(MainHWND(), dropTimerID, 250, nullptr);
 +			}
 +			return ::DefWindowProc(MainHWND(), msg, wParam, lParam);
 +
  		case WM_SIZE:
  			SizeWindow();
  			break;
+ 
+ 		case WM_TIMER:
+-			if (wParam == idleTimerID && idler.state) {
++			if (wParam == dropTimerID) {
++				PrepareDrop();
++			} else if (wParam == idleTimerID && idler.state) {
+ 				SendMessage(MainHWND(), SC_WIN_IDLE, 0, 1);
+ 			} else {
+ 				TickFor(static_cast<TickReason>(wParam - fineTimerStart));
+@@ -2388,6 +2414,8 @@ sptr_t ScintillaWin::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 
+ 		case WM_KILLFOCUS:
+ 		case WM_SETFOCUS:
++			if (!dropReady)
++				::SetTimer(MainHWND(), dropTimerID, 250, nullptr);
+ 			return FocusMessage(msg, wParam, lParam);
+ 
+ 		case WM_SYSCOLORCHANGE:
+diff --git a/win32/makefile b/win32/makefile
+index 9f6c647..8c9a6bc 100644
+--- a/win32/makefile
++++ b/win32/makefile
+@@ -126,6 +126,7 @@ COMPONENT_OBJS = \
+ 	$(DIR_O)/ScintillaWin.o
+ 
+ SHARED_OBJS = \
++	$(DIR_O)/Pool.o \
+ 	$(DIR_O)/ScintillaDLL.o \
+ 	$(DIR_O)/ScintRes.o
+ 

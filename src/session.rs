@@ -1,0 +1,984 @@
+//! Remembers open tabs, unsaved text and the window position in
+//! %LOCALAPPDATA%\SwiftPad\tabs, so they are still there after closing SwiftPad,
+//! restarting the PC or losing power.
+//!
+//! `tabs.txt` lists the tabs. Each tab with unsaved text also has a numbered
+//! text file. Everything is written to a temporary file first and then renamed,
+//! texts before the list, so a power cut leaves the previous version in place.
+use super::*;
+use std::{
+    fs,
+    io::{self, Write},
+    os::windows::fs::OpenOptionsExt,
+    time::{Duration, Instant},
+};
+use windows_sys::Win32::{
+    Storage::FileSystem::GetDriveTypeW, System::DataExchange::COPYDATASTRUCT,
+};
+
+const HEAD: &str = "SwiftPad tabs 1";
+/// Marks messages that hand files to a window that is already open.
+const FILES: usize = 0x5350_4144;
+/// The timer that writes changes a moment after they happen.
+pub const TIMER: usize = 2;
+const DELAY: u32 = 2000;
+/// Text above this size waits for a pause in typing.
+const QUICK: usize = 8 << 20;
+/// Text above this size is only written when SwiftPad closes.
+const LIVE: usize = 64 << 20;
+const ENCODINGS: [Encoding; 6] = [
+    Encoding::Utf8,
+    Encoding::Bom,
+    Encoding::Le,
+    Encoding::Be,
+    Encoding::Ansi,
+    Encoding::Raw,
+];
+
+struct Text {
+    h: usize,
+    number: u32,
+    /// The file has the current text.
+    fresh: bool,
+}
+#[derive(Default)]
+struct Store {
+    dir: PathBuf,
+    /// Held while this window owns the folder. Empty when nothing is remembered.
+    lock: Option<fs::File>,
+    /// Extra windows only keep copies in case of a crash.
+    extra: bool,
+    texts: Vec<Text>,
+    next: u32,
+    /// The list as last written, and the same without caret positions.
+    written: String,
+    key: String,
+    at: Option<Instant>,
+    /// Lines for files on drives that weren't available.
+    away: Vec<String>,
+    window: String,
+    /// Folders and backups of crashed windows. Deleted once their text is stored here.
+    adopted: Vec<(PathBuf, Option<fs::File>)>,
+    job: Option<std::thread::JoinHandle<io::Result<()>>>,
+}
+thread_local! {
+    static STORE: RefCell<Store> = RefCell::new(Store::default());
+    /// Editors whose text changed, and when.
+    static EDITED: RefCell<Vec<(usize, Instant)>> = const { RefCell::new(vec![]) };
+    static ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static APP: std::cell::Cell<*mut App> = const { std::cell::Cell::new(null_mut()) };
+    /// Files handed over by another SwiftPad.exe.
+    static QUEUE: RefCell<Vec<Vec<String>>> = const { RefCell::new(vec![]) };
+}
+/// Text changed in this editor.
+pub fn edited(h: HWND) {
+    EDITED.with(|v| {
+        let mut v = v.borrow_mut();
+        let now = Instant::now();
+        match v.iter_mut().find(|e| e.0 == h as usize) {
+            Some(e) => e.1 = now,
+            None => v.push((h as usize, now)),
+        }
+    })
+}
+/// Something happened, so check soon whether there is anything to write.
+pub unsafe fn arm(h: HWND) {
+    if !ARMED.replace(true) {
+        SetTimer(h, TIMER, DELAY, None);
+    }
+}
+unsafe fn again(h: HWND, ms: u32) {
+    ARMED.set(true);
+    SetTimer(h, TIMER, ms, None);
+}
+pub fn attach(app: *mut App) {
+    APP.set(app)
+}
+/// The timer went off while a dialog was open.
+pub unsafe fn soon() {
+    if let Some(app) = APP.get().as_mut() {
+        app.remember_soon()
+    }
+}
+/// Windows is shutting down or signing out. This can arrive inside a dialog, so
+/// it goes straight to the app instead of through the message loop. False means
+/// unsaved text would be lost.
+pub unsafe fn ending() -> bool {
+    let Some(app) = APP.get().as_mut() else {
+        return true;
+    };
+    enabled() && app.remember(true).is_ok() || !app.docs.iter().any(|d| d.dirty())
+}
+
+fn lock(dir: &Path) -> Option<fs::File> {
+    fs::create_dir_all(dir).ok()?;
+    fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .share_mode(1)
+        .open(dir.join("open"))
+        .ok()
+}
+fn slot(n: usize) -> PathBuf {
+    prefs::folder().join(if n == 1 {
+        "tabs".to_string()
+    } else {
+        format!("tabs-{n}")
+    })
+}
+/// Take the first free folder. Number 1 belongs to the main window.
+fn claim(slots: std::ops::Range<usize>) -> bool {
+    for n in slots {
+        let dir = slot(n);
+        if let Some(lock) = lock(&dir) {
+            STORE.with(|s| {
+                *s.borrow_mut() = Store {
+                    dir,
+                    lock: Some(lock),
+                    extra: n > 1,
+                    next: 1,
+                    ..Default::default()
+                }
+            });
+            return true;
+        }
+    }
+    false
+}
+/// Ask Windows to open SwiftPad again after it restarts the PC for an update.
+/// Only the main window needs to, once, and not after a crash.
+pub fn come_back() {
+    use windows_sys::Win32::System::Recovery::*;
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    if keeps() {
+        ONCE.call_once(|| unsafe {
+            RegisterApplicationRestart(null(), RESTART_NO_CRASH | RESTART_NO_HANG);
+        });
+    }
+}
+/// Start remembering, or hand these files to the window that is already open.
+/// True means another window took them.
+pub unsafe fn start(files: &[String], separate: bool) -> bool {
+    if separate {
+        claim(2..100);
+        return false;
+    }
+    // The other window may still be starting or closing, so keep trying a little.
+    let begun = Instant::now();
+    loop {
+        // Without the folder, nothing can be written there.
+        if claim(1..2) || !slot(1).is_dir() {
+            return false;
+        }
+        let other = read_shared(&slot(1).join("open"))
+            .and_then(|s| s.trim().parse::<usize>().ok())
+            .unwrap_or(0) as HWND;
+        if !other.is_null() && hand_over(other, files) {
+            return true;
+        }
+        if begun.elapsed() > Duration::from_secs(3) {
+            claim(2..100);
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(40));
+    }
+}
+fn read_shared(p: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut s = String::new();
+    fs::OpenOptions::new()
+        .read(true)
+        .share_mode(7)
+        .open(p)
+        .ok()?
+        .read_to_string(&mut s)
+        .ok()?;
+    Some(s)
+}
+unsafe fn hand_over(other: HWND, files: &[String]) -> bool {
+    let mut id = 0;
+    if GetWindowThreadProcessId(other, &mut id) == 0 {
+        return false;
+    }
+    let mut name = [0u16; 32];
+    let n = GetClassNameW(other, name.as_mut_ptr(), 32).max(0) as usize;
+    if String::from_utf16_lossy(&name[..n]) != "SwiftPadWindow" {
+        return false;
+    }
+    AllowSetForegroundWindow(id);
+    let text: Vec<u16> = files.join("\n").encode_utf16().collect();
+    let data = COPYDATASTRUCT {
+        dwData: FILES,
+        cbData: (text.len() * 2) as u32,
+        lpData: text.as_ptr() as _,
+    };
+    let mut taken = 0;
+    SendMessageTimeoutW(
+        other,
+        WM_COPYDATA,
+        0,
+        &data as *const _ as _,
+        SMTO_ABORTIFHUNG,
+        10000,
+        &mut taken,
+    ) != 0
+        && taken == 1
+}
+/// Files from another SwiftPad.exe. They are opened from the message loop.
+pub unsafe fn receive(h: HWND, p: isize) -> isize {
+    if p == 0 || STORE.with(|s| s.try_borrow().map_or(true, |s| s.lock.is_none())) {
+        return 0;
+    }
+    let data = &*(p as *const COPYDATASTRUCT);
+    if data.dwData != FILES || data.cbData > 1 << 22 || data.cbData % 2 != 0 {
+        return 0;
+    }
+    let mut text = vec![0u16; data.cbData as usize / 2];
+    if !text.is_empty() {
+        std::ptr::copy_nonoverlapping(
+            data.lpData as *const u8,
+            text.as_mut_ptr() as *mut u8,
+            data.cbData as usize,
+        );
+    }
+    let files = String::from_utf16_lossy(&text)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    QUEUE.with(|q| q.borrow_mut().push(files));
+    PostMessageW(h, WM_APP + 2, 0, 0);
+    1
+}
+/// Tell later copies of SwiftPad.exe which window to use.
+pub unsafe fn announce(h: HWND) {
+    STORE.with(|s| {
+        if let Some(f) = &mut s.borrow_mut().lock {
+            let _ = f.write_all(format!("{}", h as usize).as_bytes());
+        }
+    })
+}
+pub fn enabled() -> bool {
+    STORE.with(|s| s.borrow().lock.is_some())
+}
+/// Whether closing keeps unsaved text, so there is nothing to ask about.
+pub fn keeps() -> bool {
+    STORE.with(|s| {
+        let s = s.borrow();
+        s.lock.is_some() && !s.extra
+    })
+}
+/// Turn remembering on or off in this window. Off also deletes the copies.
+pub fn toggle(on: bool) {
+    if on {
+        claim(1..100);
+    } else {
+        STORE.with(|s| s.borrow_mut().wipe())
+    }
+}
+/// The tab was closed, so its text is no longer needed.
+pub fn forget(h: HWND) {
+    STORE.with(|s| {
+        if let Ok(mut s) = s.try_borrow_mut() {
+            for t in s.texts.iter_mut().filter(|t| t.h == h as usize) {
+                t.h = 0
+            }
+        }
+    });
+    EDITED.with(|v| v.borrow_mut().retain(|e| e.0 != h as usize));
+}
+/// Put the window back where it was. True means it was maximised.
+pub unsafe fn place(h: HWND) -> bool {
+    let line = STORE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.lock.is_none() {
+            return String::new();
+        }
+        let list = fs::read_to_string(s.dir.join("tabs.txt")).unwrap_or_default();
+        if list.lines().next() != Some(HEAD) {
+            return String::new();
+        }
+        s.window = list
+            .lines()
+            .find(|l| l.starts_with("window\t"))
+            .unwrap_or("")
+            .into();
+        s.window.clone()
+    });
+    let v: Vec<i32> = line
+        .split('\t')
+        .skip(1)
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let [left, top, right, bottom, max] = v[..] else {
+        return false;
+    };
+    let mut p: WINDOWPLACEMENT = zeroed();
+    p.length = size_of::<WINDOWPLACEMENT>() as u32;
+    p.showCmd = SW_HIDE as u32;
+    p.rcNormalPosition = RECT {
+        left,
+        top,
+        right,
+        bottom,
+    };
+    // A monitor may have been unplugged since then.
+    if right - left >= 100
+        && bottom - top >= 100
+        && !MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONULL).is_null()
+    {
+        SetWindowPlacement(h, &p);
+    }
+    max == 1
+}
+
+/// A file being written: finished by the background thread.
+struct Draft {
+    file: fs::File,
+    from: PathBuf,
+    to: PathBuf,
+}
+impl Draft {
+    fn new(to: PathBuf, parts: &[&[u8]]) -> io::Result<Self> {
+        let from = to.with_extension("new");
+        let mut file = fs::File::create(&from)?;
+        for p in parts {
+            file.write_all(p)?;
+        }
+        Ok(Self { file, from, to })
+    }
+    fn finish(self) -> io::Result<()> {
+        self.file.sync_all()?;
+        drop(self.file);
+        fs::rename(self.from, self.to)
+    }
+}
+fn finish(drafts: Vec<Draft>, stale: Vec<PathBuf>) -> io::Result<()> {
+    for d in drafts {
+        d.finish()?;
+    }
+    // The list no longer mentions these.
+    for p in stale {
+        if p.is_dir() {
+            let _ = fs::remove_dir_all(p);
+        } else {
+            let _ = fs::remove_file(p);
+        }
+    }
+    Ok(())
+}
+fn named(number: u32) -> String {
+    format!("{number}.txt")
+}
+fn nanos(t: SystemTime) -> u128 {
+    t.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos())
+}
+fn moment(n: u128) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::new((n / 1_000_000_000) as u64, (n % 1_000_000_000) as u32)
+}
+
+/// One line of the list.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Tab {
+    active: bool,
+    caret: usize,
+    anchor: usize,
+    top: usize,
+    page: Option<u64>,
+    enc: usize,
+    lang: Option<String>,
+    stamp: Option<u128>,
+    /// A newer version on disk that the user already declined to load.
+    seen: Option<u128>,
+    text: Option<u32>,
+    marks: Vec<usize>,
+    path: Option<String>,
+}
+impl Tab {
+    fn write(&self, spot: bool) -> String {
+        fn or<T: ToString>(v: &Option<T>) -> String {
+            v.as_ref().map_or("-".into(), T::to_string)
+        }
+        let (caret, anchor, top) = if spot {
+            (self.caret, self.anchor, self.top)
+        } else {
+            (0, 0, 0)
+        };
+        let marks: Vec<_> = self.marks.iter().map(usize::to_string).collect();
+        [
+            "tab".into(),
+            (self.active as u8).to_string(),
+            caret.to_string(),
+            anchor.to_string(),
+            top.to_string(),
+            or(&self.page),
+            self.enc.to_string(),
+            or(&self.lang),
+            or(&self.stamp),
+            or(&self.seen),
+            or(&self.text),
+            marks.join(","),
+            self.path.clone().unwrap_or_default(),
+        ]
+        .join("\t")
+    }
+    fn read(line: &str) -> Option<Self> {
+        let v: Vec<&str> = line.splitn(13, '\t').collect();
+        if v.len() != 13 || v[0] != "tab" {
+            return None;
+        }
+        Some(Self {
+            active: v[1] == "1",
+            caret: v[2].parse().ok()?,
+            anchor: v[3].parse().ok()?,
+            top: v[4].parse().ok()?,
+            page: v[5].parse().ok(),
+            enc: v[6].parse().ok().filter(|&n| n < ENCODINGS.len())?,
+            lang: (v[7] != "-").then(|| v[7].into()),
+            stamp: v[8].parse().ok(),
+            seen: v[9].parse().ok(),
+            text: v[10].parse().ok(),
+            marks: v[11].split(',').filter_map(|n| n.parse().ok()).collect(),
+            path: (!v[12].is_empty()).then(|| v[12].into()),
+        })
+    }
+}
+
+impl Store {
+    fn wipe(&mut self) {
+        if let Some(job) = self.job.take() {
+            let _ = job.join();
+        }
+        self.lock = None;
+        if !self.dir.as_os_str().is_empty() {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+        *self = Store::default();
+    }
+    /// Write whatever changed. The last time, wait until it's safely on disk.
+    unsafe fn write(&mut self, app: &App, last: bool) -> io::Result<()> {
+        if self.lock.is_none() {
+            return Ok(());
+        }
+        if let Some(job) = self.job.take() {
+            if !last && !job.is_finished() {
+                self.job = Some(job);
+                again(app.h, 500);
+                return Ok(());
+            }
+            let done = job
+                .join()
+                .unwrap_or_else(|_| Err(io::Error::other("The backup stopped unexpectedly.")));
+            if let Err(e) = done {
+                self.redo();
+                if !last {
+                    return Err(e);
+                }
+            }
+        }
+        let edits = EDITED.with(|v| v.take());
+        for t in &mut self.texts {
+            t.fresh &= !edits.iter().any(|e| e.0 == t.h);
+        }
+        let mut drafts = vec![];
+        let mut wait = None;
+        let mut pending = false;
+        let mut list = format!("{HEAD}\n");
+        if app.full.is_none() {
+            let mut p: WINDOWPLACEMENT = zeroed();
+            p.length = size_of::<WINDOWPLACEMENT>() as u32;
+            if GetWindowPlacement(app.h, &mut p) != 0 {
+                let r = p.rcNormalPosition;
+                let max = IsZoomed(app.h) != 0
+                    || IsIconic(app.h) != 0 && p.flags & WPF_RESTORETOMAXIMIZED != 0;
+                self.window = format!(
+                    "window\t{}\t{}\t{}\t{}\t{}",
+                    r.left, r.top, r.right, r.bottom, max as u8
+                );
+            }
+        }
+        if !self.window.is_empty() {
+            list += &self.window;
+            list.push('\n');
+        }
+        if let Some(p) = app.root.as_ref().and_then(|p| p.to_str()) {
+            list += &format!("folder\t{p}\n");
+        }
+        let mut key = list.clone();
+        let mut used = vec![];
+        for (i, d) in app.docs.iter().enumerate() {
+            let mut tab = d.tab();
+            tab.active = i == app.i;
+            if d.dirty() {
+                let at = self.texts.iter().position(|t| t.h == d.h as usize);
+                let fresh = at.is_some_and(|i| self.texts[i].fresh);
+                let size = d.get(2006);
+                let typed = edits.iter().find(|e| e.0 == d.h as usize).map(|e| e.1);
+                let rest = Duration::from_secs(3);
+                let busy = size > QUICK && typed.is_some_and(|t| t.elapsed() < rest);
+                if !fresh && !last && (busy || size > LIVE) {
+                    if busy && size <= LIVE {
+                        wait = Some(1000);
+                    }
+                    pending = true;
+                    // Ask again next time.
+                    let when = typed.unwrap_or_else(Instant::now);
+                    EDITED.with(|v| v.borrow_mut().push((d.h as usize, when)));
+                    tab.text = at.map(|i| self.texts[i].number);
+                } else {
+                    let at = at.unwrap_or_else(|| {
+                        self.texts.push(Text {
+                            h: d.h as usize,
+                            number: self.next,
+                            fresh: false,
+                        });
+                        self.next += 1;
+                        self.texts.len() - 1
+                    });
+                    let number = self.texts[at].number;
+                    if !fresh {
+                        // Two parts, so the editor doesn't have to move any text.
+                        let gap = d.get(2644).min(size);
+                        let part = |from: usize, to: usize| {
+                            let p = if to > from {
+                                d.s(2643, from, (to - from) as _) as *const u8
+                            } else {
+                                std::ptr::NonNull::dangling().as_ptr() as *const u8
+                            };
+                            std::slice::from_raw_parts(p, to - from)
+                        };
+                        let to = self.dir.join(named(number));
+                        drafts.push(Draft::new(to, &[part(0, gap), part(gap, size)])?);
+                        self.texts[at].fresh = true;
+                    }
+                    tab.text = Some(number);
+                }
+            }
+            if tab.path.is_none() && tab.text.is_none() {
+                continue;
+            }
+            used.extend(tab.text);
+            list += &tab.write(true);
+            list.push('\n');
+            key += &tab.write(false);
+            key.push('\n');
+        }
+        for l in &self.away {
+            list += l;
+            list.push('\n');
+            key += l;
+        }
+        let mut stale = vec![];
+        self.texts.retain(|t| {
+            let keep = used.contains(&t.number);
+            if !keep {
+                stale.push(self.dir.join(named(t.number)))
+            }
+            keep
+        });
+        if let Some(ms) = wait {
+            again(app.h, ms)
+        }
+        // Rescued text stays where it was until all of it is stored here.
+        let adopted = if pending {
+            vec![]
+        } else {
+            std::mem::take(&mut self.adopted)
+        };
+        if list == self.written && drafts.is_empty() && adopted.is_empty() {
+            return Ok(());
+        }
+        // Moving the caret isn't worth a write every two seconds.
+        let calm = Duration::from_secs(30);
+        if let Some(at) = self.at.filter(|t| t.elapsed() < calm) {
+            if key == self.key && drafts.is_empty() && adopted.is_empty() && !last {
+                again(app.h, (calm - at.elapsed()).as_millis() as u32 + 100);
+                return Ok(());
+            }
+        }
+        drafts.push(Draft::new(self.dir.join("tabs.txt"), &[list.as_bytes()])?);
+        for (path, lock) in adopted {
+            drop(lock);
+            stale.push(path)
+        }
+        self.written = list;
+        self.key = key;
+        self.at = Some(Instant::now());
+        if last {
+            let done = finish(drafts, stale);
+            if done.is_err() {
+                self.redo()
+            }
+            return done;
+        }
+        self.job = Some(
+            std::thread::Builder::new()
+                .stack_size(64 << 10)
+                .spawn(move || finish(drafts, stale))?,
+        );
+        Ok(())
+    }
+    /// Something went wrong, so write everything the next time.
+    fn redo(&mut self) {
+        self.written.clear();
+        self.key.clear();
+        self.at = None;
+        for t in &mut self.texts {
+            t.fresh = false
+        }
+    }
+}
+
+impl Doc {
+    unsafe fn tab(&self) -> Tab {
+        let mut marks = vec![];
+        let mut line = self.s(2047, 0, 1);
+        while line >= 0 && marks.len() < 1000 {
+            marks.push(line as usize);
+            line = self.s(2047, line as usize + 1, 1);
+        }
+        Tab {
+            active: false,
+            caret: self.get(2008),
+            anchor: self.get(2009),
+            top: self.get(2152),
+            page: self.page.map(|p| p / PAGE),
+            enc: ENCODINGS.iter().position(|e| *e == self.enc).unwrap_or(0),
+            lang: self.picked.then(|| self.lang.name.into()),
+            stamp: self.stamp.map(nanos),
+            seen: self.seen.map(nanos),
+            text: None,
+            marks,
+            path: self
+                .path
+                .as_ref()
+                .and_then(|p| p.to_str())
+                .map(str::to_owned),
+        }
+    }
+}
+
+/// Which drives and servers can be reached, without waiting long for any.
+#[derive(Default)]
+struct Drives(Vec<(PathBuf, bool)>);
+impl Drives {
+    fn ready(&mut self, path: &Path) -> bool {
+        let Some(root) = path.ancestors().last().map(Path::to_path_buf) else {
+            return false;
+        };
+        if let Some(known) = self.0.iter().find(|r| r.0 == root) {
+            return known.1;
+        }
+        let name = root.to_string_lossy().into_owned();
+        let far = name.starts_with("\\\\") || unsafe { GetDriveTypeW(w(&name).as_ptr()) } == 4;
+        let ready = if far {
+            let (tx, rx) = mpsc::channel();
+            let root = root.clone();
+            std::thread::spawn(move || tx.send(root.exists()));
+            rx.recv_timeout(Duration::from_millis(1500))
+                .unwrap_or(false)
+        } else {
+            root.exists()
+        };
+        self.0.push((root, ready));
+        ready
+    }
+}
+impl App {
+    /// Store tabs and unsaved text.
+    pub unsafe fn remember(&mut self, last: bool) -> io::Result<()> {
+        KillTimer(self.h, TIMER);
+        ARMED.set(false);
+        STORE.with(|s| match s.try_borrow_mut() {
+            Ok(mut s) => {
+                let done = s.write(self, last);
+                if done.is_err() {
+                    s.redo()
+                }
+                done
+            }
+            Err(_) => Ok(()),
+        })
+    }
+    /// Called by the timer. Problems show in the status bar, and closing
+    /// SwiftPad asks about unsaved text if it still can't be stored.
+    pub unsafe fn remember_soon(&mut self) {
+        if let Err(e) = self.remember(false) {
+            prefs::note(format!("Couldn't store unsaved text: {e}"));
+        }
+    }
+    /// Close a window that asked about its unsaved text.
+    pub fn discard(&self) {
+        STORE.with(|s| {
+            let mut s = s.borrow_mut();
+            if s.extra {
+                s.wipe()
+            }
+        })
+    }
+    /// Open files that another SwiftPad.exe was started with.
+    pub unsafe fn arrivals(&mut self) {
+        for files in QUEUE.with(|q| q.take()) {
+            if IsIconic(self.h) != 0 {
+                ShowWindow(self.h, SW_RESTORE);
+            }
+            SetForegroundWindow(self.h);
+            self.launch(files);
+        }
+    }
+    /// Open the files from a command line.
+    pub unsafe fn launch(&mut self, files: Vec<String>) {
+        let mut full = false;
+        for f in files {
+            if f == "--full" {
+                full = true;
+                continue;
+            }
+            let path = PathBuf::from(f);
+            if path.is_dir() && self.docs.is_empty() {
+                self.open(None, false)
+            }
+            self.open(Some(path), full);
+        }
+    }
+    /// Bring back the tabs from last time, and unsaved text from windows that
+    /// didn't close normally.
+    pub unsafe fn reopen(&mut self) {
+        if !keeps() {
+            return;
+        }
+        let dir = STORE.with(|s| s.borrow().dir.clone());
+        let mut away = vec![];
+        let mut drives = Drives::default();
+        let mut gone = 0;
+        let mut active = None;
+        let (tabs, root) = self.list(&dir);
+        let top = tabs.iter().filter_map(|t| t.text).max().unwrap_or(0);
+        STORE.with(|s| s.borrow_mut().next = top + 1);
+        for t in tabs {
+            let number = t.text;
+            if let (Some(p), None) = (&t.path, number) {
+                let ready = drives.ready(Path::new(p));
+                if ready && !Path::new(p).is_file() {
+                    gone += 1;
+                    continue;
+                }
+                if !ready || !self.bring(&dir, &t) {
+                    // Try again next time.
+                    away.push(t.write(true));
+                    continue;
+                }
+            } else if !self.bring(&dir, &t) {
+                continue;
+            }
+            let h = self.docs.last().unwrap().h as usize;
+            if t.active {
+                active = Some(self.docs.len() - 1)
+            }
+            if let Some(number) = number {
+                let text = Text {
+                    h,
+                    number,
+                    fresh: true,
+                };
+                STORE.with(|s| s.borrow_mut().texts.push(text));
+            }
+        }
+        // Loading isn't editing.
+        EDITED.with(|v| v.borrow_mut().clear());
+        self.adopt();
+        STORE.with(|s| s.borrow_mut().away = away);
+        if let Some(p) = root.filter(|p| drives.ready(p) && p.is_dir()) {
+            if self.docs.is_empty() {
+                self.open(None, false)
+            }
+            self.folder(p)
+        }
+        if self.docs.is_empty() {
+            return;
+        }
+        self.i = 0;
+        self.select(active.unwrap_or(0));
+        if gone > 0 {
+            let s = if gone == 1 {
+                " is no longer there"
+            } else {
+                "s are no longer there"
+            };
+            prefs::note(format!("{gone} file{s}"))
+        }
+    }
+    /// Read a list of tabs. If it's damaged, every stored text becomes a tab.
+    fn list(&self, dir: &Path) -> (Vec<Tab>, Option<PathBuf>) {
+        let list = fs::read_to_string(dir.join("tabs.txt")).unwrap_or_default();
+        if list.lines().next() == Some(HEAD) {
+            let root = list.lines().find_map(|l| l.strip_prefix("folder\t"));
+            return (
+                list.lines().filter_map(Tab::read).collect(),
+                root.map(PathBuf::from),
+            );
+        }
+        let mut numbers: Vec<u32> = fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.file_name().to_str()?.strip_suffix(".txt")?.parse().ok())
+            .collect();
+        numbers.sort();
+        let tab = |n| Tab {
+            text: Some(n),
+            ..Default::default()
+        };
+        (numbers.into_iter().map(tab).collect(), None)
+    }
+    /// Add one tab without showing it.
+    unsafe fn bring(&mut self, dir: &Path, t: &Tab) -> bool {
+        let mut path = t.path.as_ref().map(PathBuf::from);
+        if path.is_some() && self.docs.iter().any(|d| d.path == path) {
+            if t.text.is_none() {
+                return false;
+            }
+            // Two windows had different unsaved versions, so keep both.
+            path = None
+        }
+        let Some(mut d) = self.blank() else {
+            return false;
+        };
+        d.path = path;
+        let loaded = match t.text {
+            None => {
+                let at = t.page.unwrap_or(0) * PAGE;
+                d.path
+                    .clone()
+                    .is_some_and(|p| d.read(&p, at, false).is_ok())
+            }
+            Some(n) => fs::read(dir.join(named(n))).is_ok_and(|b| d.unsaved(t, b)),
+        };
+        if !loaded {
+            DestroyWindow(d.h);
+            return false;
+        }
+        if let Some(l) = t
+            .lang
+            .as_ref()
+            .and_then(|n| lang::LANGS.iter().find(|l| l.name == *n))
+        {
+            d.lang = l;
+            d.picked = true;
+            d.theme();
+        }
+        for &line in &t.marks {
+            d.s(2043, line, 0);
+        }
+        let end = d.get(2006);
+        d.s(2160, t.anchor.min(end), t.caret.min(end) as _);
+        d.s(2613, t.top, 0);
+        self.docs.push(d);
+        true
+    }
+    /// Take over text from windows that crashed or were cut off by a restart,
+    /// and from the backups that SwiftPad 0.6 made.
+    unsafe fn adopt(&mut self) {
+        let mut found: Vec<_> = fs::read_dir(prefs::folder())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        found.sort();
+        for p in found {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            if name.starts_with("tabs-") && p.is_dir() {
+                let Some(lock) = lock(&p) else { continue };
+                for t in self.list(&p).0 {
+                    if t.text.is_some() || t.path.as_ref().is_some_and(|p| Path::new(p).is_file()) {
+                        self.bring(&p, &t);
+                    }
+                }
+                STORE.with(|s| s.borrow_mut().adopted.push((p, Some(lock))));
+            } else if name.ends_with(".recovery") {
+                let lock = p.with_extension("lock");
+                if fs::remove_file(&lock).is_err() && lock.exists() {
+                    continue;
+                }
+                if let (Ok(b), Some(mut d)) = (fs::read(&p), self.blank()) {
+                    d.unsaved(&Tab::default(), b);
+                    self.docs.push(d);
+                    STORE.with(|s| s.borrow_mut().adopted.push((p, None)));
+                }
+            }
+        }
+    }
+}
+impl Doc {
+    /// Fill the tab with text that was never saved.
+    unsafe fn unsaved(&mut self, t: &Tab, bytes: Vec<u8>) -> bool {
+        let stamp = t.stamp.map(moment);
+        if let (Some(page), Some(p)) = (t.page, self.path.clone()) {
+            // Part of a huge file. It only fits if the file is still the same.
+            let same = self.read(&p, page * PAGE, false).is_ok()
+                && self.stamp == stamp
+                && self.page == Some(page * PAGE);
+            if same {
+                self.s(2171, 0, 0);
+                self.get(2004);
+                self.s(2001, bytes.len(), bytes.as_ptr() as _);
+                self.changed = true;
+                return true;
+            }
+            self.path = None;
+        }
+        let len = bytes.len();
+        self.set_data(Data {
+            range: 0..len as u64,
+            bytes,
+            enc: ENCODINGS[t.enc],
+            page: None,
+            len: len as u64,
+            stamp: stamp.unwrap_or(SystemTime::UNIX_EPOCH),
+        });
+        // Without a date, saving won't mistake a missing file for a newer one.
+        let there = self.path.as_ref().is_some_and(|p| p.exists());
+        self.stamp = stamp.filter(|_| there);
+        self.seen = t.seen.map(moment);
+        self.changed = true;
+        self.get(2006) == len
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_tab_survives_the_list() {
+        let t = Tab {
+            active: true,
+            caret: 12,
+            anchor: 4,
+            top: 3,
+            page: Some(7),
+            enc: 2,
+            lang: Some("Rust".into()),
+            stamp: Some(1_700_000_000_123_456_700),
+            seen: Some(1_700_000_000_123_456_800),
+            text: Some(9),
+            marks: vec![1, 5],
+            path: Some("C:\\a b\\ünï 文.txt".into()),
+        };
+        assert_eq!(Tab::read(&t.write(true)), Some(t.clone()));
+        let still = Tab::read(&t.write(false)).unwrap();
+        assert_eq!((still.caret, still.anchor, still.top), (0, 0, 0));
+        assert_eq!(nanos(moment(t.stamp.unwrap())), t.stamp.unwrap());
+        let plain = Tab::default();
+        assert_eq!(Tab::read(&plain.write(true)), Some(plain));
+        for bad in [
+            "",
+            "tab",
+            "tab\t1\tx\t0\t0\t-\t0\t-\t-\t-\t-\t\t",
+            "folder\tC:\\",
+        ] {
+            assert_eq!(Tab::read(bad), None);
+        }
+        assert_eq!(Tab::read("tab\t1\t0\t0\t0\t-\t9\t-\t-\t-\t-\t\t"), None);
+    }
+}

@@ -21,15 +21,15 @@ public class Probe {
  public static IntPtr Opened(int pid){var w=Stopwatch.StartNew();bool late=false;while(w.ElapsedMilliseconds<20000){IntPtr h=Window(pid);if(h!=IntPtr.Zero){S(h,0);if(late){Thread.Sleep(400);S(h,0);}return h;}late=true;Thread.Sleep(20);}throw new Exception("The window did not open");}
  public static IntPtr[] Children(IntPtr h,string name){var l=new List<IntPtr>();EnumChildWindows(h,(c,p)=>{if(IsWindowVisible(c)&&(name==""||Class(c)==name))l.Add(c);return true;},IntPtr.Zero);return l.ToArray();}
  public static double[] Run(string exe,string args,long bytes,int files){
- bool swift=exe.EndsWith("SwiftPad.exe");var sw=Stopwatch.StartNew();
+ bool swift=exe.EndsWith("SwiftPad.exe"),classic=exe.EndsWith("classic-notepad.exe");var sw=Stopwatch.StartNew();
  using(var p=Process.Start(new ProcessStartInfo(exe,args){UseShellExecute=false})){
  double visible=-1;
  try{while(sw.ElapsedMilliseconds<120000&&!p.HasExited){
  IntPtr h=Window(p.Id);
  if(h!=IntPtr.Zero){
  if(visible<0)visible=sw.Elapsed.TotalMilliseconds;
- foreach(var e in Children(h,"Scintilla")){
- if(S(e,2006)!=bytes||S(e,2140)!=(bytes==1048576?1:0))continue;
+ foreach(var e in Children(h,classic?"Edit":"Scintilla")){
+ if(classic){if(S(e,14)!=bytes)continue;}else if(S(e,2006)!=bytes||S(e,2140)!=(bytes==1048576?1:0))continue;
  if(files>0){bool loaded=false;foreach(var c in Children(h,swift?"ListBox":"SysTreeView32"))if(S(c,swift?395:4357)>=files+1)loaded=true;if(!loaded)continue;}
  S(h,0);var ready=sw.Elapsed.TotalMilliseconds;
  Thread.Sleep(120);p.Refresh();

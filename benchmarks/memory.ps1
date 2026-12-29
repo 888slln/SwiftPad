@@ -17,7 +17,7 @@ if(!$Case){
  $rows|Export-Csv $file -NoTypeInformation
  exit
 }
-. "$PSScriptRoot\..\tests\probe.ps1"
+. "$PSScriptRoot\common.ps1"
 Add-Type @'
 using System;using System.Diagnostics;using System.Runtime.InteropServices;using System.Threading;
 public class Mem{
@@ -51,14 +51,6 @@ $dir=Join-Path $work "memory-$Case"
 $copy=Join-Path $dir 'npp'
 if(!(Test-Path $copy)){Copy-Item (Split-Path $npp) $copy -Recurse;Remove-Item "$copy\config.xml","$copy\session.xml" -ErrorAction SilentlyContinue}
 $npp=Join-Path $copy 'notepad++.exe'
-# The classic Notepad, from a renamed copy. The original name opens the newer app,
-# which brings back the tabs someone left open, so it can't be tested safely.
-$classic="$work\classic\classic-notepad.exe"
-if(!(Test-Path $classic)){
- [void][IO.Directory]::CreateDirectory((Split-Path $classic))
- Get-ChildItem "$env:SystemRoot\System32\*-*\notepad.exe.mui"|ForEach-Object{$d="$work\classic\$($_.Directory.Name)";[void][IO.Directory]::CreateDirectory($d);Copy-Item $_ "$d\classic-notepad.exe.mui" -Force}
- Copy-Item "$env:SystemRoot\System32\notepad.exe" $classic -Force
-}
 # Every file has its own length, so a check can tell the tabs apart.
 function New-Code($path,$lines,$n){
  $s=[Text.StringBuilder]::new("// needle$n`n")
@@ -123,7 +115,7 @@ function Measure-Classic {
   try{$h=[Probe]::Opened($p.Id);Wait-Quiet}finally{$load=[Mem]::Peak()}
   $e=[Probe]::Children($h,'Edit')[0];$n=[Probe]::S($e,14);$long=$n -gt 100
   Test-Step ($n -ge $(if($Case -eq 'utf16'){60MB}elseif($files){$sizes[0]}else{0})) 'open the whole file'
-  [Mem]::Focus($e);Start-Sleep 3;$idle=[Mem]::Now($p)
+  [Mem]::Focus($e);Start-Sleep 7;$idle=[Mem]::Now($p)
   $cpu=[Mem]::Busy($p);Start-Sleep 10;$cpu=([Mem]::Busy($p)-$cpu)/10
   $v=[ordered]@{Case=$Case;App=$app;Round=$r;OpenMiB=[math]::Round($load,1);IdleMiB=[math]::Round($idle[0],1);IdleCommitMiB=[math]::Round($idle[1],1);IdleCpuMsPerS=[math]::Round($cpu,2)}
   # It moves the whole text on every key press, which is slow in a 256 MiB file.
@@ -187,12 +179,14 @@ foreach($r in 0..$Rounds){
   $a+=$files|ForEach-Object{Split-Path $_ -Leaf};$a+=$open|ForEach-Object{"`"$_`""}
   $start=@{FilePath=$exe;WorkingDirectory=$dir;PassThru=$true};if($a){$start.ArgumentList=$a}
   if($Case -eq 'log'){Copy-Item $f $files[0] -Force}
+  if($sp){Reset-Tabs}
   $p=Start-Process @start;[Mem]::Watch($p)
   try{
    try{$h=[Probe]::Opened($p.Id);Wait-Quiet}finally{$load=[Mem]::Peak()}
    $e=Get-Editor;if($Case -eq 'log'){Test-Step ([Probe]::S($e,2006) -eq $sizes[0]) 'open the whole file'}
    if($count){Test-Step (@([Probe]::Children($h,$(if($sp){'ListBox'}else{'SysTreeView32'}))|Where-Object{[Probe]::S($_,$(if($sp){395}else{4357})) -ge $count+1}).Count) 'list the folder'}
-   [Mem]::Focus($e);Start-Sleep 3
+   # Text boxes in Windows stop blinking the caret after 5 seconds.
+   [Mem]::Focus($e);Start-Sleep 7
    $idle=[Mem]::Now($p)
    $cpu=[Mem]::Busy($p);Start-Sleep 10;$cpu=([Mem]::Busy($p)-$cpu)/10
    $v=[ordered]@{Case=$Case;App=$app;Round=$r;OpenMiB=[math]::Round($load,1);IdleMiB=[math]::Round($idle[0],1);IdleCommitMiB=[math]::Round($idle[1],1);IdleCpuMsPerS=[math]::Round($cpu,2)}

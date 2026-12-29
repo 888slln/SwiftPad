@@ -38,3 +38,9 @@ $stage='target/package/SwiftPad'
 Get-ChildItem $stage -File|Remove-Item
 $files|Copy-Item -Destination $stage
 Compress-Archive -Path $stage -DestinationPath dist/SwiftPad-x64.zip -Force
+# The setup program carries the same files.
+Remove-Item target/setup/files.bin -ErrorAction SilentlyContinue
+& tools/pack.ps1 -Files $files -Out "$PSScriptRoot\target\setup\files.bin"
+cargo @toolchain build --release --locked --features setup --target-dir target/setup
+if($LASTEXITCODE){throw 'Building the setup program failed'}
+Copy-Item target/setup/release/SwiftPad.exe dist/SwiftPad-Setup-x64.exe

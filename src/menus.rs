@@ -142,7 +142,7 @@ pub unsafe fn draw(item: &DRAWITEMSTRUCT) {
     let mark = w("SwiftPadMenu");
     if !popup.is_null() && GetPropW(popup, mark.as_ptr()).is_null() {
         SetPropW(popup, mark.as_ptr(), popup);
-        SetWindowSubclass(popup, Some(edge), 1, 0);
+        hook::add(popup, edge, 1, 0);
         sheet::soften(popup, false);
         RedrawWindow(popup, null(), null_mut(), RDW_FRAME | RDW_INVALIDATE);
     }
@@ -213,12 +213,12 @@ unsafe extern "system" fn edge(h: HWND, m: u32, a: usize, l: isize, _: usize, _:
         WM_PRINT => a as HDC,
         WM_NCDESTROY => {
             RemovePropW(h, w("SwiftPadMenu").as_ptr());
-            return DefSubclassProc(h, m, a, l);
+            return hook::next(h, m, a, l);
         }
-        _ => return DefSubclassProc(h, m, a, l),
+        _ => return hook::next(h, m, a, l),
     };
     let done = if m == WM_PRINT {
-        DefSubclassProc(h, m, a, l)
+        hook::next(h, m, a, l)
     } else {
         0
     };
@@ -325,7 +325,7 @@ pub unsafe fn window(h: HWND, at: Option<(i32, i32)>) {
 }
 /// Give a text field SwiftPad's right-click menu.
 pub unsafe fn field(h: HWND) {
-    SetWindowSubclass(h, Some(field_proc), 2, 0);
+    hook::add(h, field_proc, 2, 0);
 }
 unsafe extern "system" fn field_proc(
     h: HWND,
@@ -336,7 +336,7 @@ unsafe extern "system" fn field_proc(
     _: usize,
 ) -> isize {
     if m != WM_CONTEXTMENU {
-        return DefSubclassProc(h, m, a, l);
+        return hook::next(h, m, a, l);
     }
     SetFocus(h);
     let (mut from, mut to) = (0u32, 0u32);

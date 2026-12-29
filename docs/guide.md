@@ -1,13 +1,19 @@
 # SwiftPad guide
 
-SwiftPad is a portable text editor for 64-bit Windows. Extract the ZIP, keep the files together and run `SwiftPad.exe`. It keeps settings, recent files and sessions in `%LOCALAPPDATA%\SwiftPad`. To remove SwiftPad, delete both folders. If you set up text files in Windows, remove that first in Settings > Text files in Windows.
+SwiftPad is a text editor for 64-bit Windows. There are two ways to get it:
+
+- **Setup:** run `SwiftPad-Setup-x64.exe`. It installs SwiftPad for your account in `%LOCALAPPDATA%\Programs\SwiftPad`. Run a newer one to update, and remove SwiftPad in Windows Settings > Apps.
+- **ZIP:** extract it, keep the files together and run `SwiftPad.exe`. To remove it, turn off Settings > Text files in Windows if you set it up, then delete the folder.
+
+Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad`. Removing the program leaves that folder, so delete it as well if you don't want to keep them.
 
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
 - [Editing](#editing)
 - [Replace in files](#replace-in-files)
 - [Large files](#large-files)
-- [Sessions, recovery and macros](#sessions-recovery-and-macros)
+- [Remembered tabs](#remembered-tabs)
+- [Sessions, macros and plugins](#sessions-macros-and-plugins)
 - [Limits and safety](#limits-and-safety)
 
 ## The window
@@ -19,9 +25,9 @@ SwiftPad is a portable text editor for 64-bit Windows. Extract the ZIP, keep the
 - **Status bar:** click the language, line and column, line ending, encoding, INS or zoom to change it.
 - **Theme:** the sun or moon at the far right switches it. SwiftPad starts dark.
 
-Settings has the editor font and size, tab width, spaces for tabs, auto-indent, word suggestions, bracket closing and reopening the last session.
+Settings has the editor font and size, tab width, spaces for tabs, auto-indent, word suggestions, bracket closing and remembering tabs.
 
-**Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with and gives the text files it opens their own icon. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
+**Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with and gives the text files it opens their own icon. The setup program has already done this. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
 
 ## Open and navigate
 
@@ -68,10 +74,22 @@ SwiftPad shows files over 128 MiB one page at a time, about 1 MiB each. Alt+Left
 
 Files over 8 MiB are shown without syntax colours.
 
-## Sessions, recovery and macros
+## Remembered tabs
 
-- **Sessions:** File > Save session remembers the folder, the open files and your place in each one. Restore session opens them again. Unsaved text isn't included.
-- **Crash backups:** Settings > Keep crash backups copies unsaved text every 10 seconds, for files up to 8 MiB. After a crash, File > Recover interrupted edits opens the copies in new tabs. Backups are deleted when you close SwiftPad normally. They aren't encrypted, so leave this off if you work with sensitive text.
+SwiftPad picks up where you left off. When you open it again, your tabs are back with the text you hadn't saved, your place in each file, bookmarks, the folder and the window's position. This also works after a restart, a crash or a power cut.
+
+- **When it's stored:** about two seconds after a change, and when you close SwiftPad. After a power cut you could lose the last few seconds of typing.
+- **Closing:** SwiftPad closes without asking, because unsaved text is kept. Closing a single tab still asks.
+- **Large unsaved text:** text over 8 MiB is stored when you pause typing, and text over 64 MiB only when you close SwiftPad.
+- **Changed files:** if another program changed a file that you also have unsaved edits in, SwiftPad asks which version to keep. Deleted files are left out. Files on a drive that isn't connected stay on the list for next time.
+- **One window:** opening another file adds a tab to the window that's already open. File > Open new window (Ctrl+Shift+N) opens a separate one. Its tabs aren't remembered, so it asks about unsaved text when you close it.
+- **Privacy:** the copies in `%LOCALAPPDATA%\SwiftPad\tabs` aren't encrypted. If you work with sensitive text, turn off Settings > Remember tabs and unsaved text. That deletes them, and SwiftPad asks about unsaved text when you close it.
+
+Remembered text isn't a replacement for saving. Save anything important to a file.
+
+## Sessions, macros and plugins
+
+- **Sessions:** File > Save session keeps the folder, the open files and your place in each one. Restore session opens them again. Unsaved text isn't included.
 - **Macros:** Ctrl+Shift+R starts and stops recording, and Ctrl+Shift+P plays the macro. Macro > Play ten times counts as one undo step. SwiftPad keeps one macro until you close it. Changing tabs stops the recording. Menus and dialogs aren't recorded.
 - **Plugins:** SwiftPad can run a few simple 64-bit Notepad++ plugins that work on the selected text, such as ASCII to HEX in NppConverter. Load one from the Plugins menu each time you start SwiftPad. Plugins with panels or their own windows aren't supported. A plugin can do anything your account can, so load only ones you trust.
 

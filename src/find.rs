@@ -116,7 +116,7 @@ impl App {
         self.searching();
     }
     pub unsafe fn searching(&mut self) {
-        send(self.list, LB_SETCOUNT, 0, 0);
+        send(self.file_list(), LB_SETCOUNT, 0, 0);
         UI.with(|u| {
             let mut u = u.borrow_mut();
             u.folder = "Searching…   F5 cancels".into();

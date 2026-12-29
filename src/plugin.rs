@@ -139,7 +139,6 @@ fn converter() {
             wc.hInstance,
             null(),
         );
-        menu(h);
         let e = child(h, "Scintilla", "", 0, 99);
         assert!(!e.is_null());
         let mut p = Plugins::default();

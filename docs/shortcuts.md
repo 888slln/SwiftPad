@@ -7,6 +7,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Keys | Action |
 |---|---|
 | Ctrl+N | New tab |
+| Ctrl+Shift+N | Open a separate window |
 | Ctrl+O | Open files |
 | Ctrl+Shift+O | Open a folder |
 | Ctrl+S | Save |

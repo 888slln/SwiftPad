@@ -2,8 +2,8 @@
 use super::*;
 use std::cell::Cell;
 use windows_sys::Win32::{
-    Graphics::{Dwm::DwmSetWindowAttribute, Printing::*},
-    Storage::Xps::{DeviceCapabilitiesW, DC_COPIES},
+    Graphics::Printing::*,
+    Storage::Xps::DC_COPIES,
     System::{DataExchange::*, Diagnostics::Debug::MessageBeep, Memory::*},
 };
 
@@ -48,8 +48,8 @@ thread_local! {static HOT:Cell<HWND>=const{Cell::new(null_mut())};}
 pub unsafe fn soften(h: HWND, small: bool) -> bool {
     let corner: u32 = if small { 3 } else { 2 };
     let line = rgb(look().line);
-    DwmSetWindowAttribute(h, 34, (&raw const line).cast(), 4);
-    DwmSetWindowAttribute(h, 33, (&raw const corner).cast(), 4) == 0
+    late::DwmSetWindowAttribute(h, 34, (&raw const line).cast(), 4);
+    late::DwmSetWindowAttribute(h, 33, (&raw const corner).cast(), 4) == 0
 }
 fn look() -> chrome::Colors {
     UI.with(|u| chrome::colors(u.borrow().dark))
@@ -100,7 +100,7 @@ unsafe fn shorten(c: HWND) {
 unsafe fn press(h: HWND, s: &str, kind: isize, id: usize, at: (i32, i32, i32, i32)) -> HWND {
     let c = put(h, "BUTTON", s, WS_TABSTOP | BS_OWNERDRAW as u32, id, at);
     SetWindowLongPtrW(c, GWLP_USERDATA, kind);
-    SetWindowSubclass(c, Some(button_proc), 1, 0);
+    hook::add(c, button_proc, 1, 0);
     c
 }
 unsafe extern "system" fn button_proc(
@@ -114,7 +114,7 @@ unsafe extern "system" fn button_proc(
     let hot = match m {
         WM_MOUSEMOVE => h,
         0x02a3 => null_mut(),
-        _ => return DefSubclassProc(h, m, a, l),
+        _ => return hook::next(h, m, a, l),
     };
     if HOT.replace(hot) != hot {
         if !hot.is_null() {
@@ -122,7 +122,7 @@ unsafe extern "system" fn button_proc(
         }
         InvalidateRect(h, null(), 0);
     }
-    DefSubclassProc(h, m, a, l)
+    hook::next(h, m, a, l)
 }
 unsafe fn draw_button(item: &DRAWITEMSTRUCT) {
     let (h, dc) = (item.hwndItem, item.hDC);
@@ -575,7 +575,7 @@ pub unsafe fn about(owner: HWND) {
     );
     if pick == site {
         let page = w("https://github.com/888slln/SwiftPad");
-        ShellExecuteW(
+        late::ShellExecuteW(
             owner,
             w("open").as_ptr(),
             page.as_ptr(),
@@ -879,11 +879,11 @@ pub struct Job {
 unsafe fn printers() -> Vec<String> {
     let flags = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
     let (mut need, mut count) = (0, 0);
-    EnumPrintersW(flags, null(), 4, null_mut(), 0, &mut need, &mut count);
+    late::EnumPrintersW(flags, null(), 4, null_mut(), 0, &mut need, &mut count);
     // u64 keeps the records aligned.
     let mut b = vec![0u64; need as usize / 8 + 1];
     let to = b.as_mut_ptr().cast();
-    if need == 0 || EnumPrintersW(flags, null(), 4, to, need, &mut need, &mut count) == 0 {
+    if need == 0 || late::EnumPrintersW(flags, null(), 4, to, need, &mut need, &mut count) == 0 {
         return vec![];
     }
     let rows = std::slice::from_raw_parts(b.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize);
@@ -900,7 +900,7 @@ unsafe fn printers() -> Vec<String> {
 unsafe fn usual() -> String {
     let mut b = [0u16; 512];
     let mut n = b.len() as u32;
-    if GetDefaultPrinterW(b.as_mut_ptr(), &mut n) == 0 {
+    if late::GetDefaultPrinterW(b.as_mut_ptr(), &mut n) == 0 {
         return String::new();
     }
     frombuf(&b).to_string_lossy().into_owned()
@@ -909,10 +909,10 @@ unsafe fn usual() -> String {
 unsafe fn settings(h: HWND, name: &str, now: Option<&[u64]>, ask: bool) -> Option<Vec<u64>> {
     let name = w(name);
     let mut p = zeroed();
-    if OpenPrinterW(name.as_ptr(), &mut p, null()) == 0 {
+    if late::OpenPrinterW(name.as_ptr(), &mut p, null()) == 0 {
         return None;
     }
-    let n = DocumentPropertiesW(h, p, name.as_ptr(), null_mut(), null(), 0);
+    let n = late::DocumentPropertiesW(h, p, name.as_ptr(), null_mut(), null(), 0);
     let mut out = None;
     if n > 0 {
         let mut b = vec![0u64; n as usize / 8 + 1];
@@ -924,12 +924,13 @@ unsafe fn settings(h: HWND, name: &str, now: Option<&[u64]>, ask: bool) -> Optio
         if ask {
             mode |= DM_IN_PROMPT
         }
-        let done = DocumentPropertiesW(h, p, name.as_ptr(), b.as_mut_ptr().cast(), from, mode as _);
+        let done =
+            late::DocumentPropertiesW(h, p, name.as_ptr(), b.as_mut_ptr().cast(), from, mode as _);
         if done == IDOK {
             out = Some(b)
         }
     }
-    ClosePrinter(p);
+    late::ClosePrinter(p);
     out
 }
 const COPIES: (i32, i32) = (1, 99);
@@ -1038,7 +1039,7 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
     let wname = w(&name);
     if let Some(b) = &mut mode {
         let d = &mut *b.as_mut_ptr().cast::<DEVMODEW>();
-        let most = DeviceCapabilitiesW(wname.as_ptr(), null(), DC_COPIES as _, null_mut(), d);
+        let most = late::DeviceCapabilitiesW(wname.as_ptr(), null(), DC_COPIES as _, null_mut(), d);
         if most >= copies {
             d.dmFields |= DM_COPIES;
             d.Anonymous1.Anonymous1.dmCopies = copies as _;
@@ -1083,7 +1084,7 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
     type Name = unsafe extern "system" fn(Object, u32, *mut *mut u16) -> i32;
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
-        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
+        late::CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
     });
     let sorry = |code: i32| {
         // Choosing Cancel counts as an error too.
@@ -1094,7 +1095,7 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
         }
     };
     let mut d: Object = null_mut();
-    let made = CoCreateInstance(
+    let made = late::CoCreateInstance(
         &CLASS,
         null_mut(),
         CLSCTX_INPROC_SERVER,
@@ -1120,7 +1121,7 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
         if transmute::<_, Name>((**item)[5])(item, 0x80058000, &mut s) >= 0 {
             let n = (0..).take_while(|&i| *s.add(i) != 0).count();
             path = Some(OsString::from_wide(std::slice::from_raw_parts(s, n)).into());
-            CoTaskMemFree(s.cast());
+            late::CoTaskMemFree(s.cast());
         }
         transmute::<_, Plain>((**item)[2])(item);
     }

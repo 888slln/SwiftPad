@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
 if(!$Tests){
- $Tests=@('smoke.ps1','extended.ps1','recovery.ps1','design.ps1','popups.ps1')
+ $Tests=@('smoke.ps1','extended.ps1','session.ps1','design.ps1','popups.ps1')
  $Tests+='edit','files','menu','keys','outline','column','replace'|ForEach-Object{"features.ps1 -Part $_"}
 }
 $env:SWIFTPAD=(Resolve-Path $Exe).Path
@@ -22,11 +22,17 @@ public class Quiet{
  [DllImport("kernel32.dll")]static extern bool GetExitCodeProcess(IntPtr h,out int code);
  public static void Desktop(string n){if(CreateDesktop(n,IntPtr.Zero,IntPtr.Zero,0,0x10000000,IntPtr.Zero)==IntPtr.Zero)throw new System.ComponentModel.Win32Exception();}
  public static IntPtr Run(string desktop,string cmd,string dir){var s=new Start();s.cb=Marshal.SizeOf(s);s.desktop=desktop;Info i;if(!CreateProcess(null,cmd,IntPtr.Zero,IntPtr.Zero,false,0x08000000,IntPtr.Zero,dir,ref s,out i))throw new System.ComponentModel.Win32Exception();return i.process;}
+ [DllImport("kernel32.dll")]static extern bool TerminateProcess(IntPtr h,int code);
+ [DllImport("kernel32.dll")]static extern int GetProcessId(IntPtr h);
+ public static void End(IntPtr p){TerminateProcess(p,0);}
+ public static bool Hosts(IntPtr p,int ms){for(int t=0;t<ms;t+=100){try{using(var q=System.Diagnostics.Process.GetProcessById(GetProcessId(p)))foreach(System.Diagnostics.ProcessModule m in q.Modules)if(m.ModuleName.ToLowerInvariant()=="msctfmonitor.dll")return true;}catch{}System.Threading.Thread.Sleep(100);}return false;}
  public static int Wait(IntPtr p,int ms){if(WaitForSingleObject(p,ms)!=0)return -1;int c;GetExitCodeProcess(p,out c);return c;}
 }
 '@
 $desktop="SwiftPadTests$PID";[Quiet]::Desktop($desktop)
 $shell=(Get-Process -Id $PID).Path
+$keep=[Quiet]::Run($desktop,"`"$shell`" -NoProfile -File `"$PSScriptRoot\host.ps1`"",$root)
+if(![Quiet]::Hosts($keep,15000)){Write-Warning 'The language bar did not load, so memory results may be about 2 MiB too high.'}
 $runs=foreach($t in $Tests){
  $file,$rest=$t -split ' ',2
  $path=if(Test-Path "$PSScriptRoot\$file"){"$PSScriptRoot\$file"}else{"$root\$file"}
@@ -43,4 +49,5 @@ foreach($r in $runs){
  "{0,-28} {1,3} passed   {2}" -f $r.Name,$passed,$(if($code -eq 0){'ok'}elseif($code -eq -1){'TIMED OUT'}else{'FAILED'})
  if($code -ne 0){$bad++;Get-Content -LiteralPath $r.Log -Tail 6}
 }
+[Quiet]::End($keep)
 exit $bad

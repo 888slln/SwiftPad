@@ -1,17 +1,23 @@
 #![windows_subsystem = "windows"]
+// The setup program only uses the pop-ups and the installer.
+#![cfg_attr(feature = "setup", allow(dead_code, unused_imports))]
 mod chrome;
 mod column;
 mod edit;
 mod features;
 mod find;
+mod hook;
+mod install;
 mod io;
 mod lang;
 mod large;
+mod late;
 mod menus;
 mod outline;
 mod plugin;
 mod prefs;
 mod replace;
+mod session;
 mod sheet;
 mod shell;
 mod view;
@@ -33,6 +39,7 @@ use windows_sys::Win32::{
     System::{
         Com::*,
         LibraryLoader::*,
+        Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy},
         SystemInformation::{GetLocalTime, GetTickCount},
         Threading::GetCurrentThreadId,
     },
@@ -82,6 +89,26 @@ unsafe fn child(h: HWND, class: &str, label: &str, style: u32, id: usize) -> HWN
     send(a, WM_SETFONT, UI.with(|u| u.borrow().font as usize), 0);
     a
 }
+/// A list along the side of the window. Its rows are drawn from `UI`.
+unsafe fn side_list(h: HWND, id: usize, row: i32, count: usize) -> HWND {
+    let style = WS_VSCROLL
+        | LBS_NODATA as u32
+        | LBS_NOTIFY as u32
+        | LBS_OWNERDRAWFIXED as u32
+        | LBS_NOINTEGRALHEIGHT as u32;
+    let list = child(h, "LISTBOX", "", style, id);
+    send(list, LB_SETITEMHEIGHT, 0, px(row) as _);
+    send(list, LB_SETCOUNT, count, 0);
+    chrome::see_through(list, h);
+    chrome::theme(list, UI.with(|u| u.borrow().dark));
+    list
+}
+/// Paint a control again. Without a control, Windows would repaint everything.
+unsafe fn redraw(h: HWND) {
+    if !h.is_null() {
+        InvalidateRect(h, null(), 1);
+    }
+}
 unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
     let mut b = vec![0u16; 32768];
     for (i, c) in name.encode_utf16().take(260).enumerate() {
@@ -103,9 +130,9 @@ unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
             OFN_FILEMUSTEXIST | OFN_ALLOWMULTISELECT
         };
     let ok = if save {
-        GetSaveFileNameW(&mut d)
+        late::GetSaveFileNameW(&mut d)
     } else {
-        GetOpenFileNameW(&mut d)
+        late::GetOpenFileNameW(&mut d)
     };
     if ok == 0 {
         return vec![];
@@ -140,7 +167,7 @@ unsafe fn build(items: &[(usize, &str)], subs: &[HMENU]) -> HMENU {
     }
     m
 }
-unsafe fn menu(_h: HWND) {
+unsafe fn menu() {
     let sep = (0, "");
     let recent = CreatePopupMenu();
     let large = build(
@@ -244,6 +271,7 @@ unsafe fn menu(_h: HWND) {
     let menus: [&[(usize, &str)]; 11] = [
         &[
             (1, "New\tCtrl+N"),
+            (510, "Open new window\tCtrl+Shift+N"),
             (2, "Open…\tCtrl+O"),
             (3, "Open folder…\tCtrl+Shift+O"),
             (SUB, "Recent files"),
@@ -262,7 +290,6 @@ unsafe fn menu(_h: HWND) {
             sep,
             (54, "Save session"),
             (55, "Restore session"),
-            (57, "Recover interrupted edits"),
             sep,
             (346, "Print…"),
             sep,
@@ -360,8 +387,7 @@ unsafe fn menu(_h: HWND) {
             (386, "Suggest words while typing"),
             (387, "Close brackets and quotes"),
             sep,
-            (388, "Reopen last session at startup"),
-            (56, "Keep crash backups…"),
+            (388, "Remember tabs and unsaved text"),
             sep,
             (509, "Text files in Windows…"),
         ],
@@ -455,20 +481,88 @@ unsafe fn size(h: HWND) -> (i32, i32) {
     GetClientRect(h, &mut a);
     (a.right, a.bottom)
 }
+/// The find bar: id and label. The first two and "1" are text fields.
+const BAR: [(usize, &str); 15] = [
+    (70, ""),
+    (71, ""),
+    (61, "Next"),
+    (62, "Replace"),
+    (63, "Replace all"),
+    (65, "Aa"),
+    (66, ".*"),
+    (67, "×"),
+    (68, "W"),
+    (21, ""),
+    (333, "Count"),
+    (331, "Mark all"),
+    (72, "1"),
+    (74, "1"),
+    (69, "Zeros"),
+];
 /// WM_SYSTIMER, which Windows uses to blink the caret.
 const BLINK: u32 = 0x118;
+/// The timer that stops the caret from blinking.
+const REST: usize = 3;
+thread_local! {
+    /// The editor whose caret has stopped blinking, and its usual speed.
+    static STILL: std::cell::Cell<(HWND, isize)> = const { std::cell::Cell::new((null_mut(), 0)) };
+}
 /// The window updates every 65 ms while something is happening and for half a
-/// second afterwards, then twice a second.
+/// second afterwards. Then it does nothing until something happens again.
 unsafe fn stir(h: HWND) {
     if PACE.replace(8) == 0 {
         SetTimer(h, 1, 65, None);
     }
+    session::arm(h);
 }
-unsafe fn settle(h: HWND) {
+/// `watch` keeps a slow update going, for example to follow a log.
+unsafe fn settle(h: HWND, watch: bool) {
     let pace = PACE.get();
     PACE.set(pace.saturating_sub(1));
+    if pace > 1 {
+        return;
+    }
     if pace == 1 {
+        tidy();
+        session::come_back();
+    }
+    if !watch {
+        KillTimer(h, 1);
+    } else if pace == 1 {
         SetTimer(h, 1, 500, None);
+    }
+}
+/// Give memory that was freed back to Windows. Loading a file, for example, needs
+/// some that is of no use afterwards.
+unsafe fn tidy() {
+    use windows_sys::Win32::System::Memory::HeapSetInformation;
+    // HeapOptimizeResources for every pool, version 1, no flags.
+    let what = [1u32, 0];
+    HeapSetInformation(null_mut(), 3, what.as_ptr().cast(), size_of_val(&what));
+}
+/// The caret blinks for a while after a key, a click or a change of focus, and
+/// then stays still, like in other Windows text boxes.
+unsafe fn blink(h: HWND) {
+    let (editor, speed) = STILL.replace((null_mut(), 0));
+    if !editor.is_null() && IsWindow(editor) != 0 {
+        send(editor, 2076, speed as usize, 0);
+        ShowCaret(editor);
+    }
+    let mut time = 5000u32;
+    SystemParametersInfoW(SPI_GETCARETTIMEOUT, 0, &mut time as *mut _ as _, 0);
+    if time != u32::MAX {
+        SetTimer(h, REST, time.max(1000), None);
+    }
+}
+unsafe fn rest(h: HWND) {
+    KillTimer(h, REST);
+    let editor = GetFocus();
+    if GetDlgCtrlID(editor) == 99 {
+        STILL.set((editor, send(editor, 2075, 0, 0)));
+        send(editor, 2076, 0, 0);
+        // The editor also has an invisible caret, which tells screen readers and
+        // the magnifier where the text cursor is. It blinks as well.
+        HideCaret(editor);
     }
 }
 unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
@@ -497,6 +591,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_PAINT => chrome::paint(h),
         WM_TIMER if a == 6 => chrome::tip(h),
+        // Only a dialog's own message loop brings this one here.
+        WM_TIMER if a == 1 => {
+            KillTimer(h, 1);
+            PACE.set(0);
+        }
+        WM_TIMER if a == session::TIMER => session::soon(),
         WM_MENUSELECT => chrome::menu_select(a, b),
         WM_ACTIVATEAPP if a != 0 => {
             PostMessageW(h, CMD, 107, 0);
@@ -551,6 +651,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_CAPTURECHANGED => chrome::cancel_press(),
         WM_NOTIFY => {
             if a == 99 && InSendMessageEx(null()) == ISMEX_NOSEND {
+                if features::focused(b) {
+                    blink(h)
+                }
                 features::notify(h, b);
             }
         }
@@ -581,6 +684,21 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_CLOSE => {
             PostMessageW(h, CMD, 8, 0);
+        }
+        WM_COPYDATA => return session::receive(h, b),
+        WM_QUERYENDSESSION => {
+            let safe = session::ending();
+            if !safe {
+                ShutdownBlockReasonCreate(h, w("You have unsaved text.").as_ptr());
+            }
+            return safe as isize;
+        }
+        WM_ENDSESSION => {
+            if a != 0 {
+                session::ending();
+            } else {
+                ShutdownBlockReasonDestroy(h);
+            }
         }
         WM_SIZE => {
             PostMessageW(h, CMD, 101, 0);
@@ -867,16 +985,15 @@ struct App {
     h: HWND,
     docs: Vec<Doc>,
     i: usize,
-    list: HWND,
-    landing: HWND,
+    // Controls that not every window needs are made when they first show up.
+    list: std::cell::OnceCell<HWND>,
+    landing: std::cell::OnceCell<HWND>,
     bar: Vec<HWND>,
     mode: usize,
     root: Option<PathBuf>,
     rx: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
     panes: Option<(HWND, HWND)>,
     scanning: Option<find::Stop>,
-    backup: features::Backup,
-    backups: bool,
     plugins: plugin::Plugins,
     closed: Vec<(PathBuf, usize)>,
     map: HWND,
@@ -917,16 +1034,23 @@ impl App {
         });
         let top = px(chrome::TOP);
         let bottom = h - px(chrome::FOOT);
+        if side > 0 {
+            self.make_file_list();
+        }
+        let list = self.file_list();
         MoveWindow(
-            self.list,
+            list,
             px(6),
             top + px(2),
             (side - px(12)).max(1),
             (bottom - top - px(4)).max(1),
             1,
         );
-        ShowWindow(self.list, if side > 0 { SW_SHOW } else { SW_HIDE });
-        let list = self.outline.list;
+        ShowWindow(list, if side > 0 { SW_SHOW } else { SW_HIDE });
+        if right < w {
+            self.make_symbol_list();
+        }
+        let list = self.symbol_list();
         MoveWindow(
             list,
             right + px(5),
@@ -1033,11 +1157,12 @@ impl App {
             && room > high + px(40)
             && width - side - map > n + px(120);
         if visible {
-            if resize || IsWindowVisible(self.landing) == 0 {
+            let landing = *self.landing.get_or_init(|| chrome::intro(self.h));
+            if resize || IsWindowVisible(landing) == 0 {
                 self.d().s(2130, 0, 0);
                 self.d().s(2280, 0, 0);
                 SetWindowPos(
-                    self.landing,
+                    landing,
                     HWND_TOP,
                     side + (width - side - map - n) / 2,
                     px(chrome::TOP) + (room - high) * 2 / 5,
@@ -1045,12 +1170,49 @@ impl App {
                     high,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW,
                 );
-                InvalidateRect(self.landing, null(), 0);
+                InvalidateRect(landing, null(), 0);
             }
-        } else if IsWindowVisible(self.landing) != 0 {
-            ShowWindow(self.landing, SW_HIDE);
-            self.d().s(2130, 1, 0);
-            self.d().s(2280, 1, 0);
+        } else if let Some(&landing) = self.landing.get() {
+            if IsWindowVisible(landing) != 0 {
+                ShowWindow(landing, SW_HIDE);
+                self.d().s(2130, 1, 0);
+                self.d().s(2280, 1, 0);
+            }
+        }
+    }
+    /// The list of files in the folder, or null when no folder was open yet.
+    fn file_list(&self) -> HWND {
+        self.list.get().copied().unwrap_or(null_mut())
+    }
+    fn symbol_list(&self) -> HWND {
+        self.outline.list.get().copied().unwrap_or(null_mut())
+    }
+    unsafe fn make_file_list(&self) {
+        self.list.get_or_init(|| {
+            let count = UI.with(|u| u.borrow().rows.len());
+            side_list(self.h, 50, 22, count)
+        });
+    }
+    unsafe fn make_symbol_list(&self) {
+        self.outline.list.get_or_init(|| {
+            let count = UI.with(|u| u.borrow().skin.symbols.len());
+            side_list(self.h, 73, 20, count)
+        });
+    }
+    /// The fields and buttons of the find bar.
+    unsafe fn make_bar(&mut self) {
+        if !self.bar[0].is_null() {
+            return;
+        }
+        for (i, (id, label)) in BAR.iter().enumerate() {
+            self.bar[i] = if matches!(i, 0 | 1 | 12 | 13) {
+                let c = child(self.h, "EDIT", label, ES_AUTOHSCROLL as u32, *id);
+                send(c, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
+                menus::field(c);
+                c
+            } else {
+                child(self.h, "BUTTON", label, BS_OWNERDRAW as u32, *id)
+            };
         }
     }
     /// Commands shown as switched on, and commands that cannot run right now.
@@ -1066,7 +1228,6 @@ impl App {
             (25, p.ends),
             (49, self.panes.is_some()),
             (51, features::recording()),
-            (56, self.backups),
             (344, d.page.is_none() && d.get(2140) != 0),
             (370, self.top),
             (371, self.full.is_some()),
@@ -1082,7 +1243,7 @@ impl App {
             (385, p.indent),
             (386, p.complete),
             (387, p.close),
-            (388, p.restore),
+            (388, session::enabled()),
             ([31, 33, 32][d.get(2030).min(2)], true),
             (
                 match d.enc {
@@ -1256,7 +1417,7 @@ impl App {
         self.sync_outline();
         let d = self.d();
         if changed {
-            InvalidateRect(self.list, null(), 1);
+            redraw(self.file_list());
             title(
                 self.h,
                 &format!(
@@ -1278,7 +1439,7 @@ impl App {
             return false;
         }
         self.stop_recording();
-        self.backup.forget(self.d().h);
+        session::forget(self.d().h);
         self.panes = None;
         let d = self.docs.remove(i);
         if let Some(p) = &d.path {
@@ -1484,7 +1645,27 @@ impl App {
             385 => flip(|p| &mut p.indent),
             386 => flip(|p| &mut p.complete),
             387 => flip(|p| &mut p.close),
-            388 => flip(|p| &mut p.restore),
+            388 => {
+                let on = !session::enabled();
+                session::toggle(on);
+                prefs::change(|p| p.remember = on);
+                if on {
+                    session::announce(self.h);
+                    session::arm(self.h)
+                }
+                prefs::note(if on {
+                    "Tabs and unsaved text are stored on this PC, without encryption"
+                } else {
+                    "Nothing is kept when you close SwiftPad"
+                })
+            }
+            510 => {
+                if let Err(e) = std::env::current_exe()
+                    .and_then(|exe| std::process::Command::new(exe).arg("--new").spawn())
+                {
+                    prefs::note(format!("Couldn't open a new window: {e}"))
+                }
+            }
             390 | 391 => prefs::change(|p| {
                 p.size = (p.size + if id == 390 { 1 } else { -1 }).clamp(6, 40);
             }),
@@ -1624,17 +1805,8 @@ impl App {
         SetFocus(self.d().h);
         self.refresh();
     }
-    unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
-        if let Some(path) = &p {
-            if path.is_dir() {
-                self.folder(path.clone());
-                return;
-            }
-            if let Some(i) = self.docs.iter().position(|d| d.path.as_ref() == Some(path)) {
-                self.select(i);
-                return;
-            }
-        }
+    /// An empty editor that isn't a tab yet.
+    unsafe fn blank(&self) -> Option<Doc> {
         let h = child(
             self.h,
             "Scintilla",
@@ -1643,17 +1815,10 @@ impl App {
             99,
         );
         if h.is_null() {
-            sheet::tell(
-                self.h,
-                Tone::Fail,
-                "Couldn't open a new tab",
-                "Close some tabs or restart SwiftPad, then try again.",
-            );
-            std::process::exit(1)
+            return None;
         }
         chrome::see_through(h, self.h);
-        let mut doc = Doc::view(h, lang::plain());
-        doc.path = p;
+        let doc = Doc::view(h, lang::plain());
         for (m, a, b) in [
             (2037, 65001, 0),
             (2240, 0, 1),
@@ -1671,6 +1836,33 @@ impl App {
         ] {
             doc.s(m, a, b);
         }
+        Some(doc)
+    }
+    unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
+        if let Some(path) = &p {
+            if path.is_dir() {
+                self.folder(path.clone());
+                return;
+            }
+            if let Some(i) = self.docs.iter().position(|d| d.path.as_ref() == Some(path)) {
+                self.select(i);
+                return;
+            }
+        }
+        let Some(mut doc) = self.blank() else {
+            sheet::tell(
+                self.h,
+                Tone::Fail,
+                "Couldn't open a new tab",
+                "Close some tabs or restart SwiftPad, then try again.",
+            );
+            if self.docs.is_empty() {
+                std::process::exit(1)
+            }
+            return;
+        };
+        let h = doc.h;
+        doc.path = p;
         if let Some(path) = doc.path.clone() {
             match doc.read(&path, 0, full) {
                 Ok(()) => prefs::add_recent(&path),
@@ -1706,6 +1898,7 @@ impl App {
         p: PathBuf,
         early: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
     ) {
+        self.make_file_list();
         self.cancel_scan();
         self.rx = if early.is_some() {
             early
@@ -1726,7 +1919,7 @@ impl App {
             u.status.clear();
             u.skin.redraw = true
         });
-        send(self.list, LB_SETCOUNT, 0, 0);
+        send(self.file_list(), LB_SETCOUNT, 0, 0);
         let side = chrome::panel_width();
         UI.with(|u| {
             let mut u = u.borrow_mut();
@@ -1760,28 +1953,22 @@ impl App {
                 .collect();
             u.rows.len()
         });
-        send(self.list, LB_SETCOUNT, count, 0);
+        send(self.file_list(), LB_SETCOUNT, count, 0);
         if !q.is_empty() {
-            send(self.list, LB_SETCURSEL, 0, 0);
+            send(self.file_list(), LB_SETCURSEL, 0, 0);
         }
-        InvalidateRect(self.list, null(), 1);
+        redraw(self.file_list());
+    }
+    /// Whether something needs regular updates without any input.
+    fn watching(&self) -> bool {
+        self.docs.iter().any(|d| d.tail) || UI.with(|u| u.borrow().noted.is_some())
     }
     unsafe fn tick(&mut self) {
         if self.looked.elapsed().as_millis() >= 450 {
             self.looked = std::time::Instant::now();
             self.check_disk(true);
         }
-        if self.backups {
-            if let Err(e) = self.backup.update(&self.docs) {
-                self.backups = false;
-                sheet::tell(
-                    self.h,
-                    Tone::Warn,
-                    "Crash backups stopped",
-                    &format!("SwiftPad couldn't write a backup.\n\n{e}"),
-                );
-            }
-        }
+        self.arrivals();
         if let Some(Ok(res)) = self.rx.as_ref().map(|r| r.try_recv()) {
             self.rx = None;
             match res {
@@ -1808,11 +1995,11 @@ impl App {
                         u.entries = v;
                         u.rows = (0..n).collect();
                     });
-                    send(self.list, LB_SETCOUNT, n, 0);
+                    send(self.file_list(), LB_SETCOUNT, n, 0);
                     if self.mode == 42 {
                         self.filter()
                     }
-                    InvalidateRect(self.list, null(), 1);
+                    redraw(self.file_list());
                     InvalidateRect(self.h, null(), 0);
                     if self.plan.is_some() {
                         UpdateWindow(self.h);
@@ -2064,6 +2251,20 @@ impl App {
                 self.save(id == 5);
             }
             6 | 8 => {
+                if id == 8 && session::keeps() {
+                    match self.remember(true) {
+                        Ok(()) => {
+                            DestroyWindow(self.h);
+                            return;
+                        }
+                        Err(e) => sheet::tell(
+                            self.h,
+                            Tone::Warn,
+                            "Couldn't store your unsaved text",
+                            &format!("Save it before you close SwiftPad.\n\n{e}"),
+                        ),
+                    }
+                }
                 let prev = self.i;
                 for i in 0..self.docs.len() {
                     if self.docs[i].dirty() {
@@ -2078,10 +2279,7 @@ impl App {
                     }
                 }
                 if id == 8 {
-                    if prefs::get().restore {
-                        self.select(prev);
-                        self.session(false, true);
-                    }
+                    self.discard();
                     DestroyWindow(self.h);
                     return;
                 }
@@ -2103,44 +2301,7 @@ impl App {
             }
             49 => self.split(),
             51..=53 => self.macro_action(id),
-            54 | 55 => self.session(id == 55, false),
-            56 => {
-                let (head, body, yes) = if self.backups {
-                    (
-                        "Turn off crash backups?",
-                        "This also deletes the current backups from this window.",
-                        "Turn off",
-                    )
-                } else {
-                    (
-                        "Keep crash backups?",
-                        "SwiftPad will copy unsaved text to %LOCALAPPDATA%\\SwiftPad every 10 seconds, so you can get it back after a crash.\n\nThe copies aren't encrypted. Files over 8 MiB aren't included.",
-                        "Turn on",
-                    )
-                };
-                if sheet::confirm(
-                    self.h,
-                    if self.backups { Tone::Warn } else { Tone::Ask },
-                    head,
-                    body,
-                    yes,
-                    "Cancel",
-                ) {
-                    if let Err(e) = features::Backup::toggle() {
-                        sheet::tell(
-                            self.h,
-                            Tone::Fail,
-                            "Couldn't change crash backups",
-                            &e.to_string(),
-                        );
-                    }
-                    self.backups = features::Backup::enabled();
-                    if !self.backups {
-                        self.backup = Default::default();
-                    }
-                }
-            }
-            57 => self.recover(),
+            54 | 55 => self.session(id == 55),
             58 | 59 => {
                 d.s(2662, (id == 59) as _, 0);
             }
@@ -2181,6 +2342,7 @@ impl App {
                     let side = chrome::panel_width();
                     UI.with(|u| u.borrow_mut().side = side);
                 }
+                self.make_bar();
                 let d = self.d();
                 title(
                     self.bar[2],
@@ -2259,18 +2421,21 @@ impl App {
                 let dark = UI.with(|u| u.borrow().dark);
                 chrome::remember(dark);
                 chrome::menu_theme(dark);
-                chrome::theme(self.list, dark);
-                chrome::theme(self.outline.list, dark);
-                InvalidateRect(self.outline.list, null(), 1);
-                InvalidateRect(self.landing, null(), 1);
+                for list in [self.file_list(), self.symbol_list()] {
+                    if !list.is_null() {
+                        chrome::theme(list, dark);
+                    }
+                }
+                redraw(self.symbol_list());
+                redraw(self.landing.get().copied().unwrap_or(null_mut()));
                 for c in &self.bar {
-                    InvalidateRect(*c, null(), 1);
+                    redraw(*c);
                 }
                 for d in &self.docs {
                     d.theme()
                 }
                 InvalidateRect(self.h, null(), 1);
-                InvalidateRect(self.list, null(), 1);
+                redraw(self.file_list());
             }
             45 => {
                 if d.page.is_some() {
@@ -2421,7 +2586,7 @@ impl App {
                 sheet::about(self.h);
             }
             50 => {
-                let i = send(self.list, LB_GETCURSEL, 0, 0) as usize;
+                let i = send(self.file_list(), LB_GETCURSEL, 0, 0) as usize;
                 let p = UI.with(|u| {
                     let u = u.borrow();
                     u.rows.get(i).and_then(|&j| u.entries.get(j)).map(|e| {
@@ -2495,6 +2660,7 @@ impl App {
                 85 if editing => 2340 + shift as usize,
                 38 if editing && shift => 2620,
                 40 if editing && shift => 2621,
+                78 if shift => 510,
                 78 => 1,
                 79 => {
                     if shift {
@@ -2559,7 +2725,7 @@ impl App {
                     }
                 }
                 27 if self.mode != 0 => 67,
-                13 if GetFocus() == self.list => 50,
+                13 if !focus.is_null() && focus == self.file_list() => 50,
                 13 if self.mode != 0 && self.bar.contains(&focus) => {
                     if shift && matches!(self.mode, 10 | 11) {
                         21
@@ -2593,15 +2759,42 @@ impl App {
         }
     }
 }
+#[cfg(feature = "setup")]
+fn main() {
+    std::process::exit(unsafe { install::setup() })
+}
+#[cfg(not(feature = "setup"))]
 fn main() {
     unsafe {
-        let mut paths = std::env::args_os().skip(1).peekable();
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        let mut paths = args.into_iter().peekable();
         if let Some(on) = paths.peek().and_then(|p| match p.to_str() {
             Some("--register") => Some(true),
             Some("--unregister") => Some(false),
             _ => None,
         }) {
             std::process::exit(shell::register(on).is_err() as i32)
+        }
+        if paths.peek().is_some_and(|p| p == "--uninstall") {
+            std::process::exit(install::uninstall(paths.any(|p| p == "--quiet")))
+        }
+        let prefs = prefs::Prefs::load();
+        let separate = paths.peek().is_some_and(|p| p == "--new");
+        if separate {
+            paths.next();
+        }
+        let files: Vec<String> = paths
+            .clone()
+            .map(|p| {
+                if p == "--full" {
+                    return "--full".into();
+                }
+                let path = std::path::absolute(&p).unwrap_or_else(|_| p.into());
+                path.to_string_lossy().into_owned()
+            })
+            .collect();
+        if prefs.remember && session::start(&files, separate) {
+            return;
         }
         let early = paths
             .peek()
@@ -2652,9 +2845,7 @@ fn main() {
         wc.lpfnWndProc = Some(proc);
         wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
         wc.hIcon = chrome::icon(32);
-        let p = prefs::Prefs::load();
-        let restore = p.restore && paths.peek().is_none() && early.is_none();
-        UI.with(|u| u.borrow_mut().prefs = p);
+        UI.with(|u| u.borrow_mut().prefs = prefs);
         RegisterClassW(&wc);
         let h = CreateWindowExW(
             0,
@@ -2670,7 +2861,6 @@ fn main() {
             wc.hInstance,
             null(),
         );
-        menu(h);
         prefs::show_recent(prefs::load_recent());
         SetWindowPos(
             h,
@@ -2679,93 +2869,26 @@ fn main() {
             0,
             0,
             0,
-            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
-        DragAcceptFiles(h, 1);
-        let list = child(
+        // The same as DragAcceptFiles, without loading the Windows shell for it.
+        SetWindowLongPtrW(
             h,
-            "LISTBOX",
-            "",
-            WS_VSCROLL
-                | LBS_NODATA as u32
-                | LBS_NOTIFY as u32
-                | LBS_OWNERDRAWFIXED as u32
-                | LBS_NOINTEGRALHEIGHT as u32,
-            50,
+            GWL_EXSTYLE,
+            GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_ACCEPTFILES as isize,
         );
-        send(list, LB_SETITEMHEIGHT, 0, px(22) as _);
-        chrome::see_through(list, h);
-        chrome::theme(list, UI.with(|u| u.borrow().dark));
-        let symbols = child(
-            h,
-            "LISTBOX",
-            "",
-            WS_VSCROLL
-                | LBS_NODATA as u32
-                | LBS_NOTIFY as u32
-                | LBS_OWNERDRAWFIXED as u32
-                | LBS_NOINTEGRALHEIGHT as u32,
-            73,
-        );
-        send(symbols, LB_SETITEMHEIGHT, 0, px(20) as _);
-        chrome::see_through(symbols, h);
-        chrome::theme(symbols, UI.with(|u| u.borrow().dark));
-        ShowWindow(symbols, SW_HIDE);
-        let landing = child(h, "STATIC", "", 0x100, 77);
-        chrome::intro(landing, h);
-        let mut bar = vec![];
-        for (i, label) in [
-            "",
-            "",
-            "Next",
-            "Replace",
-            "Replace all",
-            "Aa",
-            ".*",
-            "×",
-            "W",
-            "",
-            "Count",
-            "Mark all",
-            "1",
-            "1",
-            "Zeros",
-        ]
-        .iter()
-        .enumerate()
-        {
-            bar.push(if matches!(i, 0 | 1 | 12 | 13) {
-                {
-                    let id = [70, 71, 72, 74][if i < 2 { i } else { i - 10 }];
-                    let c = child(h, "EDIT", label, ES_AUTOHSCROLL as u32, id);
-                    send(c, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
-                    menus::field(c);
-                    c
-                }
-            } else {
-                child(
-                    h,
-                    "BUTTON",
-                    label,
-                    BS_OWNERDRAW as u32,
-                    [70, 71, 61, 62, 63, 65, 66, 67, 68, 21, 333, 331, 72, 74, 69][i],
-                )
-            });
-        }
-        let mut a = App {
+        let app = Box::into_raw(Box::new(App {
             h,
             docs: vec![],
             i: 0,
-            list,
-            landing,
-            bar,
+            list: Default::default(),
+            landing: Default::default(),
+            bar: vec![null_mut(); BAR.len()],
             mode: 0,
             root: None,
             rx: None,
             panes: None,
             scanning: None,
-            backup: Default::default(),
-            backups: features::Backup::enabled(),
             plugins: Default::default(),
             closed: vec![],
             map: null_mut(),
@@ -2777,35 +2900,29 @@ fn main() {
             plan: None,
             work: None,
             undo: vec![],
-        };
+        }));
+        let a = &mut *app;
+        session::attach(app);
 
-        a.outline.list = symbols;
         replace::tidy();
-        let mut full = false;
+        session::announce(h);
+        let zoomed = session::place(h);
+        a.reopen();
+        let mut files = files;
         if let Some((dir, rx, hwnd)) = early {
-            a.open(None, false);
+            files.remove(0);
+            if a.docs.is_empty() {
+                a.open(None, false);
+            }
             a.folder_worker(dir, Some(rx));
             hwnd.store(h as usize, std::sync::atomic::Ordering::SeqCst);
             a.tick();
         }
-        for p in paths {
-            if p == "--full" {
-                full = true;
-                continue;
-            }
-            let path = std::path::absolute(&p).unwrap_or_else(|_| p.into());
-            if path.is_dir() && a.docs.is_empty() {
-                a.open(None, false)
-            }
-            a.open(Some(path), full);
-        }
+        a.launch(files);
         if a.docs.is_empty() {
             a.open(None, false)
         }
-        if restore {
-            a.session(true, true)
-        }
-        ShowWindow(h, SW_SHOW);
+        ShowWindow(h, if zoomed { SW_SHOWMAXIMIZED } else { SW_SHOW });
         UpdateWindow(h);
         SetFocus(a.d().h);
         SetTimer(h, 1, 65, None);
@@ -2814,23 +2931,28 @@ fn main() {
             if !matches!(msg.message, WM_TIMER | WM_PAINT | BLINK) {
                 stir(h)
             }
+            if matches!(msg.message, WM_KEYFIRST..=WM_KEYLAST | WM_LBUTTONDOWN..=WM_MOUSELAST) {
+                blink(h)
+            }
             match msg.message {
                 CMD => a.command(msg.wParam, msg.lParam),
                 m if (m == WM_TIMER && msg.wParam == 1 || m == WM_APP + 2) && msg.hwnd == h => {
                     a.tick();
                     if msg.message == WM_TIMER {
-                        settle(h)
+                        settle(h, a.watching())
                     }
                 }
+                WM_TIMER if msg.wParam == session::TIMER && msg.hwnd == h => a.remember_soon(),
+                WM_TIMER if msg.wParam == REST && msg.hwnd == h => rest(h),
                 WM_KEYDOWN | WM_SYSKEYDOWN if a.key(msg.wParam) => {}
                 WM_DROPFILES => {
                     let drop = msg.wParam as HDROP;
-                    for i in 0..DragQueryFileW(drop, u32::MAX, null_mut(), 0) {
+                    for i in 0..late::DragQueryFileW(drop, u32::MAX, null_mut(), 0) {
                         let mut b = vec![0u16; 32768];
-                        DragQueryFileW(drop, i, b.as_mut_ptr(), 32768);
+                        late::DragQueryFileW(drop, i, b.as_mut_ptr(), 32768);
                         a.open(Some(frombuf(&b)), false);
                     }
-                    DragFinish(drop);
+                    late::DragFinish(drop);
                 }
                 _ => {
                     TranslateMessage(&msg);

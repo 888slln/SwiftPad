@@ -1,23 +1,29 @@
 # Turn benchmarks/results into the tables and charts in the docs.
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
-$all=@(Import-Csv benchmarks/results/notepadpp.csv)+@(Import-Csv benchmarks/results/notepadpp-100k.csv)
-$cases=[ordered]@{blank='Empty window';'32'='32 MiB file';'256'='256 MiB file';'1024'='1 GiB file';folder='10,000 files';folder50000='50,000 files';folder100000='100,000 files'}
+$all=@(Import-Csv benchmarks/results/speed.csv)
+$cases=[ordered]@{blank='Empty window';one='1 code file';'32'='32 MiB file';'256'='256 MiB file';'1024'='1 GiB file';folder='10,000 files';folder50000='50,000 files';folder100000='100,000 files'}
 function Get-Median($case,$app,$field){
  $v=@($all|Where-Object{$_.Case -eq $case -and $_.App -eq $app}|ForEach-Object{[double]$_.$field}|Sort-Object)
  if($v.Count%2 -eq 0){throw "Expected an odd number of runs for $case $app"}
  $v[[int](($v.Count-1)/2)]
 }
 $data=foreach($c in $cases.Keys){
- [pscustomobject]@{Case=$c;Name=$cases[$c];Swift=Get-Median $c SwiftPad ReadyMs;Npp=Get-Median $c 'Notepad++' ReadyMs;SwiftMem=Get-Median $c SwiftPad WorkingMiB;NppMem=Get-Median $c 'Notepad++' WorkingMiB}
+ [pscustomobject]@{Case=$c;Name=$cases[$c];Swift=Get-Median $c SwiftPad ReadyMs;Npp=Get-Median $c 'Notepad++' ReadyMs;SwiftMem=Get-Median $c SwiftPad WorkingMiB;NppMem=Get-Median $c 'Notepad++' WorkingMiB
+  # Windows Notepad has no folder view and can't open the largest file.
+  Pad=if($all|Where-Object{$_.Case -eq $c -and $_.App -eq 'Notepad'}){Get-Median $c Notepad ReadyMs}
+  PadMem=if($all|Where-Object{$_.Case -eq $c -and $_.App -eq 'Notepad'}){Get-Median $c Notepad WorkingMiB}}
 }
 function Format-Time($ms){if($ms -ge 10000){'{0:n1} s' -f ($ms/1000)}elseif($ms -ge 1000){'{0:n2} s' -f ($ms/1000)}else{'{0:n0} ms' -f $ms}}
 function Format-Ratio($x){if($x -ge 10){'{0:n0}×' -f $x}else{'{0:n1}×' -f $x}}
-$table=@('| Open | SwiftPad | Notepad++ | Speedup | SwiftPad memory | Notepad++ memory |','|---|---:|---:|---:|---:|---:|')
-$table+=$data|ForEach-Object{'| {0} | **{1}** | {2} | {3} | {4:n0} MiB | {5:n0} MiB |' -f $_.Name,(Format-Time $_.Swift),(Format-Time $_.Npp),(Format-Ratio ($_.Npp/$_.Swift)),$_.SwiftMem,$_.NppMem}
+$table=@('| Open | SwiftPad | Notepad++ | Windows Notepad |','|---|---:|---:|---:|')
+$table+=$data|ForEach-Object{'| {0} | **{1}** | {2} ({3}) | {4} |' -f $_.Name,(Format-Time $_.Swift),(Format-Time $_.Npp),(Format-Ratio ($_.Npp/$_.Swift)),$(if($_.Pad){"$(Format-Time $_.Pad) ($(Format-Ratio ($_.Pad/$_.Swift)))"}else{'—'})}
+$sets=@('| Open | SwiftPad | Notepad++ | Windows Notepad |','|---|---:|---:|---:|')
+$sets+=$data|ForEach-Object{'| {0} | {1:n0} MiB | {2:n0} MiB | {3} |' -f $_.Name,$_.SwiftMem,$_.NppMem,$(if($_.PadMem){'{0:n0} MiB' -f $_.PadMem}else{'—'})}
 foreach($file in 'README.md','docs/benchmarks.md'){
  $text=[IO.File]::ReadAllText("$PWD/$file")
  $new=[regex]::Replace($text,'(?s)(<!-- results -->\n).*?(\n<!-- /results -->)',{param($m)$m.Groups[1].Value+"`n"+($table -join "`n")+"`n"+$m.Groups[2].Value})
+ $new=[regex]::Replace($new,'(?s)(<!-- sets -->\n).*?(\n<!-- /sets -->)',{param($m)$m.Groups[1].Value+"`n"+($sets -join "`n")+"`n"+$m.Groups[2].Value})
  [IO.File]::WriteAllText("$PWD/$file",$new)
 }
 # One horizontal bar chart per topic, in a light and a dark version. Rows with a
@@ -50,13 +56,13 @@ function Write-Chart($file,$title,$note,$rows,$max,$step,[scriptblock]$format,[s
  }
 }
 function Get-Rows($names,$a,$b,$c){@($data|Where-Object Case -in $names|ForEach-Object{$o=[ordered]@{n=$_.Name;a=$_.$a;b=$_.$b};if($c){$o.c=$_.$c};[pscustomobject]$o})}
-$files='blank','32','256','1024';$folders='folder','folder50000','folder100000'
+$files='blank','one','32','256','1024';$folders='folder','folder50000','folder100000'
 function Get-Top($rows,$step){[math]::Ceiling(($rows|ForEach-Object{$_.a;$_.b;$_.c}|Measure-Object -Maximum).Maximum/$step)*$step}
-$r=Get-Rows $files Swift Npp
+$r=Get-Rows $files Swift Npp Pad
 Write-Chart 'speed-files' 'Opening a file for editing' 'Time from launch until the whole file is loaded and ready. Shorter is better.' $r (Get-Top $r 250) 250 {param($v)Format-Time $v} {param($v)if($v){'{0:n0} ms' -f $v}else{'0'}}
 $r=Get-Rows $folders Swift Npp
 Write-Chart 'speed-folders' 'Opening a folder' 'Time from launch until every file name is listed. Shorter is better.' $r (Get-Top $r 10000) 10000 {param($v)Format-Time $v} {param($v)if($v){'{0:n0} s' -f ($v/1000)}else{'0'}}
-$r=Get-Rows $files SwiftMem NppMem
+$r=Get-Rows $files SwiftMem NppMem PadMem
 Write-Chart 'memory' 'Memory with a file open' 'Working set shortly after loading. Shorter is better.' $r (Get-Top $r 250) 250 {param($v)'{0:n0} MiB' -f $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
 # Memory while idle, in use and after closing everything.
 $all=@(Import-Csv benchmarks/results/memory.csv)

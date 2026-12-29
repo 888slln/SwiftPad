@@ -1,5 +1,5 @@
 use super::*;
-use std::{fs, io as stdio, os::windows::fs::OpenOptionsExt, time::Instant};
+use std::fs;
 
 #[repr(C)]
 struct Notice {
@@ -36,6 +36,9 @@ pub fn recorded() -> bool {
 pub unsafe fn painted(p: isize) -> bool {
     p != 0 && (*(p as *const Notice)).code == 2013
 }
+pub unsafe fn focused(p: isize) -> bool {
+    p != 0 && (*(p as *const Notice)).code == 2028
+}
 pub unsafe fn notify(h: HWND, p: isize) {
     if p == 0 {
         return;
@@ -46,7 +49,10 @@ pub unsafe fn notify(h: HWND, p: isize) {
     }
     match n.code {
         // Text was inserted or deleted.
-        2008 if n.kind & 3 != 0 => outline::edited(),
+        2008 if n.kind & 3 != 0 => {
+            outline::edited();
+            session::edited(n.h)
+        }
         2001 => edit::typed(n.h, n.ch as u32),
         2010 if n.margin == 1 => {
             let line = send(n.h, 2166, n.position as _, 0) as usize;
@@ -134,15 +140,13 @@ impl App {
         self.panes = Some((left, right));
         self.layout();
     }
-    pub unsafe fn session(&mut self, restore: bool, quiet: bool) {
+    pub unsafe fn session(&mut self, restore: bool) {
         let file = prefs::folder().join("session.txt");
         if restore {
             let data = match fs::read_to_string(&file) {
                 Ok(s) => s,
                 Err(_) => {
-                    if !quiet {
-                        prefs::note("No saved session yet");
-                    }
+                    prefs::note("No saved session yet");
                     return;
                 }
             };
@@ -208,118 +212,6 @@ impl App {
                     );
                 }
             }
-        }
-    }
-    pub unsafe fn recover(&mut self) {
-        let Ok(entries) = fs::read_dir(prefs::folder()) else {
-            return;
-        };
-        let mut found = 0;
-        for item in entries.flatten() {
-            let path = item.path();
-            if path.extension().is_none_or(|v| v != "recovery") {
-                continue;
-            }
-            let lock = path.with_extension("lock");
-            if lock.exists()
-                && fs::OpenOptions::new()
-                    .read(true)
-                    .share_mode(0)
-                    .open(&lock)
-                    .is_err()
-            {
-                continue;
-            }
-            if let Ok(data) = fs::read(&path) {
-                self.open(None, false);
-                let d = self.d();
-                d.s(2001, data.len(), data.as_ptr() as _);
-                self.docs[self.i].changed = true;
-                found += 1
-            }
-        }
-        if found == 0 {
-            sheet::tell(
-                self.h,
-                Tone::Info,
-                "Nothing to recover",
-                "There are no backups left from an interrupted session.",
-            );
-        }
-    }
-}
-#[derive(Default)]
-pub struct Backup {
-    last: Option<Instant>,
-    files: Vec<(usize, PathBuf, fs::File, u64)>,
-}
-impl Backup {
-    pub fn enabled() -> bool {
-        prefs::folder().join("recovery.enabled").exists()
-    }
-    pub fn toggle() -> stdio::Result<()> {
-        let p = prefs::folder().join("recovery.enabled");
-        if p.exists() {
-            fs::remove_file(p)
-        } else {
-            fs::write(p, [])
-        }
-    }
-    pub fn forget(&mut self, h: HWND) {
-        if let Some(i) = self.files.iter().position(|v| v.0 == h as usize) {
-            let (_, path, lock, _) = self.files.swap_remove(i);
-            drop(lock);
-            let _ = fs::remove_file(&path);
-            let _ = fs::remove_file(path.with_extension("lock"));
-        }
-    }
-    pub unsafe fn update(&mut self, docs: &[Doc]) -> stdio::Result<()> {
-        if self.last.is_some_and(|t| t.elapsed().as_secs() < 10) {
-            return Ok(());
-        }
-        self.last = Some(Instant::now());
-        for d in docs {
-            if !d.dirty() || d.page.is_some() || d.get(2006) > 8 * 1024 * 1024 {
-                self.forget(d.h);
-                continue;
-            }
-            let idx = if let Some(i) = self.files.iter().position(|v| v.0 == d.h as usize) {
-                i
-            } else {
-                let path = prefs::folder().join(format!(
-                    "{}-{}-{}.recovery",
-                    std::process::id(),
-                    d.h as usize,
-                    SystemTime::now()
-                        .duration_since(SystemTime::UNIX_EPOCH)
-                        .unwrap()
-                        .as_nanos()
-                ));
-                let lock = fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .share_mode(0)
-                    .open(path.with_extension("lock"))?;
-                self.files.push((d.h as usize, path, lock, 0));
-                self.files.len() - 1
-            };
-            let data = d.text()?;
-            use std::hash::{DefaultHasher, Hash, Hasher};
-            let mut hash = DefaultHasher::new();
-            data.hash(&mut hash);
-            let digest = hash.finish();
-            if self.files[idx].3 != digest {
-                save(&self.files[idx].1, data, Encoding::Utf8)?;
-                self.files[idx].3 = digest;
-            }
-        }
-        Ok(())
-    }
-}
-impl Drop for Backup {
-    fn drop(&mut self) {
-        while let Some(e) = self.files.last() {
-            self.forget(e.0 as HWND)
         }
     }
 }

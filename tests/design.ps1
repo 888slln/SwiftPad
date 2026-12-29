@@ -43,11 +43,11 @@ $p=Start-Process $swift -PassThru
 try{
  Start-Sleep -Milliseconds 650
  $h=[Probe]::Opened($p.Id)
- Check-Ui ([Probe]::Children($h,'Static').Count -eq 1) 'welcome shortcuts'
+ Check-Ui ([Probe]::Children($h,'SwiftPadWelcome').Count -eq 1) 'welcome shortcuts'
  $e=[Probe]::Children($h,'Scintilla')[0]
  [void][Probe]::PostMessage($e,258,65,1)
  Start-Sleep -Milliseconds 180
- Check-Ui ([Probe]::Children($h,'Static').Count -eq 0 -and [Probe]::S($e,2006) -eq 1) 'typing dismisses welcome immediately'
+ Check-Ui ([Probe]::Children($h,'SwiftPadWelcome').Count -eq 0 -and [Probe]::S($e,2006) -eq 1) 'typing dismisses welcome immediately'
  [void][Probe]::S($e,2176)
  [void][Probe]::PostMessage([Probe]::Window($p.Id),16,0,0)
  [void]$p.WaitForExit(1200)

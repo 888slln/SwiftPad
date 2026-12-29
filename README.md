@@ -32,6 +32,8 @@ SwiftPad is a native Windows editor in the spirit of Notepad++. It has the every
 
 SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the ZIP's SHA-256 hash so you can check your download. SwiftPad was tested on Windows 11. It should also run on 64-bit Windows 10, but nobody has tried that yet.
 
+To uninstall, delete the SwiftPad folder and `%LOCALAPPDATA%\SwiftPad`, which holds its settings and backups.
+
 ## What it does
 
 ### Put text or numbers on many lines at once
@@ -106,6 +108,10 @@ cd SwiftPad
 ```
 
 See [building and testing](docs/building.md) for the details.
+
+## Code signing policy
+
+SwiftPad is applying for free code signing by SignPath.io with a certificate from SignPath Foundation. Releases aren't signed yet. The [code signing policy](docs/code-signing.md) covers what will be signed, who approves it, and privacy.
 
 ## License
 

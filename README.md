@@ -66,18 +66,15 @@ See the [guide](docs/guide.md) for details.
 
 ## Benchmarks
 
-SwiftPad 0.6.1 and Notepad++ 8.9.9.1, measured on the same PC.
+SwiftPad 0.6.1 compared with Notepad++ 8.9.9.1 on the same PC.
+
+### Speed
+
+Times run from launch until everything is loaded and ready.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-files-dark.svg"><img src="docs/images/speed-files-light.svg" alt="Bar chart of the time to open files of different sizes"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-folders-dark.svg"><img src="docs/images/speed-folders-light.svg" alt="Bar chart of the time to open folders of different sizes"></picture>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
-
-SwiftPad can also show a 1 GiB file one page at a time. That opens in under 40 ms and uses just 3.5 MiB.
-
-<details>
-<summary>Opening times as a table</summary>
 
 <!-- results -->
 
@@ -94,7 +91,11 @@ SwiftPad can also show a 1 GiB file one page at a time. That opens in under 40 m
 
 <!-- /results -->
 
-</details>
+### Memory
+
+With everyday files, SwiftPad uses 2 to 11 MiB and Notepad++ uses 31 to 41 MiB, as shown in Task Manager. SwiftPad can also show a 1 GiB file one page at a time, using just 3.5 MiB.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 
 All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Full results, how they were measured, and how to run them yourself](docs/benchmarks.md).
 

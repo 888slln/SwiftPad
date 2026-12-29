@@ -6,10 +6,6 @@ SwiftPad 0.6.1 compared with Notepad++ 8.9.9.1 on the same PC.
 
 The time from launch until everything is loaded and ready.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/speed-files-dark.svg"><img src="images/speed-files-light.svg" alt="Bar chart of the time to open files of different sizes"></picture>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/speed-folders-dark.svg"><img src="images/speed-folders-light.svg" alt="Bar chart of the time to open folders of different sizes"></picture>
-
 <!-- results -->
 
 | Open | SwiftPad | Notepad++ | Speedup |
@@ -25,11 +21,13 @@ The time from launch until everything is loaded and ready.
 
 <!-- /results -->
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/speed-files-dark.svg"><img src="images/speed-files-light.svg" alt="Bar chart of the time to open files of different sizes"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/speed-folders-dark.svg"><img src="images/speed-folders-light.svg" alt="Bar chart of the time to open folders of different sizes"></picture>
+
 ## Memory while idle and in use
 
 These are the numbers Task Manager shows for each program, without the Windows files that all programs share.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/memory-use-dark.svg"><img src="images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 
 <!-- memory -->
 
@@ -56,6 +54,8 @@ These are the numbers Task Manager shows for each program, without the Windows f
 | 256 MiB file | 266 MiB | 1.4 MiB | 302 MiB | 29.1 MiB |
 
 <!-- /memory -->
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/memory-use-dark.svg"><img src="images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 
 - **Everyday files:** SwiftPad used 2 to 11 MiB and Notepad++ used 31 to 41 MiB. Typing, scrolling, searching and changing tabs added less than half a MiB in SwiftPad.
 - **Very large files:** both programs keep the whole text in memory while you edit it, so the results are closer. A 256 MiB file took 268 MiB in SwiftPad and 302 MiB in Notepad++. SwiftPad 0.6.0 needed 508 MiB.

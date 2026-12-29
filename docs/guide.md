@@ -72,7 +72,7 @@ SwiftPad shows files over 128 MiB one page at a time, about 1 MiB each. Alt+Left
 - **Edit one page (UTF-8 only):** choose File > Large file > Edit this page. Save or undo your edits before you change pages. Saving writes a complete new copy before it replaces the original, so you need enough free disk space for one. If another program has changed the file, SwiftPad cancels the save.
 - **Edit the whole file:** choose File > Large file > Load whole file, or run `SwiftPad.exe --full "D:\logs\example.txt"`. This works up to 2 GB. The window doesn't respond until the file has loaded. You also need this for Save as and for changing the encoding.
 
-Files over 8 MiB are shown without syntax colours.
+Files over 8 MiB are shown without syntax highlighting.
 
 ## Remembered tabs
 

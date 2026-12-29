@@ -59,7 +59,7 @@ These are the numbers Task Manager shows for each program, without the Windows f
 
 - **Everyday files:** SwiftPad used 2 to 11 MiB and Notepad++ used 31 to 41 MiB. Typing, scrolling, searching and changing tabs added less than half a MiB in SwiftPad.
 - **Very large files:** both programs keep the whole text in memory while you edit it, so the results are closer. A 256 MiB file took 268 MiB in SwiftPad and 302 MiB in Notepad++. SwiftPad 0.6.0 needed 508 MiB.
-- **Highlighting:** Notepad++ keeps style information for the log and the UTF-16 file, which takes as much memory as the text. SwiftPad shows files over 8 MiB without syntax colours, which is a large part of the difference there.
+- **Highlighting:** Notepad++ keeps style information for the log and the UTF-16 file, which takes as much memory as the text. SwiftPad doesn't highlight files over 8 MiB, which is a large part of the difference there.
 - **A huge edit:** doubling the text of the 64 MiB log peaked at 266 MiB in SwiftPad and 475 MiB in Notepad++. Both keep the extra text for undo until the file is closed.
 - **One page at a time:** SwiftPad opens files over 128 MiB as pages unless you ask for the whole file. A 1 GiB file opened in under 40 ms and used 3.5 MiB.
 - **After closing files:** both programs gave the memory for large files back to Windows.
@@ -74,7 +74,7 @@ These are the numbers Task Manager shows for each program, without the Windows f
 - **Idle:** text boxes in Windows stop blinking the caret after 5 seconds without a key press. The 7-second wait lets that happen first.
 - **Files:** the single code file and the 10 code files are about 100 KB of JavaScript each, and the 100 code files about 20 KB each. The log has 1.3 million short lines. SwiftPad loaded the 256 MiB file in full.
 - **Notepad++:** the portable version with default settings and its bundled plugins.
-- **Windows Notepad:** the raw results also include the classic `notepad.exe`. It isn't in the tables because it has no tabs, folder view or syntax colours.
+- **Windows Notepad:** the raw results also include the classic `notepad.exe`. It isn't in the tables because it has no tabs, folder view or syntax highlighting.
 
 ## How speed was measured
 
@@ -95,10 +95,6 @@ Each comparison ran two SwiftPad versions side by side in its own session. Compa
 
 | Versions | Empty window | 256 MiB file | 10,000 files |
 |---|---:|---:|---:|
-| 0.1 → 0.2 | 49.5 → 47.4 ms | 299.0 → 149.3 ms | 50.2 → 50.6 ms |
-| 0.2 → 0.3 | 49.0 → 47.4 ms | 146.4 → 136.3 ms | 49.4 → 49.6 ms |
-| 0.3 → 0.4 | 56.8 → 58.8 ms | 156.0 → 158.9 ms | 59.2 → 65.8 ms |
-| 0.4 → 0.5 | 48.7 → 49.9 ms | 149.3 → 148.7 ms | 54.1 → 56.2 ms |
 | 0.5 → 0.6 | 48.9 → 49.5 ms | 165.7 → 165.4 ms | 59.6 → 57.8 ms |
 | 0.6 → 0.6.1 | 50.1 → 38.1 ms | 151.6 → 118.4 ms | 48.9 → 38.1 ms |
 
@@ -114,4 +110,10 @@ Each comparison ran two SwiftPad versions side by side in its own session. Compa
 .\benchmarks\report.ps1
 ```
 
-They need about 3 GB in your temporary folder and create 160,000 small files there. Every run behind these tables is recorded in [`benchmarks/results`](../benchmarks/results).
+They need about 3 GB in your temporary folder and create 160,000 small files there. Every run behind the tables for speed and memory is in [`benchmarks/results`](../benchmarks/results).
+
+To compare your build with an older version:
+
+```powershell
+.\benchmarks\versions.ps1 -Old path\to\SwiftPad.exe
+```

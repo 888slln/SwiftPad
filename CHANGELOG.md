@@ -31,6 +31,8 @@
 - Replace in files, with a preview, safety copies and undo.
 - Version details in the program's file properties.
 
+Versions before 0.5.0 were never published.
+
 ## 0.4.0
 
 - Smaller text and a compact layout with a menu bar and an icon toolbar.

@@ -35,7 +35,7 @@ public class Probe {
  Thread.Sleep(120);p.Refresh();
  var result=new double[]{visible,ready,p.WorkingSet64/1048576.0,p.PrivateMemorySize64/1048576.0};
  PostMessage(h,16,IntPtr.Zero,IntPtr.Zero);if(!p.WaitForExit(files==100000?5000:60000)) {
- // Large stress run only: stop the disposable, already closing process after its window disappears.
+ // Very large folders only: end a program that has closed its window but is still shutting down.
  if(files!=100000 || Window(p.Id)!=IntPtr.Zero)throw new Exception("Did not close");
  p.Kill();p.WaitForExit();
  }return result;

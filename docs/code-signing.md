@@ -24,7 +24,7 @@ Changes proposed by anyone else are reviewed before they are merged. The approve
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-SwiftPad has no telemetry, accounts or update checks. Settings, sessions and backups stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins that you choose to load are separate programs with their own behavior.
+SwiftPad has no telemetry, accounts or update checks. Settings, sessions and backups stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins that you choose to load are separate software and aren't covered by this policy.
 
 ## Report a problem
 

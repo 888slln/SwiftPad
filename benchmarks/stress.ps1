@@ -1,6 +1,6 @@
 param([int]$Rounds=3)
 . "$PSScriptRoot\..\tests\probe.ps1"
-# Isolate a disposable portable copy for the large workspace startup probe.
+# Use a separate copy of Notepad++ for the very large folder.
 $copy=Join-Path $work 'portable-stress'
 if(!(Test-Path $copy)){Copy-Item (Split-Path $npp) $copy -Recurse}
 $npp=Join-Path $copy 'notepad++.exe'

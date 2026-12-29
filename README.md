@@ -22,7 +22,7 @@ No installer, no account, no telemetry.
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6a4ce2" alt="MIT License"></a>
 </p>
 
-SwiftPad is a native Windows editor in the spirit of Notepad++. It has the everyday tools you'd expect, a small and tidy interface, and it stays quick when files and folders get huge. It's written in Rust around [Scintilla](https://www.scintilla.org), the same editing engine Notepad++ uses.
+SwiftPad is a native Windows editor in the spirit of Notepad++. It has the everyday tools you'd expect in a small, tidy window, and it stays quick with very large files and folders. It's written in Rust and built on [Scintilla](https://www.scintilla.org), the same editing engine Notepad++ uses.
 
 ## Install
 
@@ -30,7 +30,7 @@ SwiftPad is a native Windows editor in the spirit of Notepad++. It has the every
 2. Extract it anywhere.
 3. Run `SwiftPad.exe`.
 
-SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the ZIP's SHA-256 hash so you can check your download. SwiftPad was tested on Windows 11. It should also run on 64-bit Windows 10, but nobody has tried that yet.
+SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the ZIP's SHA-256 hash so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
 
 To uninstall, delete the SwiftPad folder and `%LOCALAPPDATA%\SwiftPad`, which holds its settings and backups.
 
@@ -44,7 +44,7 @@ Press Alt+C, then type some text or let SwiftPad count for you.
 
 ### Replace across a whole folder, safely
 
-See every matching file and its count before anything changes. Encodings and line endings are kept, the originals are copied first, and one command puts everything back.
+See every matching file and its count before anything changes. SwiftPad keeps encodings and line endings, copies the originals first, and can put everything back with one command.
 
 <p align="center"><img src="docs/images/replace-in-files.png" alt="Replace in files listing matching files in the light theme"></p>
 
@@ -56,11 +56,11 @@ See every matching file and its count before anything changes. Encodings and lin
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
 | **Finding** | Find and replace with regular expressions, count and mark all, find in files, filter files by name |
 | **Files** | Folder panel, tabs you can drag, split view, recent files, sessions, crash backups, live log following |
-| **Big files** | Edit files up to 2 GB in full, or open larger ones instantly a page at a time |
+| **Large files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
 | **Look** | Dark and light themes, document map, full screen, zoom, printing |
 
-The [guide](docs/guide.md) covers all of it.
+See the [guide](docs/guide.md) for details.
 
 ## Benchmarks
 
@@ -84,20 +84,20 @@ SwiftPad 0.5 against Notepad++ 8.9.9.1 on the same PC. Times run from launch unt
 
 <!-- /results -->
 
-These are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. The folders are extreme on purpose: with a few hundred files, both programs feel instant. [How it was measured, and how to run it yourself](docs/benchmarks.md).
+These are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. The folders are deliberately extreme. With a few hundred files, both programs feel instant. [How it was measured, and how to run it yourself](docs/benchmarks.md).
 
-## Should you switch from Notepad++?
+## Compared with Notepad++
 
-Notepad++ is mature and does more. SwiftPad is new, and it's a good fit if you want speed and a cleaner window. It doesn't have these yet:
+Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
 
-- A plugin library. It can load a few simple Notepad++ command plugins, but most won't work.
+- A plugin library. SwiftPad can run a few simple Notepad++ plugins, but most won't work.
 - Saved macros, a shortcut editor and custom languages.
 - Project workspaces, and regular expressions when searching folders.
-- Text encodings beyond UTF-8, UTF-16 and your PC's own ANSI code page.
+- Text encodings other than UTF-8, UTF-16 and your PC's ANSI code page.
 
-It's an early release, so keep backups of important files.
+This is an early release, so keep backups of important files.
 
-## Build it
+## Build from source
 
 With [Rust](https://rustup.rs) and PowerShell 7:
 
@@ -107,7 +107,7 @@ cd SwiftPad
 .\build.ps1 -Test
 ```
 
-See [building and testing](docs/building.md) for the details.
+See [building and testing](docs/building.md) for more.
 
 ## Code signing policy
 

@@ -4,7 +4,7 @@
 
 - Menus, messages and questions now match the rest of the app, in dark and light. Buttons say what they do, like Save or Replace all.
 - New font picker with a preview. It lists only code fonts unless you ask for all of them.
-- New print window for the printer, number of copies, and whole file or selection.
+- New print window for choosing the printer, number of copies, and whole file or selection.
 - Text fields and the title bar have matching right-click menus.
 - Open folder uses the current Windows folder picker.
 
@@ -26,7 +26,7 @@
 ## 0.3.0
 
 - Tabs in the title bar, a resizable folder panel, and light and dark themes that are remembered.
-- The layout drew on [Smooth](https://github.com/fursonek/smooth) and [RustyFiles](https://www.rustyfiles.com/).
+- Layout inspired by [Smooth](https://github.com/fursonek/smooth) and [RustyFiles](https://www.rustyfiles.com/).
 
 ## 0.2.0
 

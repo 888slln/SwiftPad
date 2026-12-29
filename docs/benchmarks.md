@@ -32,9 +32,9 @@ SwiftPad 0.5 and Notepad++ 8.9.9.1, measured on the same PC in the same session.
 - **Notepad++:** the portable version with its bundled plugins, started without a session.
 - **Memory:** the working set 120 ms after ready, not the peak.
 
-The folders are extreme on purpose. With a few hundred files, both programs feel instant. Files had been read before, so the disk cache was warm. Your numbers will differ with your disk, antivirus and plugins.
+The folders are deliberately extreme. With a few hundred files, both programs feel instant. Every file had been read once before, so Windows had it cached. Your results will depend on your disk, antivirus and plugins.
 
-Saving, typing and searching weren't measured, so nothing is claimed about them.
+The speed of saving, typing and searching wasn't measured.
 
 ## Between versions
 
@@ -52,11 +52,12 @@ Each comparison ran two SwiftPad versions side by side in its own session. Compa
 
 1. [Build SwiftPad](building.md).
 2. Extract [Notepad++ portable 8.9.9.1](https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.portable.x64.zip) to `target/npp`.
-3. Run these in PowerShell 7 and leave the PC alone until they finish:
+3. Run these in PowerShell 7, and avoid using the PC until they finish:
 
 ```powershell
 .\benchmarks\benchmark.ps1
 .\benchmarks\stress.ps1
+.\benchmarks\memory.ps1
 .\benchmarks\report.ps1
 ```
 

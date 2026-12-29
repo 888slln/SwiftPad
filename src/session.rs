@@ -350,7 +350,7 @@ impl Draft {
     fn finish(self) -> io::Result<()> {
         self.file.sync_all()?;
         drop(self.file);
-        fs::rename(self.from, self.to)
+        replace_file(&self.from, &self.to)
     }
 }
 fn finish(drafts: Vec<Draft>, stale: Vec<PathBuf>) -> io::Result<()> {

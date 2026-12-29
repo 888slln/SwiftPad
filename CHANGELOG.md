@@ -13,6 +13,7 @@
 - Large UTF-16 files load a piece at a time and use far less memory.
 - Settings > Text files in Windows adds SwiftPad to Open with and gives text files their own icon.
 - Other apps now show the name SwiftPad instead of SwiftPad.exe.
+- Saving and undoing a replacement try again for a moment if another program, such as a virus scanner, is using the file.
 - Clearer menu names and error messages.
 
 ## 0.6.0

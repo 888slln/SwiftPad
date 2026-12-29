@@ -174,7 +174,19 @@ if($Part -in 'all','replace'){
  $latin=[byte[]](99,97,102,0xe9,32,111,108,100)
  [IO.File]::WriteAllText("$dir\open.txt","old and old$n");[IO.File]::WriteAllText("$dir\busy.txt","old$n")
  [IO.File]::WriteAllBytes("$dir\sub\latin.txt",$latin);[IO.File]::WriteAllText("$dir\other.txt","nothing")
- function Read-File($f){[IO.File]::ReadAllText("$dir\$f")}
+ # Reads without getting in the way of a file that's being replaced.
+ function Read-Raw($f){
+  $s=[IO.File]::Open("$dir\$f",'Open','Read','ReadWrite,Delete')
+  try{$m=[IO.MemoryStream]::new();$s.CopyTo($m);,$m.ToArray()}finally{$s.Dispose()}
+ }
+ function Read-File($f){[Text.Encoding]::UTF8.GetString((Read-Raw $f))}
+ function Read-Bytes($f){(Read-Raw $f) -join ','}
+ # A busy disk can take a while, so this allows up to ten seconds.
+ function Assert-Soon([scriptblock]$test,$description){
+  foreach($i in 1..100){if(& $test){break};Start-Sleep -Milliseconds 100}
+  $open=[Win]::Popup($p.Id,'SwiftPadPopup') -ne 0
+  Assert-Editor (& $test) "$description$(if($open){' (a message is open)'})"
+ }
  Start-Editor "`"$dir`" `"$dir\busy.txt`" `"$dir\open.txt`""
  try{
   Send-Action 100;[void][Probe]::PostMessage($h,0x8001,100,1);Start-Sleep -Milliseconds 300
@@ -186,15 +198,15 @@ if($Part -in 'all','replace'){
   Send-Action 63 600;Send-Answer 7
   Assert-Editor ((Read-File 'open.txt') -eq "old and old$n") 'answering No changes nothing'
   Send-Action 63 600;Send-Answer 6
-  Assert-Editor ((Read-File 'open.txt') -eq "new and new$n") 'replaces in an open file'
-  Assert-Editor (([IO.File]::ReadAllBytes("$dir\sub\latin.txt") -join ',') -eq '99,97,102,233,32,110,101,119') 'keeps the encoding in subfolders'
+  Assert-Soon {(Read-File 'open.txt') -eq "new and new$n"} 'replaces in an open file'
+  Assert-Soon {(Read-Bytes 'sub\latin.txt') -eq '99,97,102,233,32,110,101,119'} 'keeps the encoding in subfolders'
   Assert-Editor ((Read-File 'busy.txt') -eq "old$n") 'leaves files with unsaved changes alone'
   Assert-Editor ((Get-Text).StartsWith('mine old')) 'unsaved text is still there'
   [void][Probe]::PostMessage($h,0x8001,100,2);Start-Sleep -Milliseconds 300;$e=Get-Editor
-  Assert-Editor ((Get-Text) -eq "new and new$n") 'open tab shows the new text'
+  Assert-Soon {(Get-Text) -eq "new and new$n"} 'open tab shows the new text'
   Send-Action 508 500;Send-Answer 6
-  Assert-Editor ((Read-File 'open.txt') -eq "old and old$n") 'undo restores the file'
-  Assert-Editor (([IO.File]::ReadAllBytes("$dir\sub\latin.txt") -join ',') -eq ($latin -join ',')) 'undo restores the exact bytes'
-  Assert-Editor ((Get-Text) -eq "old and old$n") 'open tab shows the restored text'
+  Assert-Soon {(Read-File 'open.txt') -eq "old and old$n"} 'undo restores the file'
+  Assert-Soon {(Read-Bytes 'sub\latin.txt') -eq ($latin -join ',')} 'undo restores the exact bytes'
+  Assert-Soon {(Get-Text) -eq "old and old$n"} 'open tab shows the restored text'
  }finally{Stop-Editor}
 }

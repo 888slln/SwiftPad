@@ -255,6 +255,22 @@ pub fn to_ansi(s: &str) -> Option<Vec<u8>> {
 pub fn save(path: &Path, b: &[u8], enc: Encoding) -> io::Result<()> {
     atomic_write(path, |f| encode(f, b, enc))
 }
+/// Put a finished file in place of the old one. Virus scanners and sync programs
+/// hold files open for a moment, so this keeps trying for about half a second.
+pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
+    for wait in [10, 20, 40, 80, 160, 250] {
+        match fs::rename(from, to) {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) && !read_only(to) => {
+                std::thread::sleep(std::time::Duration::from_millis(wait))
+            }
+            done => return done,
+        }
+    }
+    fs::rename(from, to)
+}
+fn read_only(path: &Path) -> bool {
+    fs::metadata(path).is_ok_and(|m| m.permissions().readonly())
+}
 fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     if path.is_symlink() {
         return Err(io::Error::other(
@@ -278,7 +294,7 @@ fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -
         writer(&mut f)?;
         f.sync_all()?;
         drop(f);
-        fs::rename(&tmp, path)
+        replace_file(&tmp, path)
     })();
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -444,6 +460,42 @@ mod tests {
         assert_eq!(fs::read(&p).unwrap(), b"beforeNEW!after");
         assert!(replace_page(&p, 6..9, t, 14, b"oops", Encoding::Utf8).is_err());
         assert_eq!(fs::read(&p).unwrap(), b"beforeNEW!after");
+        fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn saving_waits_for_other_programs() {
+        let p = std::env::temp_dir().join(format!("held-{}.txt", std::process::id()));
+        fs::write(&p, b"before").unwrap();
+        // Others may read the file but not replace it.
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&p)
+            .unwrap();
+        assert!(fs::rename(&p, p.with_extension("moved")).is_err());
+        let free = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            drop(held)
+        });
+        save(&p, b"after", Encoding::Utf8).unwrap();
+        free.join().unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"after");
+        // Waiting wouldn't help with a read-only file.
+        let mut rights = fs::metadata(&p).unwrap().permissions();
+        rights.set_readonly(true);
+        fs::set_permissions(&p, rights.clone()).unwrap();
+        let start = std::time::Instant::now();
+        let result = save(&p, b"never", Encoding::Utf8);
+        assert!(start.elapsed().as_millis() < 300);
+        if result.is_err() {
+            assert_eq!(fs::read(&p).unwrap(), b"after");
+        }
+        #[allow(clippy::permissions_set_readonly_false)]
+        if let Ok(m) = fs::metadata(&p) {
+            let mut rights = m.permissions();
+            rights.set_readonly(false);
+            fs::set_permissions(&p, rights).unwrap();
+        }
         fs::remove_file(p).unwrap();
     }
     #[test]

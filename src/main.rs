@@ -1,0 +1,2718 @@
+#![windows_subsystem = "windows"]
+mod chrome;
+mod column;
+mod edit;
+mod features;
+mod find;
+mod io;
+mod lang;
+mod large;
+mod outline;
+mod plugin;
+mod prefs;
+mod replace;
+mod view;
+use io::*;
+use std::{
+    cell::RefCell,
+    ffi::{CString, OsString},
+    mem::*,
+    os::windows::ffi::{OsStrExt, OsStringExt},
+    path::{Path, PathBuf},
+    ptr::*,
+    sync::mpsc,
+    time::SystemTime,
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::Gdi::*,
+    System::{
+        Com::*,
+        LibraryLoader::*,
+        SystemInformation::{GetLocalTime, GetTickCount},
+        Threading::GetCurrentThreadId,
+    },
+    UI::{
+        Controls::{Dialogs::*, DRAWITEMSTRUCT},
+        HiDpi::*,
+        Input::KeyboardAndMouse::*,
+        Shell::*,
+        WindowsAndMessaging::*,
+    },
+};
+fn w(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+fn wide(p: &Path) -> Vec<u16> {
+    p.as_os_str().encode_wide().chain([0]).collect()
+}
+fn frombuf(b: &[u16]) -> PathBuf {
+    OsString::from_wide(&b[..b.iter().position(|&x| x == 0).unwrap_or(b.len())]).into()
+}
+unsafe fn send(h: HWND, m: u32, a: usize, b: isize) -> isize {
+    SendMessageW(h, m, a, b)
+}
+unsafe fn ask(h: HWND, s: &str, flags: u32) -> i32 {
+    MessageBoxW(h, w(s).as_ptr(), w("SwiftPad").as_ptr(), flags)
+}
+unsafe fn title(h: HWND, s: &str) {
+    SetWindowTextW(h, w(s).as_ptr());
+}
+unsafe fn value(h: HWND) -> String {
+    let mut b = vec![0; GetWindowTextLengthW(h) as usize + 1];
+    let n = GetWindowTextW(h, b.as_mut_ptr(), b.len() as i32);
+    String::from_utf16_lossy(&b[..n as usize])
+}
+unsafe fn child(h: HWND, class: &str, label: &str, style: u32, id: usize) -> HWND {
+    let a = CreateWindowExW(
+        0,
+        w(class).as_ptr(),
+        w(label).as_ptr(),
+        WS_CHILD | style,
+        0,
+        0,
+        1,
+        1,
+        h,
+        id as _,
+        GetModuleHandleW(null()),
+        null(),
+    );
+    send(a, WM_SETFONT, UI.with(|u| u.borrow().font as usize), 0);
+    a
+}
+unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
+    let mut b = vec![0u16; 32768];
+    for (i, c) in name.encode_utf16().take(260).enumerate() {
+        b[i] = c
+    }
+    let mut d: OPENFILENAMEW = zeroed();
+    d.lStructSize = size_of_val(&d) as _;
+    d.hwndOwner = h;
+    d.lpstrFile = b.as_mut_ptr();
+    d.nMaxFile = b.len() as _;
+    let filter = w("All files\0*.*\0Text files\0*.txt\0");
+    d.lpstrFilter = filter.as_ptr();
+    d.Flags = OFN_EXPLORER
+        | OFN_NOCHANGEDIR
+        | OFN_PATHMUSTEXIST
+        | if save {
+            OFN_OVERWRITEPROMPT
+        } else {
+            OFN_FILEMUSTEXIST | OFN_ALLOWMULTISELECT
+        };
+    let ok = if save {
+        GetSaveFileNameW(&mut d)
+    } else {
+        GetOpenFileNameW(&mut d)
+    };
+    if ok == 0 {
+        return vec![];
+    }
+    let mut parts = b
+        .split(|&v| v == 0)
+        .take_while(|s| !s.is_empty())
+        .map(frombuf);
+    let Some(base) = parts.next() else {
+        return vec![];
+    };
+    let files: Vec<_> = parts.map(|s| base.join(s)).collect();
+    if files.is_empty() {
+        vec![base]
+    } else {
+        files
+    }
+}
+unsafe fn pick_folder(h: HWND) -> Option<PathBuf> {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
+    });
+    let mut d: BROWSEINFOW = zeroed();
+    d.hwndOwner = h;
+    d.ulFlags = 0x51;
+    let s = w("Open folder in SwiftPad");
+    d.lpszTitle = s.as_ptr();
+    let p = SHBrowseForFolderW(&d);
+    if p.is_null() {
+        return None;
+    }
+    let mut b = [0u16; 260];
+    let ok = SHGetPathFromIDListW(p, b.as_mut_ptr());
+    CoTaskMemFree(p.cast());
+    (ok != 0).then(|| frombuf(&b))
+}
+const CMD: u32 = WM_APP + 1;
+// Entries with id 0 are separators. Ids from SUB insert a prepared submenu.
+const SUB: usize = 1_000_000;
+unsafe fn build(items: &[(usize, &str)], subs: &[HMENU]) -> HMENU {
+    let m = CreatePopupMenu();
+    for &(id, label) in items {
+        if id == 0 {
+            AppendMenuW(m, MF_SEPARATOR, 0, null());
+        } else if id >= SUB {
+            AppendMenuW(m, MF_POPUP, subs[id - SUB] as usize, w(label).as_ptr());
+        } else {
+            AppendMenuW(m, MF_STRING, id, w(label).as_ptr());
+        }
+    }
+    m
+}
+unsafe fn menu(_h: HWND) {
+    let sep = (0, "");
+    let recent = CreatePopupMenu();
+    let large = build(
+        &[
+            (45, "Enable editing this UTF-8 page"),
+            (18, "Load entire file for editing"),
+            sep,
+            (46, "Jump to page…\tCtrl+J"),
+            (16, "Previous page\tAlt+Left"),
+            (17, "Next page\tAlt+Right"),
+            (39, "First page"),
+            (40, "Last page"),
+        ],
+        &[],
+    );
+    let eol = build(
+        &[
+            (31, "Windows (CR LF)"),
+            (32, "Unix (LF)"),
+            (33, "Macintosh (CR)"),
+        ],
+        &[],
+    );
+    let case = build(
+        &[
+            (2341, "UPPERCASE\tCtrl+Shift+U"),
+            (2340, "lowercase\tCtrl+U"),
+            (319, "Title Case"),
+            (320, "iNVERT cASE"),
+        ],
+        &[],
+    );
+    let lines = build(
+        &[
+            (2469, "Duplicate line or selection\tCtrl+D"),
+            (2338, "Delete line\tCtrl+Shift+L"),
+            (2620, "Move up\tCtrl+Shift+Up"),
+            (2621, "Move down\tCtrl+Shift+Down"),
+            (318, "Join lines\tCtrl+J"),
+            sep,
+            (26, "Sort ascending"),
+            (310, "Sort descending"),
+            (311, "Sort by number"),
+            (312, "Reverse order"),
+            sep,
+            (27, "Remove duplicate lines"),
+            (315, "Remove blank lines"),
+        ],
+        &[],
+    );
+    let blanks = build(
+        &[
+            (313, "Trim trailing space"),
+            (314, "Trim leading space"),
+            sep,
+            (316, "Tabs to spaces"),
+            (317, "Leading spaces to tabs"),
+        ],
+        &[],
+    );
+    let comment = build(
+        &[
+            (325, "Toggle line comment\tCtrl+Q"),
+            (326, "Toggle block comment\tCtrl+Shift+Q"),
+        ],
+        &[],
+    );
+    let clip = build(
+        &[(328, "Full path"), (329, "File name"), (330, "Folder path")],
+        &[],
+    );
+    let marks = build(
+        &[
+            (22, "Toggle bookmark\tCtrl+F2"),
+            (23, "Next bookmark\tF2"),
+            (324, "Previous bookmark\tShift+F2"),
+            (323, "Clear all bookmarks"),
+            sep,
+            (321, "Copy bookmarked lines"),
+            (322, "Remove bookmarked lines"),
+        ],
+        &[],
+    );
+    let zoom = build(
+        &[
+            (2333, "Zoom in\tCtrl+Plus"),
+            (2334, "Zoom out\tCtrl+Minus"),
+            (28, "Reset zoom\tCtrl+0"),
+        ],
+        &[],
+    );
+    let tab = build(&[(381, "2"), (382, "4"), (383, "8")], &[]);
+    let subs = [
+        recent, large, eol, case, lines, blanks, comment, clip, marks, zoom, tab,
+    ];
+    let languages: Vec<_> = lang::LANGS
+        .iter()
+        .enumerate()
+        .map(|(i, l)| (400 + i, l.name))
+        .collect();
+    let menus: [&[(usize, &str)]; 11] = [
+        &[
+            (1, "New\tCtrl+N"),
+            (2, "Open…\tCtrl+O"),
+            (3, "Open folder…\tCtrl+Shift+O"),
+            (SUB, "Recent files"),
+            (307, "Reopen closed tab\tCtrl+Shift+T"),
+            sep,
+            (4, "Save\tCtrl+S"),
+            (5, "Save as…\tCtrl+Shift+S"),
+            (302, "Save a copy as…"),
+            (6, "Save all"),
+            (301, "Reload from disk"),
+            sep,
+            (308, "Show in File Explorer"),
+            (349, "Open in default app"),
+            (348, "Open PowerShell here"),
+            (SUB + 1, "Large file"),
+            sep,
+            (54, "Save session"),
+            (55, "Restore session"),
+            (57, "Recover interrupted edits"),
+            sep,
+            (346, "Print…"),
+            sep,
+            (7, "Close\tCtrl+W"),
+            (303, "Close all\tCtrl+Shift+W"),
+            (304, "Close all but this"),
+            (8, "Exit\tAlt+F4"),
+        ],
+        &[
+            (2176, "Undo\tCtrl+Z"),
+            (2011, "Redo\tCtrl+Y"),
+            sep,
+            (2177, "Cut\tCtrl+X"),
+            (2178, "Copy\tCtrl+C"),
+            (2179, "Paste\tCtrl+V"),
+            (2013, "Select all\tCtrl+A"),
+            (338, "Select next occurrence\tCtrl+Shift+D"),
+            (502, "Column editor…\tAlt+C"),
+            sep,
+            (SUB + 4, "Lines"),
+            (SUB + 3, "Convert case"),
+            (SUB + 6, "Comment"),
+            (SUB + 5, "Blank space"),
+            (SUB + 2, "Line endings"),
+            sep,
+            (347, "Complete word\tCtrl+Space"),
+            (327, "Insert date and time"),
+            (SUB + 7, "Copy to clipboard"),
+            sep,
+            (344, "Read-only"),
+        ],
+        &[
+            (10, "Find…\tCtrl+F"),
+            (11, "Replace…\tCtrl+H"),
+            (48, "Find in files…\tCtrl+Shift+F"),
+            (505, "Replace in files…\tCtrl+Shift+H"),
+            (508, "Undo replace in files…"),
+            (20, "Find next\tF3"),
+            (21, "Find previous\tShift+F3"),
+            sep,
+            (336, "Find selected word\tCtrl+F3"),
+            (337, "Find selected word backwards\tCtrl+Shift+F3"),
+            (333, "Count matches"),
+            (331, "Mark all matches"),
+            (332, "Clear marks"),
+            sep,
+            (12, "Go to line…\tCtrl+G"),
+            (334, "Go to matching bracket\tCtrl+B"),
+            (335, "Select to matching bracket"),
+            (SUB + 8, "Bookmarks"),
+            sep,
+            (42, "Filter files by name…\tCtrl+P"),
+            (43, "Refresh folder\tF5"),
+        ],
+        &[
+            (14, "Folder panel"),
+            (374, "Document map"),
+            (500, "Function list"),
+            (49, "Split view\tF6"),
+            sep,
+            (13, "Word wrap"),
+            (24, "Show whitespace"),
+            (25, "Show line endings"),
+            (372, "Show indent guides"),
+            (373, "Show line numbers"),
+            sep,
+            (58, "Fold all"),
+            (59, "Unfold all"),
+            (SUB + 9, "Zoom"),
+            sep,
+            (9, "Next tab\tCtrl+Tab"),
+            (377, "Previous tab\tCtrl+Shift+Tab"),
+            sep,
+            (375, "Follow file changes (tail)"),
+            (370, "Always on top"),
+            (371, "Full screen\tF11"),
+            (15, "Switch light / dark"),
+        ],
+        &[
+            (394, "ANSI"),
+            (34, "UTF-8"),
+            (35, "UTF-8 with BOM"),
+            (37, "UTF-16 BE with BOM"),
+            (36, "UTF-16 LE with BOM"),
+        ],
+        &languages,
+        &[
+            (380, "Editor font…"),
+            (390, "Larger text"),
+            (391, "Smaller text"),
+            sep,
+            (SUB + 10, "Tab width"),
+            (384, "Insert spaces for tabs"),
+            (385, "Auto-indent"),
+            (386, "Suggest words while typing"),
+            (387, "Close brackets and quotes"),
+            sep,
+            (388, "Reopen last session at startup"),
+            (56, "Keep crash backups…"),
+        ],
+        &[
+            (339, "Document summary"),
+            sep,
+            (340, "Copy MD5"),
+            (341, "Copy SHA-1"),
+            (342, "Copy SHA-256"),
+            (343, "Copy SHA-512"),
+        ],
+        &[
+            (51, "Start / stop recording\tCtrl+Shift+R"),
+            (52, "Play once\tCtrl+Shift+P"),
+            (53, "Play ten times"),
+        ],
+        &[(64, "Load trusted x64 command DLL…")],
+        &[(41, "About SwiftPad")],
+    ];
+    let bar = CreatePopupMenu();
+    for (name, items) in chrome::MENUS.iter().zip(menus) {
+        AppendMenuW(
+            bar,
+            MF_POPUP,
+            build(items, &subs) as usize,
+            w(name).as_ptr(),
+        );
+    }
+    UI.with(|u| {
+        let s = &mut u.borrow_mut().skin;
+        s.menu = bar;
+        s.recent = recent;
+        s.large = large;
+        s.eol = eol;
+    });
+}
+#[derive(Default)]
+struct Ui {
+    skin: chrome::Skin,
+    font: HFONT,
+    dark: bool,
+    tabs: Vec<String>,
+    active: usize,
+    first: usize,
+    status: String,
+    entries: Vec<Entry>,
+    rows: Vec<usize>,
+    side: i32,
+    folder: String,
+    paged: bool,
+    prefs: prefs::Prefs,
+    lang: &'static lang::Lang,
+    noted: Option<std::time::Instant>,
+}
+thread_local! {static UI:RefCell<Ui>=RefCell::new(Ui::default());}
+fn px(i: i32) -> i32 {
+    i * chrome::DPI.get() / 96
+}
+/// 1234567 as 1,234,567.
+fn group(n: usize) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(',')
+        }
+        out.push(c)
+    }
+    out
+}
+fn rgb(v: u32) -> u32 {
+    v.swap_bytes() >> 8
+}
+unsafe fn rect(dc: HDC, x: i32, y: i32, r: i32, b: i32, color: u32) {
+    let brush = CreateSolidBrush(rgb(color));
+    FillRect(
+        dc,
+        &RECT {
+            left: x,
+            top: y,
+            right: r,
+            bottom: b,
+        },
+        brush,
+    );
+    DeleteObject(brush);
+}
+unsafe fn size(h: HWND) -> (i32, i32) {
+    let mut a = zeroed();
+    GetClientRect(h, &mut a);
+    (a.right, a.bottom)
+}
+unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
+    match m {
+        WM_NCCALCSIZE if a != 0 => {
+            if IsZoomed(h) != 0 {
+                let r = &mut *(b as *mut RECT);
+                let pad = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                InflateRect(r, -pad, -pad);
+            }
+            return 0;
+        }
+        WM_NCHITTEST => return chrome::test(h, b),
+        WM_GETMINMAXINFO => {
+            let mm = &mut *(b as *mut MINMAXINFO);
+            mm.ptMinTrackSize = POINT {
+                x: px(515),
+                y: px(368),
+            };
+            return 0;
+        }
+        WM_PAINT => chrome::paint(h),
+        WM_TIMER if a == 6 => chrome::tip(h),
+        WM_MENUSELECT => chrome::menu_select(a, b),
+        WM_ACTIVATEAPP if a != 0 => {
+            PostMessageW(h, CMD, 107, 0);
+        }
+        WM_CONTEXTMENU => {
+            if GetDlgCtrlID(a as HWND) == 99 {
+                PostMessageW(h, CMD, 106, b);
+            }
+        }
+        WM_ERASEBKGND => return 1,
+        WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
+            let c = UI.with(|u| chrome::colors(u.borrow().dark));
+            let bg = if m == WM_CTLCOLORLISTBOX {
+                c.pane
+            } else {
+                c.rail
+            };
+            SetTextColor(a as _, rgb(c.ink));
+            SetBkColor(a as _, rgb(bg));
+            SetDCBrushColor(a as _, rgb(bg));
+            return GetStockObject(DC_BRUSH) as _;
+        }
+        WM_DRAWITEM => {
+            let item = &*(b as *const DRAWITEMSTRUCT);
+            if item.CtlID == 50 {
+                chrome::row(item)
+            } else if item.CtlID == 73 {
+                chrome::symbol(item)
+            } else {
+                chrome::button(item)
+            }
+            return 1;
+        }
+        WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP
+        | WM_LBUTTONDBLCLK => chrome::pointer(h, m, b),
+        0x02a3 => chrome::move_to(h, 0),
+        WM_CAPTURECHANGED => chrome::cancel_press(),
+        WM_NOTIFY => {
+            if a == 99 && InSendMessageEx(null()) == ISMEX_NOSEND {
+                features::notify(h, b);
+            }
+        }
+        2028 if b != 0 && InSendMessageEx(null()) == ISMEX_NOSEND => {
+            *(b as *mut i32) = 0;
+            return 1;
+        }
+        WM_COMMAND => {
+            let id = a & 65535;
+            if matches!(id, 65 | 66 | 68 | 69) && a >> 16 == 0 {
+                let check = b as HWND;
+                SetWindowLongPtrW(check, GWLP_USERDATA, (!chrome::checked(check)) as _);
+                InvalidateRect(check, null(), 0);
+                return 0;
+            }
+            if matches!(id, 70..=72 | 74) && matches!(a >> 16, 0x100 | 0x200) {
+                InvalidateRect(h, null(), 0);
+            }
+            if id == 70 && a >> 16 == 0x300 {
+                PostMessageW(h, CMD, 44, 0);
+            }
+            if id == 73 && a >> 16 == 1 {
+                PostMessageW(h, CMD, 501, 0);
+            }
+            if id == 50 && a >> 16 == 2 || id != 50 && id != 73 && a >> 16 == 0 {
+                PostMessageW(h, CMD, id, 0);
+            }
+        }
+        WM_CLOSE => {
+            PostMessageW(h, CMD, 8, 0);
+        }
+        WM_SIZE => {
+            PostMessageW(h, CMD, 101, 0);
+        }
+        WM_DESTROY => PostQuitMessage(0),
+        _ => return DefWindowProcW(h, m, a, b),
+    }
+    0
+}
+
+struct Doc {
+    h: HWND,
+    path: Option<PathBuf>,
+    stamp: Option<SystemTime>,
+    /// Newest disk version that the user already declined to load.
+    seen: Option<SystemTime>,
+    enc: Encoding,
+    changed: bool,
+    page: Option<u64>,
+    range: std::ops::Range<u64>,
+    len: u64,
+    lang: &'static lang::Lang,
+    /// The language was picked from the menu, so keep it.
+    picked: bool,
+    tail: bool,
+    /// Whether the loaded text is indented with spaces, when that is clear.
+    spaced: Option<bool>,
+}
+impl Doc {
+    fn view(h: HWND, lang: &'static lang::Lang) -> Self {
+        Self {
+            h,
+            path: None,
+            stamp: None,
+            seen: None,
+            enc: Encoding::Utf8,
+            changed: false,
+            page: None,
+            range: 0..0,
+            len: 0,
+            lang,
+            picked: false,
+            tail: false,
+            spaced: None,
+        }
+    }
+    unsafe fn s(&self, m: u32, a: usize, b: isize) -> isize {
+        send(self.h, m, a, b)
+    }
+    unsafe fn get(&self, m: u32) -> usize {
+        self.s(m, 0, 0) as usize
+    }
+    unsafe fn dirty(&self) -> bool {
+        self.changed || self.get(2159) != 0
+    }
+    unsafe fn name(&self) -> String {
+        format!(
+            "{}{}",
+            if self.dirty() { "● " } else { "" },
+            self.path
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .map(|s| s.to_string_lossy())
+                .unwrap_or("Untitled".into())
+        )
+    }
+    /// Apply display and typing preferences.
+    unsafe fn setup(&self) {
+        let p = prefs::get();
+        for (m, a) in [
+            (2268, p.wrap as usize),
+            (2021, p.blanks as _),
+            (2356, p.ends as _),
+            (2132, if p.guides { 3 } else { 0 }),
+            (2036, p.tab as _),
+            (2124, !self.spaced.unwrap_or(p.spaces) as _),
+        ] {
+            self.s(m, a, 0);
+        }
+        self.margin(&p);
+    }
+    unsafe fn margin(&self, p: &prefs::Prefs) {
+        let n = if p.numbers {
+            let digits = (self.get(2154).max(1).ilog10() as usize + 1).max(3);
+            let label = CString::new("9".repeat(digits)).unwrap();
+            self.s(2276, 33, label.as_ptr() as _) + px(16) as isize
+        } else {
+            0
+        };
+        if self.s(2243, 0, 0) != n {
+            self.s(2242, 0, n);
+        }
+    }
+    unsafe fn theme(&self) {
+        let (dark, p) = UI.with(|u| {
+            let u = u.borrow();
+            (u.dark, u.prefs.clone())
+        });
+        let color = |light, d| rgb(if dark { d } else { light }) as isize;
+        chrome::theme(self.h, dark);
+        let c = chrome::colors(dark);
+        let font = CString::new(p.font.as_str()).unwrap_or_default();
+        self.s(2056, 32, font.as_ptr() as _);
+        self.s(2055, 32, p.size as _);
+        self.s(2051, 32, color(0x2b3147, 0xd6daea));
+        self.s(2052, 32, rgb(c.sheet) as _);
+        self.get(2050);
+        self.s(2055, 33, (p.size - 1) as _);
+        self.s(2051, 33, color(0x9aa1b3, 0x5f6780));
+        self.s(2052, 33, rgb(c.sheet) as _);
+        self.s(2051, 34, rgb(c.accent) as _);
+        self.s(2052, 34, rgb(c.active) as _);
+        self.s(2051, 35, color(0xc02a45, 0xff7d8f));
+        self.s(2051, 37, rgb(c.line) as _);
+        self.s(2290, 1, rgb(c.sheet) as _);
+        self.s(2291, 1, rgb(c.sheet) as _);
+        self.s(2069, rgb(c.accent) as _, 0);
+        self.s(2188, px(1).max(1) as _, 0);
+        self.s(2068, 1, color(0xd9d3ff, 0x443f68));
+        self.s(2096, 1, 0);
+        self.s(2098, color(0xf5f6fb, 0x242733) as _, 0);
+        self.s(2525, px(1) as _, 0);
+        self.s(2527, px(1) as _, 0);
+        self.s(2611, 3, 0);
+        self.s(2155, 0, px(6) as _);
+        self.s(2084, 1, color(0xb4bacb, 0x4a5068));
+        // Suggestion list: text, background, selected text, selected background.
+        for (i, v) in [(0, c.ink), (1, c.rail), (2, c.ink), (3, c.active)] {
+            self.s(2753, i, (rgb(v) | 0xff000000) as _);
+        }
+        // Boxes joined by lines, as in Notepad++.
+        for (i, symbol) in [
+            (25, 13),
+            (26, 15),
+            (27, 11),
+            (28, 10),
+            (29, 9),
+            (30, 12),
+            (31, 14),
+        ] {
+            self.s(2040, i, symbol);
+            self.s(2041, i, rgb(c.sheet) as _);
+            self.s(2042, i, color(0xa3aabc, 0x5c647c));
+        }
+        self.s(2040, 0, 31);
+        self.s(2041, 0, rgb(c.accent) as _);
+        self.s(2042, 0, rgb(c.accent) as _);
+        // Change history: restored, saved, edited, and restored to an edit.
+        for (i, v) in [
+            (21, 0x4a90c2),
+            (22, 0x4fa56b),
+            (23, 0xdc9a3c),
+            (24, 0x8fa84a),
+        ] {
+            self.s(2040, i, 26);
+            self.s(2041, i, rgb(v) as _);
+            self.s(2042, i, rgb(v) as _);
+        }
+        for &(role, ids) in self.lang.styles {
+            for &i in ids {
+                self.s(2051, i, rgb(role.color(dark)) as _);
+            }
+        }
+        if self.lang.lexer == "markdown" {
+            for i in [2, 3, 6, 7, 8, 9, 10, 11] {
+                self.s(2053, i, 1);
+            }
+        }
+        edit::indicators(self, dark);
+        self.setup();
+    }
+    unsafe fn syntax(&mut self) {
+        let plain = self.page.is_some() || self.get(2006) > 8 * 1024 * 1024;
+        let want = if plain {
+            lang::plain()
+        } else if self.picked {
+            self.lang
+        } else {
+            lang::detect(self.path.as_deref())
+        };
+        if !eq(self.lang, want) {
+            self.set_lang(want)
+        }
+    }
+    unsafe fn set_lang(&mut self, lang: &'static lang::Lang) {
+        self.lang = lang;
+        let mut ptr = 0;
+        if !lang.lexer.is_empty() {
+            let dll = LoadLibraryW(
+                wide(
+                    &std::env::current_exe()
+                        .unwrap()
+                        .with_file_name("Lexilla.dll"),
+                )
+                .as_ptr(),
+            );
+            if let Some(f) = GetProcAddress(dll, c"CreateLexer".as_ptr().cast()) {
+                let create: unsafe extern "system" fn(*const i8) -> isize = transmute(f);
+                ptr = create(CString::new(lang.lexer).unwrap().as_ptr());
+            }
+        }
+        self.s(4033, 0, ptr);
+        self.get(2005);
+        self.s(2242, 2, if ptr != 0 { px(13) as _ } else { 0 });
+        if ptr == 0 {
+            return;
+        }
+        for (k, v) in [
+            (c"fold", c"1"),
+            (c"fold.compact", c"0"),
+            (c"fold.html", c"1"),
+            (c"lexer.cpp.track.preprocessor", c"0"),
+        ] {
+            self.s(4004, k.as_ptr() as _, v.as_ptr() as _);
+        }
+        self.s(2240, 2, 0);
+        self.s(2244, 2, 0xfe000000u32 as _);
+        self.s(2246, 2, 1);
+        self.s(2663, 7, 0);
+        for &(set, words) in lang.words {
+            let words = CString::new(words).unwrap();
+            self.s(4005, set, words.as_ptr() as _);
+        }
+    }
+    /// Mark edited lines beside the text, from the version on disk onwards.
+    unsafe fn history(&self, on: bool) {
+        let on = on && self.page.is_none() && self.get(2006) < 8 * 1024 * 1024;
+        self.s(2780, if on { 3 } else { 0 }, 0);
+        self.s(2242, 3, if on { px(3) as _ } else { 0 });
+    }
+    unsafe fn set_data(&mut self, d: Data) {
+        self.page = d.page;
+        self.range = d.range;
+        self.enc = d.enc;
+        self.len = d.len;
+        self.stamp = Some(d.stamp);
+
+        self.history(false);
+        // Plain large documents need no per-byte syntax styling buffer.
+        if d.bytes.len() > 8 * 1024 * 1024 && self.get(2379) & 1 == 0 {
+            let doc = self.s(2375, d.bytes.len() + 1, 1);
+            if doc != 0 {
+                self.s(2358, 0, doc);
+                self.s(2377, 0, doc);
+                self.s(2037, 65001, 0);
+                self.s(2036, 4, 0);
+            }
+        }
+        self.s(2171, 0, 0);
+        self.s(2012, 0, 0);
+        self.get(2004);
+        let b = d.bytes;
+        let eol = match b.iter().position(|&x| x == 10 || x == 13) {
+            Some(i) if b[i] == 10 => 2,
+            Some(i) if b.get(i + 1) != Some(&10) => 1,
+            _ => 0,
+        };
+        self.s(2031, eol, 0);
+        self.s(2446, b.len() + 1, 0);
+        self.s(2001, b.len(), b.as_ptr() as _);
+        if self.get(2006) != b.len() {
+            self.s(2171, 1, 0);
+            self.page = Some(0);
+            ask(
+                self.h,
+                "Could not load all bytes. Saving is disabled.",
+                MB_ICONERROR,
+            );
+            return;
+        }
+        self.s(2025, 0, 0);
+        self.s(2012, 1, 0);
+        self.get(2175);
+        self.get(2014);
+        self.history(true);
+        self.spaced = edit::indent_style(&self.slice(0, self.get(2006).min(65536)));
+        self.s(2171, self.page.is_some() as _, 0);
+        self.syntax();
+        self.theme();
+    }
+    unsafe fn bytes(&self) -> Vec<u8> {
+        let n = self.get(2006);
+        let mut b = vec![0u8; n + 1];
+        self.s(2182, n + 1, b.as_mut_ptr() as _);
+        b.truncate(n);
+        b
+    }
+}
+struct App {
+    h: HWND,
+    docs: Vec<Doc>,
+    i: usize,
+    list: HWND,
+    landing: HWND,
+    bar: Vec<HWND>,
+    mode: usize,
+    root: Option<PathBuf>,
+    rx: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
+    panes: Option<(HWND, HWND)>,
+    scanning: Option<find::Stop>,
+    backup: features::Backup,
+    backups: bool,
+    plugins: plugin::Plugins,
+    closed: Vec<(PathBuf, usize)>,
+    map: HWND,
+    map_look: (isize, &'static str, bool, i32),
+    full: Option<(isize, RECT, bool)>,
+    top: bool,
+    beat: u8,
+    outline: outline::Outline,
+    plan: Option<replace::Plan>,
+    work: Option<mpsc::Receiver<replace::Report>>,
+    /// Files that the last replace in files can put back.
+    undo: Vec<replace::Change>,
+}
+impl App {
+    fn d(&self) -> &Doc {
+        &self.docs[self.i]
+    }
+    unsafe fn layout(&self) {
+        let (w, h) = size(self.h);
+        let map = self.map_shown();
+        let wanted = prefs::get().outline;
+        let (side, map, right) = UI.with(|u| {
+            let mut u = u.borrow_mut();
+            let side = chrome::visible_side(&u, w);
+            // The function list only takes space that the editor can spare.
+            let room = wanted && w - side > px(chrome::OUTLINE + 380);
+            u.skin.outline = if room { px(chrome::OUTLINE) } else { 0 };
+            let w = w - u.skin.outline;
+            u.skin.mode = self.mode;
+            u.skin.inputs = Default::default();
+            u.skin.split = self.panes.is_some();
+            u.skin.map = if map && w - side > px(420) {
+                px(104)
+            } else {
+                0
+            };
+            (side, u.skin.map, w)
+        });
+        let top = px(chrome::TOP);
+        let bottom = h - px(chrome::FOOT);
+        MoveWindow(
+            self.list,
+            px(6),
+            top + px(2),
+            (side - px(12)).max(1),
+            (bottom - top - px(4)).max(1),
+            1,
+        );
+        ShowWindow(self.list, if side > 0 { SW_SHOW } else { SW_HIDE });
+        let list = self.outline.list;
+        MoveWindow(
+            list,
+            right + px(5),
+            top + px(28),
+            (w - right - px(9)).max(1),
+            (bottom - top - px(32)).max(1),
+            1,
+        );
+        let listed = right < w && UI.with(|u| u.borrow().skin.about.is_empty());
+        ShowWindow(list, if listed { SW_SHOWNA } else { SW_HIDE });
+        let w = right;
+        self.layout_bar(side, w, top);
+        let y = top + px(chrome::bar_height(self.mode) + 4);
+        let high = (bottom - y).max(1);
+        if let Some((l, r)) = self.panes {
+            let half = ((w - side) / 2).max(1);
+            MoveWindow(l, side, y, half - 1, high, 1);
+            MoveWindow(r, side + half + 1, y, w - side - half - 1, high, 1);
+            ShowWindow(l, SW_SHOW);
+            ShowWindow(r, SW_SHOW);
+        } else {
+            let gap = if map > 0 { map + px(1) } else { 0 };
+            MoveWindow(self.d().h, side, y, (w - side - gap).max(1), high, 1);
+            ShowWindow(self.d().h, SW_SHOW);
+        }
+        if !self.map.is_null() {
+            MoveWindow(self.map, w - map, y, map.max(1), high, 1);
+            ShowWindow(self.map, if map > 0 { SW_SHOW } else { SW_HIDE });
+        }
+        self.landing(true);
+        InvalidateRect(self.h, null(), 0);
+    }
+    /// Place the find bar: a search row, and a second row when replacing.
+    unsafe fn layout_bar(&self, side: i32, w: i32, top: i32) {
+        const WIDTHS: [i32; 15] = [0, 0, 54, 64, 82, 26, 26, 24, 26, 26, 50, 66, 70, 70, 48];
+        let start = side + px(82);
+        let room = w - start - px(8);
+        let row: &[usize] = match self.mode {
+            10 | 11 if room > px(480) => &[0, 5, 8, 6, 9, 2, 10, 11, 7],
+            10 | 11 if room > px(300) => &[0, 5, 8, 6, 9, 2, 7],
+            10 | 11 => &[0, 5, 8, 6, 2, 7],
+            12 | 42 | 46 | 48 | 502 => &[0, 2, 7],
+            505 => &[0, 5, 8, 2, 7],
+            _ => &[],
+        };
+        let second: &[usize] = match self.mode {
+            11 => &[1, 3, 4],
+            505 => &[1, 4],
+            502 => &[12, 13, 14, 4],
+            _ => &[],
+        };
+        let fixed: i32 = row.iter().map(|&i| px(WIDTHS[i] + 4)).sum();
+        let field = (room - fixed).clamp(px(70), px(340));
+        for (y, row) in [(top + px(5), row), (top + px(33), second)] {
+            let mut x = start;
+            for &i in row {
+                let n = match i {
+                    0 | 1 => field,
+                    // This button only says "Insert" in the column editor.
+                    4 if self.mode == 502 => px(WIDTHS[2]),
+                    _ => px(WIDTHS[i]),
+                };
+                let input = match i {
+                    0 | 1 => Some(i),
+                    12 | 13 => Some(i - 10),
+                    _ => None,
+                };
+                if i == 13 {
+                    // Room for the "step" label.
+                    x += px(32);
+                }
+                if let Some(slot) = input {
+                    UI.with(|v| v.borrow_mut().skin.inputs[slot] = (x, y, n, self.bar[i]));
+                    MoveWindow(
+                        self.bar[i],
+                        x + px(6),
+                        y + px(4),
+                        (n - px(12)).max(1),
+                        px(17),
+                        1,
+                    );
+                } else {
+                    let x = if i == 7 { w - n - px(8) } else { x };
+                    MoveWindow(self.bar[i], x, y, n, px(24), 1);
+                }
+                x += n + px(4);
+            }
+        }
+        for (i, &h) in self.bar.iter().enumerate() {
+            let show = row.contains(&i) || second.contains(&i);
+            ShowWindow(h, if show { SW_SHOW } else { SW_HIDE });
+        }
+    }
+    unsafe fn landing(&self, resize: bool) {
+        let (width, height) = size(self.h);
+        let side = UI.with(|v| chrome::visible_side(&v.borrow(), width));
+        let (n, high) = chrome::intro_size();
+        let room = height - px(chrome::TOP + chrome::FOOT);
+        let map = UI.with(|u| u.borrow().skin.map);
+        let visible = self.docs.len() == 1
+            && self.d().path.is_none()
+            && self.d().get(2006) == 0
+            && self.mode == 0
+            && room > high + px(40)
+            && width - side - map > n + px(120);
+        if visible {
+            if resize || IsWindowVisible(self.landing) == 0 {
+                self.d().s(2130, 0, 0);
+                self.d().s(2280, 0, 0);
+                SetWindowPos(
+                    self.landing,
+                    HWND_TOP,
+                    side + (width - side - map - n) / 2,
+                    px(chrome::TOP) + (room - high) * 2 / 5,
+                    n,
+                    high,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+                InvalidateRect(self.landing, null(), 0);
+            }
+        } else if IsWindowVisible(self.landing) != 0 {
+            ShowWindow(self.landing, SW_HIDE);
+            self.d().s(2130, 1, 0);
+            self.d().s(2280, 1, 0);
+        }
+    }
+    /// Commands shown as switched on, and commands that cannot run right now.
+    unsafe fn states(&self) -> (Vec<usize>, Vec<usize>) {
+        let d = self.d();
+        let p = prefs::get();
+        let side = UI.with(|u| u.borrow().side);
+        let index = lang::LANGS.iter().position(|l| eq(l, d.lang)).unwrap_or(0);
+        let on = [
+            (13, p.wrap),
+            (14, side > 0),
+            (24, p.blanks),
+            (25, p.ends),
+            (49, self.panes.is_some()),
+            (51, features::recording()),
+            (56, self.backups),
+            (344, d.page.is_none() && d.get(2140) != 0),
+            (370, self.top),
+            (371, self.full.is_some()),
+            (372, p.guides),
+            (373, p.numbers),
+            (374, p.map),
+            (500, p.outline),
+            (375, d.tail),
+            (381, p.tab == 2),
+            (382, p.tab == 4),
+            (383, p.tab == 8),
+            (384, d.get(2125) == 0),
+            (385, p.indent),
+            (386, p.complete),
+            (387, p.close),
+            (388, p.restore),
+            ([31, 33, 32][d.get(2030).min(2)], true),
+            (
+                match d.enc {
+                    Encoding::Utf8 => 34,
+                    Encoding::Bom => 35,
+                    Encoding::Le => 36,
+                    Encoding::Be => 37,
+                    Encoding::Ansi | Encoding::Raw => 394,
+                },
+                d.enc != Encoding::Raw,
+            ),
+            (400 + index, true),
+        ];
+        let mut off = vec![];
+        let mut unless = |ok: bool, ids: &[usize]| {
+            if !ok {
+                off.extend_from_slice(ids)
+            }
+        };
+        unless(d.dirty(), &[4]);
+        unless(self.docs.iter().any(|d| d.dirty()), &[6]);
+        unless(d.get(2174) != 0, &[2176]);
+        unless(d.get(2016) != 0, &[2011]);
+        unless(d.get(2143) != d.get(2145), &[2177, 2178]);
+        unless(d.path.is_some(), &[301, 308, 328, 329, 330, 349, 375]);
+        unless(d.path.is_some() || self.root.is_some(), &[348]);
+        unless(!self.closed.is_empty(), &[307]);
+        unless(self.docs.len() > 1, &[304]);
+        unless(!self.undo.is_empty(), &[508]);
+        unless(d.page.is_some(), &[16, 17, 18, 39, 40, 45, 46]);
+        unless(d.page.is_none(), &[344]);
+        unless(features::recorded(), &[52, 53]);
+        let on = on.into_iter().filter(|v| v.1).map(|v| v.0).collect();
+        (on, off)
+    }
+    unsafe fn refresh(&mut self) {
+        let d = self.d();
+        let pos = d.get(2008);
+        let line = d.s(2166, pos, 0) + 1;
+        let col = d.s(2129, pos, 0) + 1;
+        self.landing(false);
+        let bytes = d.get(2006);
+        let lines = d.get(2154);
+        let selected = d.get(2145).abs_diff(d.get(2143));
+        let (on, off) = self.states();
+        let status = format!(
+            "{pos} {col} {bytes} {lines} {selected} {:?} {} {:?} {:?} {} {} {} {} {} {}",
+            d.page,
+            d.get(2140),
+            on,
+            off,
+            d.enc.label(),
+            d.get(2374),
+            d.get(2187),
+            self.i,
+            d.len,
+            d.get(2152),
+        );
+        let tabs: Vec<_> = self.docs.iter().map(|d| d.name()).collect();
+        let (width, height) = size(self.h);
+        let mut fresh = false;
+        let changed = UI.with(|u| {
+            let mut u = u.borrow_mut();
+            if u.noted.is_some_and(|t| t.elapsed().as_secs() >= 6) {
+                u.noted = None;
+                u.skin.note.clear();
+                u.status.clear();
+            }
+            let resized = u.tabs != tabs || u.skin.widths.len() != tabs.len();
+            if resized {
+                u.skin.widths = chrome::tab_widths(u.font, &tabs);
+            }
+            let first = chrome::first_tab(&u, &u.skin.widths, self.i, width);
+            let changed = resized || u.active != self.i || first != u.first;
+            if changed || u.status != status {
+                fresh = true;
+                let zoom = d.get(2374) as i32;
+                let base = u.prefs.size;
+                let page = d
+                    .page
+                    .map(|n| {
+                        format!(
+                            "{} {} / {}",
+                            if d.get(2140) == 0 { "Editing" } else { "Page" },
+                            1 + n / PAGE,
+                            d.len.div_ceil(PAGE)
+                        )
+                    })
+                    .unwrap_or_default();
+                let mut caret = format!("Ln {}   Col {}", group(line as _), group(col as _));
+                if selected > 0 {
+                    let rows = d.s(2166, d.get(2145), 0) - d.s(2166, d.get(2143), 0) + 1;
+                    caret += &format!("   Sel {} | {}", group(selected), group(rows as _));
+                }
+                u.skin.stats = vec![
+                    d.lang.name.into(),
+                    d.enc.label().into(),
+                    ["CRLF", "CR", "LF"][d.get(2030).min(2)].into(),
+                    format!(
+                        "{} bytes   {} line{}",
+                        group(bytes),
+                        group(lines),
+                        if lines == 1 { "" } else { "s" }
+                    ),
+                    caret,
+                    format!("{}%", ((base + zoom).max(2) * 100 + base / 2) / base),
+                    page,
+                    if d.get(2187) != 0 { "OVR" } else { "INS" }.into(),
+                ];
+                u.skin.current = tabs[self.i].trim_start_matches("● ").to_owned();
+                u.skin.paths = self
+                    .docs
+                    .iter()
+                    .map(|d| {
+                        d.path
+                            .as_ref()
+                            .map_or("Not saved yet".into(), |p| p.display().to_string())
+                    })
+                    .collect();
+                let dir = self
+                    .root
+                    .as_deref()
+                    .or_else(|| d.path.as_ref().and_then(|p| p.parent()));
+                u.skin.path = dir
+                    .map(|p| {
+                        let mut v: Vec<_> = p
+                            .components()
+                            .rev()
+                            .filter(|c| !matches!(c, std::path::Component::RootDir))
+                            .take(3)
+                            .map(|p| p.as_os_str().to_string_lossy().into_owned())
+                            .collect();
+                        v.reverse();
+                        v.join("\n")
+                    })
+                    .unwrap_or_default();
+                u.active = self.i;
+                u.tabs = tabs;
+                u.first = first;
+                u.lang = d.lang;
+                let tools = u.skin.on != on || u.skin.off != off;
+                u.skin.on = on;
+                u.skin.off = off;
+                u.status = status;
+                let all = changed || u.paged || d.page.is_some() || u.skin.redraw;
+                u.skin.redraw = false;
+                u.paged = d.page.is_some();
+                for (top, bottom, needed) in [
+                    (0, height, all),
+                    (0, px(chrome::STRIP), tools && !all),
+                    (height - px(chrome::FOOT), height, !all),
+                ] {
+                    if needed {
+                        let r = RECT {
+                            left: 0,
+                            top,
+                            right: width,
+                            bottom,
+                        };
+                        InvalidateRect(self.h, &r, 0);
+                    }
+                }
+            }
+            changed
+        });
+        if fresh {
+            d.margin(&prefs::get());
+            d.highlight();
+            self.sync_map();
+        }
+        self.sync_outline();
+        let d = self.d();
+        if changed {
+            InvalidateRect(self.list, null(), 1);
+            title(
+                self.h,
+                &format!(
+                    "{}{} — SwiftPad",
+                    if d.dirty() { "*" } else { "" },
+                    d.path
+                        .as_ref()
+                        .map(|p| p.to_string_lossy())
+                        .unwrap_or("Untitled".into())
+                ),
+            );
+        }
+    }
+    /// Close one tab, asking about unsaved text. False means cancelled.
+    unsafe fn close(&mut self, i: usize) -> bool {
+        self.select(i);
+        self.refresh();
+        if !self.confirm() {
+            return false;
+        }
+        self.stop_recording();
+        self.backup.forget(self.d().h);
+        self.panes = None;
+        let d = self.docs.remove(i);
+        if let Some(p) = &d.path {
+            self.closed.push((p.clone(), d.get(2008)));
+        }
+        DestroyWindow(d.h);
+        if self.docs.is_empty() {
+            self.i = 0;
+            self.open(None, false)
+        } else {
+            self.i = i.min(self.docs.len() - 1);
+            self.select(self.i)
+        }
+        true
+    }
+    unsafe fn close_many(&mut self, keep: Option<HWND>) {
+        for h in self.docs.iter().map(|d| d.h).collect::<Vec<_>>() {
+            if Some(h) == keep {
+                continue;
+            }
+            let Some(i) = self.docs.iter().position(|d| d.h == h) else {
+                continue;
+            };
+            if !self.close(i) {
+                return;
+            }
+        }
+        if let Some(i) = self.docs.iter().position(|d| Some(d.h) == keep) {
+            self.select(i)
+        }
+    }
+    /// Reload a tab in place, keeping the caret and scroll position.
+    unsafe fn reload(&mut self, i: usize) {
+        let d = &mut self.docs[i];
+        let Some(path) = d.path.clone() else { return };
+        let (caret, top) = (d.get(2008), d.get(2152));
+        let end = d.tail;
+        match d.read(&path, d.page.unwrap_or(0), d.page.is_none()) {
+            Ok(()) => {
+                d.changed = false;
+                d.seen = None;
+                if end {
+                    d.s(2025, d.get(2006), 0);
+                } else {
+                    d.s(2025, caret.min(d.get(2006)), 0);
+                    d.s(2613, top, 0);
+                }
+            }
+            Err(e) => prefs::note(e.to_string()),
+        }
+    }
+    /// Look for files changed by other programs.
+    unsafe fn check_disk(&mut self, tails: bool) {
+        for i in 0..self.docs.len() {
+            let d = &self.docs[i];
+            if tails && !d.tail {
+                continue;
+            }
+            let (Some(path), Some(stamp)) = (d.path.clone(), d.stamp) else {
+                continue;
+            };
+            let Ok(now) = std::fs::metadata(&path).and_then(|m| m.modified()) else {
+                continue;
+            };
+            if now == stamp || d.seen == Some(now) {
+                continue;
+            }
+            if d.tail && !d.dirty() {
+                self.reload(i);
+                continue;
+            }
+            self.docs[i].seen = Some(now);
+            self.select(i);
+            self.refresh();
+            let extra = if self.docs[i].dirty() {
+                " Your unsaved changes will be lost."
+            } else {
+                ""
+            };
+            let ask_text = format!(
+                "{}\n\nAnother program changed this file. Reload it?{extra}",
+                path.display()
+            );
+            if ask(self.h, &ask_text, MB_YESNO | MB_ICONQUESTION) == IDYES {
+                self.reload(i)
+            }
+        }
+    }
+    unsafe fn save_copy(&self) {
+        let d = self.d();
+        if d.page.is_some() {
+            return prefs::note("Load the entire file first");
+        }
+        let name = d.name().trim_start_matches("● ").to_owned();
+        let Some(p) = dialog(self.h, true, &name).into_iter().next() else {
+            return;
+        };
+        if self.docs.iter().any(|d| d.path.as_ref() == Some(&p)) {
+            ask(self.h, "This file is already open.", MB_ICONWARNING);
+            return;
+        }
+        match save(&p, &d.bytes(), d.enc) {
+            Ok(()) => prefs::note(format!("Saved a copy to {}", p.display())),
+            Err(e) => {
+                ask(self.h, &e.to_string(), MB_ICONERROR);
+            }
+        }
+    }
+    /// Commands added around the original editor core.
+    unsafe fn extra(&mut self, id: usize, arg: isize) {
+        let flip = |f: fn(&mut prefs::Prefs) -> &mut bool| {
+            prefs::change(|p| {
+                let v = f(p);
+                *v = !*v
+            })
+        };
+        match id {
+            301 => {
+                if self.d().path.is_some()
+                    && (!self.d().dirty()
+                        || ask(
+                            self.h,
+                            "Reload from disk and lose your unsaved changes?",
+                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+                        ) == IDYES)
+                {
+                    self.reload(self.i)
+                }
+            }
+            302 => self.save_copy(),
+            303 => self.close_many(None),
+            304 => self.close_many(Some(self.d().h)),
+            307 => {
+                if let Some((p, caret)) = self.closed.pop() {
+                    self.open(Some(p.clone()), false);
+                    if self.d().path.as_ref() == Some(&p) {
+                        self.d().s(2025, caret, 0);
+                    }
+                }
+            }
+            308 | 348 | 349 => self.shell(id),
+            346 => self.print(),
+            350..=359 => {
+                let p = UI.with(|u| u.borrow().skin.recents.get(id - 350).cloned());
+                if let Some(p) = p {
+                    if p.exists() {
+                        self.open(Some(p), false)
+                    } else {
+                        prefs::note(format!("{} no longer exists", p.display()));
+                        let mut v = UI.with(|u| u.borrow().skin.recents.clone());
+                        v.remove(id - 350);
+                        prefs::set_recent(v);
+                    }
+                }
+            }
+            360 => prefs::set_recent(vec![]),
+            370 => self.on_top(),
+            371 => self.full_screen(),
+            372 => flip(|p| &mut p.guides),
+            373 => flip(|p| &mut p.numbers),
+            374 => {
+                flip(|p| &mut p.map);
+                self.sync_map();
+            }
+            375 => {
+                let d = &mut self.docs[self.i];
+                d.tail = d.path.is_some() && !d.tail;
+                if d.tail {
+                    prefs::note("Following changes to this file");
+                    self.reload(self.i)
+                }
+            }
+            377 => self.select((self.i + self.docs.len() - 1) % self.docs.len()),
+            380 => self.choose_font(),
+            381..=383 => prefs::change(|p| p.tab = [2, 4, 8][id - 381]),
+            384 | 38 => {
+                let spaces = self.d().get(2125) != 0;
+                prefs::change(|p| p.spaces = spaces);
+                for d in &mut self.docs {
+                    d.spaced = None
+                }
+            }
+            385 => flip(|p| &mut p.indent),
+            386 => flip(|p| &mut p.complete),
+            387 => flip(|p| &mut p.close),
+            388 => flip(|p| &mut p.restore),
+            390 | 391 => prefs::change(|p| {
+                p.size = (p.size + if id == 390 { 1 } else { -1 }).clamp(6, 40);
+            }),
+            393 => {
+                let d = self.d();
+                d.s(2186, 1 - d.get(2187).min(1), 0);
+            }
+            400..=499 if id - 400 < lang::LANGS.len() => {
+                let d = &mut self.docs[self.i];
+                if d.page.is_some() || d.get(2006) > 8 * 1024 * 1024 {
+                    prefs::note("Large files are shown without colouring");
+                } else {
+                    d.picked = true;
+                    d.set_lang(&lang::LANGS[id - 400]);
+                    d.theme();
+                }
+            }
+            102 => {
+                let (from, to) = (arg as usize & 0xffff, arg as usize >> 16);
+                if from < self.docs.len() && to < self.docs.len() {
+                    self.docs.swap(from, to);
+                    if self.i == from {
+                        self.i = to
+                    } else if self.i == to {
+                        self.i = from
+                    }
+                }
+            }
+            105 => {
+                self.select(arg as usize);
+                self.refresh();
+                chrome::context(
+                    self.h,
+                    &[
+                        (7, "Close"),
+                        (304, "Close all but this"),
+                        (303, "Close all"),
+                        (0, ""),
+                        (4, "Save"),
+                        (5, "Save as…"),
+                        (301, "Reload from disk"),
+                        (0, ""),
+                        (328, "Copy full path"),
+                        (329, "Copy file name"),
+                        (308, "Show in File Explorer"),
+                        (0, ""),
+                        (344, "Read-only"),
+                    ],
+                    None,
+                );
+            }
+            106 => {
+                let at = POINT {
+                    x: arg as i16 as i32,
+                    y: (arg >> 16) as i16 as i32,
+                };
+                // The keyboard menu key reports -1, so open beside the caret.
+                let at = if arg as i32 == -1 {
+                    let d = self.d();
+                    let pos = d.get(2008) as isize;
+                    let mut p = POINT {
+                        x: d.s(2164, 0, pos) as i32,
+                        y: d.s(2165, 0, pos) as i32 + px(18),
+                    };
+                    ClientToScreen(d.h, &mut p);
+                    p
+                } else {
+                    at
+                };
+                chrome::context(
+                    self.h,
+                    &[
+                        (2176, "Undo"),
+                        (2011, "Redo"),
+                        (0, ""),
+                        (2177, "Cut"),
+                        (2178, "Copy"),
+                        (2179, "Paste"),
+                        (2013, "Select all"),
+                        (0, ""),
+                        (336, "Find selected word"),
+                        (331, "Mark all matches"),
+                        (325, "Toggle comment"),
+                        (2341, "UPPERCASE"),
+                        (2340, "lowercase"),
+                        (0, ""),
+                        (22, "Toggle bookmark"),
+                    ],
+                    Some(at),
+                );
+            }
+            107 => self.check_disk(false),
+            108 => {
+                let i = arg as usize;
+                if i < self.docs.len() {
+                    let current = self.d().h;
+                    if self.close(i) {
+                        if let Some(i) = self.docs.iter().position(|d| d.h == current) {
+                            self.select(i)
+                        }
+                    }
+                }
+            }
+            109 => {
+                let d = self.d();
+                let middle = d.s(2220, arg.max(0) as _, 0) - d.s(2370, 0, 0) / 2;
+                d.s(2613, middle.max(0) as _, 0);
+            }
+            _ => {}
+        }
+        if matches!(id, 38 | 372..=374 | 381..=391) {
+            self.apply()
+        }
+    }
+    unsafe fn select(&mut self, i: usize) {
+        if i >= self.docs.len() {
+            return;
+        }
+        if i != self.i {
+            self.stop_recording()
+        }
+        if let Some((l, r)) = self.panes {
+            let next = self.docs[i].h;
+            if next != l && next != r {
+                self.panes = Some(if self.d().h == l {
+                    (next, r)
+                } else {
+                    (l, next)
+                })
+            }
+        }
+        for d in &self.docs {
+            ShowWindow(d.h, SW_HIDE);
+        }
+        self.i = i;
+        self.layout();
+        SetFocus(self.d().h);
+        self.refresh();
+    }
+    unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
+        if let Some(path) = &p {
+            if path.is_dir() {
+                self.folder(path.clone());
+                return;
+            }
+            if let Some(i) = self.docs.iter().position(|d| d.path.as_ref() == Some(path)) {
+                self.select(i);
+                return;
+            }
+        }
+        let h = child(
+            self.h,
+            "Scintilla",
+            "",
+            WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | WS_CLIPSIBLINGS,
+            99,
+        );
+        if h.is_null() {
+            ask(self.h, "Cannot create editor.", MB_ICONERROR);
+            std::process::exit(1)
+        }
+        chrome::see_through(h, self.h);
+        let mut doc = Doc::view(h, lang::plain());
+        doc.path = p;
+        for (m, a, b) in [
+            (2037, 65001, 0),
+            (2240, 0, 1),
+            (2242, 1, px(14) as isize),
+            (2246, 1, 1),
+            (2244, 1, 1),
+            (2242, 2, 0),
+            (2244, 3, 0x01e00000),
+            (2563, 1, 0),
+            (2565, 1, 0),
+            (2274, 1, 0),
+            (2516, 1, 0),
+            (2371, 0, 0),
+            (2210, 8, 0),
+        ] {
+            doc.s(m, a, b);
+        }
+        if let Some(path) = doc.path.clone() {
+            match doc.read(&path, 0, full) {
+                Ok(()) => prefs::add_recent(&path),
+                Err(e) => {
+                    DestroyWindow(h);
+                    ask(self.h, &format!("{}\n{e}", path.display()), MB_ICONERROR);
+                    return;
+                }
+            }
+        } else {
+            doc.theme()
+        }
+        if self.docs.len() == 1
+            && self.d().path.is_none()
+            && !self.d().dirty()
+            && doc.path.is_some()
+        {
+            DestroyWindow(self.docs.pop().unwrap().h);
+        }
+        self.docs.push(doc);
+        self.select(self.docs.len() - 1)
+    }
+    unsafe fn folder(&mut self, p: PathBuf) {
+        self.folder_worker(p, None)
+    }
+    unsafe fn folder_worker(
+        &mut self,
+        p: PathBuf,
+        early: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
+    ) {
+        self.cancel_scan();
+        self.rx = if early.is_some() {
+            early
+        } else {
+            let (tx, rx) = mpsc::channel();
+            let dir = p.clone();
+            let hwnd = self.h as usize;
+            std::thread::spawn(move || {
+                if tx.send(folder(&dir)).is_ok() {
+                    PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
+                }
+            });
+            Some(rx)
+        };
+        self.root = Some(p);
+        UI.with(|u| {
+            let mut u = u.borrow_mut();
+            u.status.clear();
+            u.skin.redraw = true
+        });
+        send(self.list, LB_SETCOUNT, 0, 0);
+        let side = chrome::panel_width();
+        UI.with(|u| {
+            let mut u = u.borrow_mut();
+            u.entries.clear();
+            u.rows.clear();
+            u.side = side;
+            u.folder = "Loading…".into()
+        });
+        self.layout();
+    }
+    unsafe fn filter(&self) {
+        let q = value(self.bar[0]).to_lowercase();
+        let count = UI.with(|u| {
+            let mut u = u.borrow_mut();
+            u.rows = u
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| {
+                    q.is_empty()
+                        || if q.is_ascii() && e.name.is_ascii() {
+                            e.name
+                                .as_bytes()
+                                .windows(q.len())
+                                .any(|s| s.eq_ignore_ascii_case(q.as_bytes()))
+                        } else {
+                            e.name.to_lowercase().contains(&q)
+                        }
+                })
+                .map(|(i, _)| i)
+                .collect();
+            u.rows.len()
+        });
+        send(self.list, LB_SETCOUNT, count, 0);
+        if !q.is_empty() {
+            send(self.list, LB_SETCURSEL, 0, 0);
+        }
+        InvalidateRect(self.list, null(), 1);
+    }
+    unsafe fn tick(&mut self) {
+        self.beat = self.beat.wrapping_add(1);
+        if self.beat % 8 == 0 {
+            self.check_disk(true);
+        }
+        if self.backups {
+            if let Err(e) = self.backup.update(&self.docs) {
+                self.backups = false;
+                ask(self.h, &format!("Backups paused: {e}"), MB_ICONWARNING);
+            }
+        }
+        if let Some(Ok(res)) = self.rx.as_ref().map(|r| r.try_recv()) {
+            self.rx = None;
+            match res {
+                Ok(v) => {
+                    let n = v.len();
+                    let name = self
+                        .root
+                        .as_ref()
+                        .unwrap()
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy();
+                    UI.with(|u| {
+                        let mut u = u.borrow_mut();
+                        u.folder = format!(
+                            "{}   ·   {}",
+                            name,
+                            n - v.first().is_some_and(|e| e.name == "..   Parent folder") as usize
+                        );
+                        if self.scanning.is_some() {
+                            let s = if n == 1 { "" } else { "s" };
+                            u.folder = format!("{n} file{s}   ·   F5 returns")
+                        }
+                        u.entries = v;
+                        u.rows = (0..n).collect();
+                    });
+                    send(self.list, LB_SETCOUNT, n, 0);
+                    if self.mode == 42 {
+                        self.filter()
+                    }
+                    InvalidateRect(self.list, null(), 1);
+                    InvalidateRect(self.h, null(), 0);
+                    if self.plan.is_some() {
+                        UpdateWindow(self.h);
+                        self.confirm_replace();
+                    }
+                }
+                Err(e) => {
+                    self.plan = None;
+                    UI.with(|u| u.borrow_mut().folder = "Unavailable".into());
+                    ask(self.h, &e.to_string(), MB_ICONERROR);
+                }
+            }
+        }
+        self.finish_replace();
+        self.refresh()
+    }
+    unsafe fn save(&mut self, as_new: bool) -> bool {
+        if self.d().page.is_some() && (as_new || self.d().get(2140) != 0) {
+            ask(
+                self.h,
+                "Choose File > Large file > Enable editing this UTF-8 page or load the full file. Save As requires a full load.",
+                MB_ICONINFORMATION,
+            );
+            return false;
+        }
+        let Some(p) = self.d().path.clone().filter(|_| !as_new).or_else(|| {
+            let name = self.d().name();
+            let name = name.trim_start_matches("● ");
+            let name = if self.d().path.is_none() { "" } else { name };
+            dialog(self.h, true, name).into_iter().next()
+        }) else {
+            return false;
+        };
+        if self
+            .docs
+            .iter()
+            .enumerate()
+            .any(|(i, d)| i != self.i && d.path.as_ref() == Some(&p))
+        {
+            ask(self.h, "This file is already open.", MB_ICONWARNING);
+            return false;
+        }
+        let d = &mut self.docs[self.i];
+        if d.path.as_ref() == Some(&p)
+            && std::fs::metadata(&p).and_then(|m| m.modified()).ok() != d.stamp
+            && ask(
+                self.h,
+                "The file changed on disk. Overwrite it?",
+                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+            ) != IDYES
+        {
+            return false;
+        }
+        if let Err(e) = d.write_file(&p) {
+            ask(self.h, &e.to_string(), MB_ICONERROR);
+            return false;
+        }
+        if let Some(off) = d.page {
+            match load(&p, off, false) {
+                Ok(data) => {
+                    d.set_data(data);
+                    return true;
+                }
+                Err(e) => {
+                    ask(
+                        self.h,
+                        &format!("Saved, but reload failed: {e}"),
+                        MB_ICONERROR,
+                    );
+                    return false;
+                }
+            }
+        }
+        d.stamp = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
+        prefs::add_recent(&p);
+        d.path = Some(p);
+        d.changed = false;
+        d.seen = None;
+        d.get(2014);
+        d.syntax();
+        d.theme();
+        true
+    }
+    unsafe fn confirm(&mut self) -> bool {
+        if !self.d().dirty() {
+            return true;
+        }
+        match ask(
+            self.h,
+            &format!("Save changes to {}?", self.d().name()),
+            MB_YESNOCANCEL | MB_ICONQUESTION,
+        ) {
+            IDYES => self.save(false),
+            IDNO => true,
+            _ => false,
+        }
+    }
+
+    unsafe fn flags(&self) -> usize {
+        [(6, 0xa00000), (5, 4), (8, 2)]
+            .iter()
+            .filter(|v| chrome::checked(self.bar[v.0]))
+            .map(|v| v.1)
+            .sum()
+    }
+    unsafe fn search(&self, id: usize) {
+        let d = self.d();
+        let q = value(self.bar[0]);
+        if q.is_empty() {
+            return;
+        }
+        if self.mode == 12 {
+            if let Ok(n) = q.parse::<usize>() {
+                d.s(2024, n.saturating_sub(1), 0);
+            }
+            return;
+        }
+        let r = value(self.bar[1]);
+        let regex = chrome::checked(self.bar[6]);
+        let flags = self.flags();
+        d.s(2198, flags, 0);
+        let mut end = d.get(2006);
+        let mut pos = match id {
+            21 | 62 => d.get(2143),
+            63 => 0,
+            _ => d.get(2145),
+        };
+        let mut count = 0;
+        if id == 63 {
+            d.get(2078);
+        }
+        loop {
+            d.s(2686, pos, if id == 21 { 0 } else { end as _ });
+            let mut start = d.s(2197, q.len(), q.as_ptr() as _);
+            if start < 0 && id != 63 {
+                d.s(
+                    2686,
+                    if id == 21 { end } else { 0 },
+                    if id == 21 { end as _ } else { 0 },
+                );
+                start = d.s(2197, q.len(), q.as_ptr() as _);
+            }
+            if start < 0 {
+                break;
+            }
+            let finish = d.get(2193);
+            if id != 63 && (id != 62 || start as usize != d.get(2143) || finish != d.get(2145)) {
+                d.s(2160, start as _, finish as _);
+                d.get(2169);
+                self.tally(&q, flags, start as usize);
+                return;
+            }
+            if d.page.is_some() || start as usize == finish {
+                break;
+            }
+            let n = d.s(if regex { 2195 } else { 2194 }, r.len(), r.as_ptr() as _);
+            if n < 0 {
+                break;
+            }
+            count += 1;
+            pos = start as usize + n as usize;
+            end = d.get(2006);
+            if id != 63 {
+                d.s(2556, pos, 0);
+                self.search(60);
+                return;
+            }
+        }
+        if id == 63 {
+            d.get(2079);
+            prefs::note(format!(
+                "{count} replacement{}",
+                if count == 1 { "" } else { "s" }
+            ));
+        } else {
+            if id != 60 {
+                prefs::note(format!("No match for \u{201c}{q}\u{201d}"));
+            }
+        }
+    }
+    /// Report which match was reached, for documents small enough to count.
+    unsafe fn tally(&self, q: &str, flags: usize, at: usize) {
+        let d = self.d();
+        let len = d.get(2006);
+        if len > 4 * 1024 * 1024 {
+            return;
+        }
+        let (mut n, mut total) = (0, 0);
+        d.matches(q.as_bytes(), flags, 0, len, |a, _| {
+            total += 1;
+            if a <= at {
+                n = total
+            }
+            total < 100_000
+        });
+        prefs::note(format!("Match {} of {}", group(n), group(total)));
+    }
+    unsafe fn command(&mut self, id: usize, arg: isize) {
+        // Files are being rewritten, so stay open until that is done.
+        if id == 8 && self.work.is_some() {
+            prefs::note("Still replacing text in files. Try again in a moment.");
+            return;
+        }
+        let d = self.d();
+        match id {
+            120..=122 => {
+                let dir = self
+                    .root
+                    .as_deref()
+                    .or_else(|| self.d().path.as_ref().and_then(|p| p.parent()));
+                if let Some(path) = dir.and_then(|p| p.ancestors().nth(id - 120)) {
+                    self.folder(path.to_owned());
+                }
+            }
+            1 => self.open(None, false),
+            2 => {
+                for p in dialog(self.h, false, "") {
+                    self.open(Some(p), false)
+                }
+            }
+            3 => {
+                if let Some(p) = pick_folder(self.h) {
+                    self.folder(p)
+                }
+            }
+            4 | 5 => {
+                self.save(id == 5);
+            }
+            6 | 8 => {
+                let prev = self.i;
+                for i in 0..self.docs.len() {
+                    if self.docs[i].dirty() {
+                        self.select(i);
+                        if !(if id == 6 {
+                            self.save(false)
+                        } else {
+                            self.confirm()
+                        }) {
+                            return;
+                        }
+                    }
+                }
+                if id == 8 {
+                    if prefs::get().restore {
+                        self.select(prev);
+                        self.session(false, true);
+                    }
+                    DestroyWindow(self.h);
+                    return;
+                }
+                self.select(prev)
+            }
+            7 => {
+                self.close(self.i);
+            }
+            9 => self.select((self.i + 1) % self.docs.len()),
+            43 => {
+                if let Some(p) = self.root.clone() {
+                    self.folder(p)
+                }
+            }
+            44 => {
+                if self.mode == 42 {
+                    self.filter()
+                }
+            }
+            49 => self.split(),
+            51..=53 => self.macro_action(id),
+            54 | 55 => self.session(id == 55, false),
+            56 => {
+                if ask(
+                    self.h,
+                    if self.backups {
+                        "Disable recovery and delete this window's current crash backups?"
+                    } else {
+                        "Keep unencrypted local crash backups in %LOCALAPPDATA%\\SwiftPad every 10 seconds? Only edited full documents up to 8 MiB are eligible."
+                    },
+                    MB_YESNO | MB_DEFBUTTON2,
+                ) == IDYES
+                {
+                    if let Err(e) = features::Backup::toggle() {
+                        ask(self.h, &e.to_string(), MB_ICONERROR);
+                    }
+                    self.backups = features::Backup::enabled();
+                    if !self.backups {
+                        self.backup = Default::default();
+                    }
+                }
+            }
+            57 => self.recover(),
+            58 | 59 => {
+                d.s(2662, (id == 59) as _, 0);
+            }
+            64 => {
+                let editor = d.h;
+                if let Some(p) = dialog(self.h, false, "").into_iter().next() {
+                    if let Err(e) = self.plugins.load(self.h, editor, p) {
+                        ask(self.h, &e, MB_ICONERROR);
+                    }
+                }
+            }
+            5000..=65535 => self.plugins.invoke(self.h, d.h, id),
+            103 => {
+                if let Some((l, r)) = self.panes {
+                    let h = arg as HWND;
+                    if (h == l || h == r) && GetFocus() == h && h != d.h {
+                        self.stop_recording();
+                        if let Some(i) = self.docs.iter().position(|d| d.h == h) {
+                            self.i = i;
+                        }
+                    }
+                }
+            }
+            10..=12 | 42 | 46 | 48 | 502 | 505 => {
+                if id == 46 && d.page.is_none() {
+                    return;
+                }
+                if self.mode == 42 {
+                    self.command(67, 0);
+                }
+                if matches!(id, 42 | 48 | 505) {
+                    if self.root.is_none() {
+                        self.command(14, 0);
+                        if self.root.is_none() {
+                            return;
+                        }
+                    }
+                    let side = chrome::panel_width();
+                    UI.with(|u| u.borrow_mut().side = side);
+                }
+                let d = self.d();
+                title(
+                    self.bar[2],
+                    if id == 48 {
+                        "Scan"
+                    } else if id == 505 {
+                        "Find all"
+                    } else if id == 502 {
+                        "Insert"
+                    } else if id == 42 {
+                        "Open"
+                    } else if id == 46 {
+                        "Page"
+                    } else if id == 12 {
+                        "Go"
+                    } else {
+                        "Next"
+                    },
+                );
+                title(
+                    self.bar[4],
+                    if id == 502 { "Insert" } else { "Replace all" },
+                );
+                if id == 502 {
+                    prefs::note("Select lines first, or fill from the caret down to the last line");
+                } else {
+                    prefs::note("");
+                }
+                if matches!(id, 12 | 42 | 46 | 502) {
+                    title(self.bar[0], "")
+                } else {
+                    let n = d.get(2161);
+                    if n > 1 && n < 4096 {
+                        let mut b = vec![0u8; n];
+                        d.s(2161, 0, b.as_mut_ptr() as _);
+                        title(self.bar[0], &String::from_utf8_lossy(&b[..n - 1]));
+                    }
+                }
+                self.mode = id;
+                self.layout();
+                SetFocus(self.bar[0]);
+                send(self.bar[0], 0xb1, 0, -1);
+            }
+            13 | 24 | 25 => {
+                prefs::change(|p| {
+                    let v = match id {
+                        13 => &mut p.wrap,
+                        24 => &mut p.blanks,
+                        _ => &mut p.ends,
+                    };
+                    *v = !*v
+                });
+                self.apply();
+            }
+            14 => {
+                if self.root.is_none() {
+                    if let Some(p) = d.path.as_ref().and_then(|p| p.parent()) {
+                        self.folder(p.into())
+                    } else {
+                        self.command(3, 0)
+                    }
+                } else {
+                    let side = chrome::panel_width();
+                    UI.with(|u| {
+                        let mut u = u.borrow_mut();
+                        u.side = if u.side == 0 { side } else { 0 }
+                    });
+                    self.layout()
+                }
+            }
+            15 => {
+                UI.with(|u| {
+                    let mut u = u.borrow_mut();
+                    u.dark = !u.dark;
+                });
+                let dark = UI.with(|u| u.borrow().dark);
+                chrome::remember(dark);
+                chrome::menu_theme(dark);
+                chrome::theme(self.list, dark);
+                chrome::theme(self.outline.list, dark);
+                InvalidateRect(self.outline.list, null(), 1);
+                InvalidateRect(self.landing, null(), 1);
+                for c in &self.bar {
+                    InvalidateRect(*c, null(), 1);
+                }
+                for d in &self.docs {
+                    d.theme()
+                }
+                InvalidateRect(self.h, null(), 1);
+                InvalidateRect(self.list, null(), 1);
+            }
+            45 => {
+                if d.page.is_some() {
+                    if matches!(d.enc, Encoding::Utf8 | Encoding::Bom) && d.range.end > 0 {
+                        d.s(2171, 0, 0);
+                        SetFocus(d.h);
+                    } else {
+                        ask(
+                            self.h,
+                            "Page editing requires UTF-8 text.",
+                            MB_ICONINFORMATION,
+                        );
+                    }
+                }
+            }
+            16..=18 | 39 | 40 | 47 => {
+                if let Some(off) = d.page {
+                    if d.dirty() {
+                        ask(
+                            self.h,
+                            "Save or undo your edits before changing pages.",
+                            MB_ICONINFORMATION,
+                        );
+                        return;
+                    }
+                    let offset = match id {
+                        47 => (arg.max(1) as u64 - 1).min((d.len - 1) / PAGE) * PAGE,
+                        16 => off.saturating_sub(PAGE),
+                        17 => off + PAGE,
+                        40 => d.len - 1,
+                        _ => 0,
+                    };
+                    if id==18&&ask(self.h,&format!("Load {} MiB for editing? This can use several times the file size in RAM.",d.len/PAGE),MB_YESNO)!=IDYES{return}
+                    let path = d.path.clone().unwrap();
+                    match self.docs[self.i].read(&path, offset, id == 18) {
+                        Ok(()) => {}
+                        Err(e) => {
+                            ask(self.h, &e.to_string(), MB_ICONERROR);
+                        }
+                    }
+                }
+            }
+            20 | 21 | 61..=63 => {
+                if self.mode == 505 {
+                    self.survey(id == 63);
+                    return;
+                }
+                if self.mode == 502 {
+                    if id > 60 {
+                        self.column(id == 63)
+                    }
+                    return;
+                }
+                if self.mode == 48 {
+                    self.scan();
+                    return;
+                }
+                if self.mode == 46 {
+                    if let Ok(n) = value(self.bar[0]).parse::<isize>() {
+                        self.command(47, n);
+                        self.command(67, 0)
+                    }
+                    return;
+                }
+                if self.mode == 42 {
+                    self.command(50, 0);
+                    return;
+                }
+                if value(self.bar[0]).is_empty() {
+                    self.command(10, 0)
+                } else {
+                    self.search(id);
+                    if self.mode == 12 {
+                        self.command(67, 0)
+                    }
+                }
+            }
+            22 | 23 => {
+                let line = d.s(2166, d.get(2008), 0) as usize;
+                if id == 22 {
+                    d.s(
+                        if d.s(2046, line, 0) & 1 == 0 {
+                            2043
+                        } else {
+                            2044
+                        },
+                        line,
+                        0,
+                    );
+                } else {
+                    let mut l = d.s(2047, line + 1, 1);
+                    if l < 0 {
+                        l = d.s(2047, 0, 1)
+                    }
+                    if l >= 0 {
+                        d.s(2024, l as _, 0);
+                    }
+                }
+            }
+            26 | 27 | 310..=344 | 347 => self.edit_command(id),
+            28 => {
+                d.get(2373);
+            }
+            31..=33 => {
+                let v = [0, 2, 1][id - 31];
+                d.s(2029, v, 0);
+                d.s(2031, v, 0);
+            }
+            34..=37 => {
+                if d.page.is_none() {
+                    let doc = &mut self.docs[self.i];
+                    doc.enc = [Encoding::Utf8, Encoding::Bom, Encoding::Le, Encoding::Be][id - 34];
+                    doc.changed = true;
+                }
+            }
+            394 => {
+                if d.page.is_none() {
+                    let doc = &mut self.docs[self.i];
+                    doc.enc = Encoding::Ansi;
+                    doc.changed = true;
+                }
+            }
+            500 => {
+                prefs::change(|p| p.outline = !p.outline);
+                self.layout()
+            }
+            501 => self.jump_symbol(),
+            508 => self.undo_replace(),
+            38 | 102 | 105..=109 | 301..=308 | 346..=393 | 400..=499 => self.extra(id, arg),
+            41 => {
+                ask(self.h, "SwiftPad 0.5\nA fast native text editor. Rust, Scintilla and Lexilla.\n\nF10 opens the menu. Drop files or folders to open them.\nAbove 128 MiB, Alt+Left and Alt+Right move between 1 MiB pages.\nFile > Large file > Load entire file for editing opens all of it.", MB_OK);
+            }
+            50 => {
+                let i = send(self.list, LB_GETCURSEL, 0, 0) as usize;
+                let p = UI.with(|u| {
+                    let u = u.borrow();
+                    u.rows.get(i).and_then(|&j| u.entries.get(j)).map(|e| {
+                        (
+                            if e.path.as_os_str().is_empty() {
+                                self.root.as_ref().unwrap().join(&e.name)
+                            } else {
+                                e.path.clone()
+                            },
+                            e.hit,
+                        )
+                    })
+                });
+                if let Some((p, hit)) = p {
+                    if self.mode == 42 || self.mode == 48 {
+                        self.command(67, 0);
+                    }
+                    self.open(Some(p.clone()), false);
+                    if let Some((pos, n)) = hit {
+                        self.reveal(&p, pos, n)
+                    }
+                }
+            }
+            67 => {
+                if self.mode == 42 {
+                    title(self.bar[0], "");
+                    self.filter();
+                }
+                self.mode = 0;
+                self.layout();
+                SetFocus(self.d().h);
+            }
+            100 => self.select(arg as usize - 1),
+            101 => self.layout(),
+            2000..=3000 => {
+                d.get(id as _);
+            }
+            _ => {}
+        }
+        self.refresh();
+    }
+    unsafe fn key(&mut self, k: usize) -> bool {
+        let ctrl = GetKeyState(17) < 0;
+        let shift = GetKeyState(16) < 0;
+        let alt = GetKeyState(18) < 0;
+        // AltGr reports as Ctrl+Alt and types characters on many layouts.
+        if ctrl && alt {
+            return false;
+        }
+        let focus = GetFocus();
+        let editing = focus == self.d().h;
+        if ctrl && k == 65 && self.bar.contains(&focus) {
+            send(focus, 0xb1, 0, -1);
+            return true;
+        }
+        let cmd = if ctrl {
+            match k {
+                84 if shift => 307,
+                87 if shift => 303,
+                9 if shift => 377,
+                114 => 336 + shift as usize,
+                187 | 107 => 2333,
+                189 | 109 => 2334,
+                48 | 96 => 28,
+                66 if editing => 334,
+                32 if editing => 347,
+                68 if editing && shift => 338,
+                74 if editing && self.d().page.is_none() => 318,
+                76 if editing && shift => 2338,
+                81 if editing => 325 + shift as usize,
+                85 if editing => 2340 + shift as usize,
+                38 if editing && shift => 2620,
+                40 if editing && shift => 2621,
+                78 => 1,
+                79 => {
+                    if shift {
+                        3
+                    } else {
+                        2
+                    }
+                }
+                83 => {
+                    if shift {
+                        5
+                    } else {
+                        4
+                    }
+                }
+                87 => 7,
+                9 => 9,
+                74 => 46,
+                70 if shift => 48,
+                72 if shift => 505,
+                82 if shift => 51,
+                80 if shift => 52,
+                70 => 10,
+                80 => 42,
+                72 => 11,
+                71 => 12,
+                113 => 22,
+                68 => 2469,
+                _ => 0,
+            }
+        } else if alt {
+            match k {
+                70 | 69 | 83 | 86 | 78 | 76 | 84 | 79 | 77 | 80 | 72 => {
+                    // File, Edit, Search, View, eNcoding, Language, seTtings,
+                    // tOols, Macro, Plugins, Help.
+                    let keys = [70, 69, 83, 86, 78, 76, 84, 79, 77, 80, 72];
+                    let i = keys.iter().position(|&v| v == k).unwrap();
+                    chrome::popup(self.h, 800 + i);
+                    return true;
+                }
+                67 => 502,
+                37 if self.d().page.is_some() => 16,
+                39 if self.d().page.is_some() => 17,
+                _ => 0,
+            }
+        } else {
+            match k {
+                113 if shift => 324,
+                113 => 23,
+                122 => 371,
+                121 => {
+                    chrome::popup(self.h, 800);
+                    return true;
+                }
+                116 => 43,
+                117 => 49,
+                114 => {
+                    if shift {
+                        21
+                    } else {
+                        20
+                    }
+                }
+                27 if self.mode != 0 => 67,
+                13 if GetFocus() == self.list => 50,
+                13 if self.mode != 0 && self.bar.contains(&focus) => {
+                    if shift && matches!(self.mode, 10 | 11) {
+                        21
+                    } else if self.mode == 502 && focus != self.bar[0] {
+                        63
+                    } else {
+                        61
+                    }
+                }
+                9 if matches!(self.mode, 11 | 502 | 505) && self.bar.contains(&focus) => {
+                    let order: &[usize] = if self.mode == 502 {
+                        &[0, 12, 13]
+                    } else {
+                        &[0, 1]
+                    };
+                    let n = order.len();
+                    let at = order.iter().position(|&i| self.bar[i] == focus);
+                    let next = at.map_or(0, |i| (i + if shift { n - 1 } else { 1 }) % n);
+                    SetFocus(self.bar[order[next]]);
+                    send(self.bar[order[next]], 0xb1, 0, -1);
+                    return true;
+                }
+                _ => 0,
+            }
+        };
+        if cmd != 0 {
+            self.command(cmd, 0);
+            true
+        } else {
+            false
+        }
+    }
+}
+fn main() {
+    unsafe {
+        let mut paths = std::env::args_os().skip(1).peekable();
+        let early = paths
+            .peek()
+            .and_then(|p| std::path::absolute(p).ok())
+            .filter(|p| p.is_dir())
+            .map(|dir| {
+                paths.next();
+                let (tx, rx) = mpsc::channel();
+                let p = dir.clone();
+                let hwnd = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+                let notify = hwnd.clone();
+                std::thread::spawn(move || {
+                    if tx.send(folder(&p)).is_ok() {
+                        let h = notify.load(std::sync::atomic::Ordering::SeqCst);
+                        if h != 0 {
+                            PostMessageW(h as _, WM_APP + 2, 0, 0);
+                        }
+                    }
+                });
+                (dir, rx, hwnd)
+            });
+        SetProcessDPIAware();
+
+        if LoadLibraryW(
+            wide(
+                &std::env::current_exe()
+                    .unwrap()
+                    .with_file_name("Scintilla.dll"),
+            )
+            .as_ptr(),
+        )
+        .is_null()
+        {
+            ask(null_mut(), "Missing Scintilla.dll", MB_ICONERROR);
+            return;
+        }
+        let class = w("SwiftPadWindow");
+        let mut wc: WNDCLASSW = zeroed();
+        wc.style = CS_DBLCLKS;
+        wc.lpszClassName = class.as_ptr();
+        wc.hInstance = GetModuleHandleW(null());
+        wc.lpfnWndProc = Some(proc);
+        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+        chrome::init(GetDpiForSystem() as i32);
+        wc.hIcon = chrome::icon(32);
+        let p = prefs::Prefs::load();
+        let restore = p.restore && paths.peek().is_none() && early.is_none();
+        UI.with(|u| u.borrow_mut().prefs = p);
+        RegisterClassW(&wc);
+        let h = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            w("SwiftPad").as_ptr(),
+            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            px(1150).min(GetSystemMetrics(SM_CXSCREEN)),
+            px(760).min(GetSystemMetrics(SM_CYSCREEN) - 60),
+            null_mut(),
+            null_mut(),
+            wc.hInstance,
+            null(),
+        );
+        menu(h);
+        prefs::show_recent(prefs::load_recent());
+        SetWindowPos(
+            h,
+            null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
+        );
+        DragAcceptFiles(h, 1);
+        let list = child(
+            h,
+            "LISTBOX",
+            "",
+            WS_VSCROLL
+                | LBS_NODATA as u32
+                | LBS_NOTIFY as u32
+                | LBS_OWNERDRAWFIXED as u32
+                | LBS_NOINTEGRALHEIGHT as u32,
+            50,
+        );
+        send(list, LB_SETITEMHEIGHT, 0, px(22) as _);
+        chrome::see_through(list, h);
+        chrome::theme(list, UI.with(|u| u.borrow().dark));
+        let symbols = child(
+            h,
+            "LISTBOX",
+            "",
+            WS_VSCROLL
+                | LBS_NODATA as u32
+                | LBS_NOTIFY as u32
+                | LBS_OWNERDRAWFIXED as u32
+                | LBS_NOINTEGRALHEIGHT as u32,
+            73,
+        );
+        send(symbols, LB_SETITEMHEIGHT, 0, px(20) as _);
+        chrome::see_through(symbols, h);
+        chrome::theme(symbols, UI.with(|u| u.borrow().dark));
+        ShowWindow(symbols, SW_HIDE);
+        let landing = child(h, "STATIC", "", 0x100, 77);
+        chrome::intro(landing, h);
+        let mut bar = vec![];
+        for (i, label) in [
+            "",
+            "",
+            "Next",
+            "Replace",
+            "Replace all",
+            "Aa",
+            ".*",
+            "×",
+            "W",
+            "",
+            "Count",
+            "Mark all",
+            "1",
+            "1",
+            "Zeros",
+        ]
+        .iter()
+        .enumerate()
+        {
+            bar.push(if matches!(i, 0 | 1 | 12 | 13) {
+                {
+                    let id = [70, 71, 72, 74][if i < 2 { i } else { i - 10 }];
+                    let c = child(h, "EDIT", label, ES_AUTOHSCROLL as u32, id);
+                    send(c, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
+                    c
+                }
+            } else {
+                child(
+                    h,
+                    "BUTTON",
+                    label,
+                    BS_OWNERDRAW as u32,
+                    [70, 71, 61, 62, 63, 65, 66, 67, 68, 21, 333, 331, 72, 74, 69][i],
+                )
+            });
+        }
+        let mut a = App {
+            h,
+            docs: vec![],
+            i: 0,
+            list,
+            landing,
+            bar,
+            mode: 0,
+            root: None,
+            rx: None,
+            panes: None,
+            scanning: None,
+            backup: Default::default(),
+            backups: features::Backup::enabled(),
+            plugins: Default::default(),
+            closed: vec![],
+            map: null_mut(),
+            map_look: (0, "", false, 0),
+            full: None,
+            top: false,
+            beat: 0,
+            outline: Default::default(),
+            plan: None,
+            work: None,
+            undo: vec![],
+        };
+
+        a.outline.list = symbols;
+        replace::tidy();
+        let mut full = false;
+        if let Some((dir, rx, hwnd)) = early {
+            a.open(None, false);
+            a.folder_worker(dir, Some(rx));
+            hwnd.store(h as usize, std::sync::atomic::Ordering::SeqCst);
+            a.tick();
+        }
+        for p in paths {
+            if p == "--full" {
+                full = true;
+                continue;
+            }
+            let path = std::path::absolute(&p).unwrap_or_else(|_| p.into());
+            if path.is_dir() && a.docs.is_empty() {
+                a.open(None, false)
+            }
+            a.open(Some(path), full);
+        }
+        if a.docs.is_empty() {
+            a.open(None, false)
+        }
+        if restore {
+            a.session(true, true)
+        }
+        ShowWindow(h, SW_SHOW);
+        UpdateWindow(h);
+        SetFocus(a.d().h);
+        SetTimer(h, 1, 65, None);
+        let mut msg = zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            match msg.message {
+                CMD => a.command(msg.wParam, msg.lParam),
+                m if (m == WM_TIMER && msg.wParam == 1 || m == WM_APP + 2) && msg.hwnd == h => {
+                    a.tick()
+                }
+                WM_KEYDOWN | WM_SYSKEYDOWN if a.key(msg.wParam) => {}
+                WM_DROPFILES => {
+                    let drop = msg.wParam as HDROP;
+                    for i in 0..DragQueryFileW(drop, u32::MAX, null_mut(), 0) {
+                        let mut b = vec![0u16; 32768];
+                        DragQueryFileW(drop, i, b.as_mut_ptr(), 32768);
+                        a.open(Some(frombuf(&b)), false);
+                    }
+                    DragFinish(drop);
+                }
+                _ => {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        }
+    }
+}

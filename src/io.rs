@@ -1,0 +1,444 @@
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Seek, SeekFrom, Write},
+    os::windows::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+pub const PAGE: u64 = 1024 * 1024;
+pub const LIMIT: u64 = 128 * PAGE;
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Encoding {
+    Utf8,
+    Bom,
+    Le,
+    Be,
+    /// The Windows code page of this PC.
+    Ansi,
+    Raw,
+}
+impl Encoding {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Utf8 => "UTF-8",
+            Self::Bom => "UTF-8 BOM",
+            Self::Le => "UTF-16 LE",
+            Self::Be => "UTF-16 BE",
+            Self::Ansi => "ANSI",
+            Self::Raw => "8-bit / binary",
+        }
+    }
+}
+pub struct Data {
+    pub range: std::ops::Range<u64>,
+    pub bytes: Vec<u8>,
+    pub enc: Encoding,
+    pub page: Option<u64>,
+    pub len: u64,
+    pub stamp: SystemTime,
+}
+pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
+    let mut f = File::open(path)?;
+    let meta = f.metadata()?;
+    let len = meta.len();
+    let stamp = meta.modified()?;
+    let page = (len > LIMIT && !full).then_some(offset.min(len.saturating_sub(1) / PAGE * PAGE));
+    // Shift a shared page boundary past the character it intersects.
+    let mut header = [0u8; 2];
+    if page.is_some() {
+        f.read_exact(&mut header)?;
+    }
+    let wide = header == [255, 254] || header == [254, 255];
+    let mut boundary = |pos: u64| -> io::Result<u64> {
+        if pos == 0 || pos >= len {
+            return Ok(pos.min(len));
+        }
+        f.seek(SeekFrom::Start(pos))?;
+        let mut a = [0u8; 3];
+        let n = f.read(&mut a)?;
+        if wide {
+            let unit = if header[0] == 254 {
+                u16::from_be_bytes([a[0], a[1]])
+            } else {
+                u16::from_le_bytes([a[0], a[1]])
+            };
+            return Ok(if (0xdc00..=0xdfff).contains(&unit) {
+                pos + 2
+            } else {
+                pos
+            });
+        }
+        Ok(pos + a[..n].iter().take_while(|&&b| b & 0xc0 == 0x80).count() as u64)
+    };
+    let start = boundary(page.unwrap_or(0))?;
+    let n = if let Some(p) = page {
+        boundary(p + PAGE)? - start
+    } else {
+        len
+    };
+    if n > 2_000_000_000 {
+        return Err(io::Error::other("Full editing is limited to 2 GB."));
+    }
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(n as usize)
+        .map_err(io::Error::other)?;
+    f.seek(SeekFrom::Start(start))?;
+    f.take(n).read_to_end(&mut bytes)?;
+    if bytes.len() != n as usize {
+        return Err(io::Error::other("File changed while reading."));
+    }
+    if start > 0 && wide {
+        bytes.splice(..0, header);
+    }
+    let enc = if start == 0 && bytes.starts_with(b"\xef\xbb\xbf") {
+        bytes.drain(..3);
+        Encoding::Bom
+    } else if (start == 0 || wide)
+        && (bytes.starts_with(b"\xff\xfe") || bytes.starts_with(b"\xfe\xff"))
+    {
+        let be = bytes[0] == 254;
+        if bytes.len() % 2 != 0 {
+            return Err(io::Error::other("Incomplete UTF-16 character"));
+        }
+        let units = bytes[2..]
+            .chunks_exact(2)
+            .map(|v| {
+                if be {
+                    u16::from_be_bytes([v[0], v[1]])
+                } else {
+                    u16::from_le_bytes([v[0], v[1]])
+                }
+            })
+            .collect::<Vec<_>>();
+        bytes = String::from_utf16(&units)
+            .map_err(io::Error::other)?
+            .into_bytes();
+        if be {
+            Encoding::Be
+        } else {
+            Encoding::Le
+        }
+    } else if std::str::from_utf8(&bytes).is_err() {
+        match from_ansi(&bytes).filter(|_| page.is_none()) {
+            Some(text) => {
+                bytes = text.into_bytes();
+                Encoding::Ansi
+            }
+            None => Encoding::Raw,
+        }
+    } else {
+        Encoding::Utf8
+    };
+    Ok(Data {
+        range: start..start + n,
+        bytes,
+        enc,
+        page,
+        len,
+        stamp,
+    })
+}
+fn code_page() -> u32 {
+    // Windows can be set to use UTF-8 here, which would not be a legacy page.
+    match unsafe { windows_sys::Win32::Globalization::GetACP() } {
+        65001 => 1252,
+        v => v,
+    }
+}
+/// Decode legacy text, but only when saving it again gives identical bytes.
+pub fn from_ansi(b: &[u8]) -> Option<String> {
+    use windows_sys::Win32::Globalization::*;
+    if b.is_empty() || b.contains(&0) {
+        return None;
+    }
+    let n = i32::try_from(b.len()).ok()?;
+    let mut out = vec![0u16; b.len()];
+    let n = unsafe { MultiByteToWideChar(code_page(), 0, b.as_ptr(), n, out.as_mut_ptr(), n) };
+    let s = String::from_utf16(&out[..n.max(0) as usize]).ok()?;
+    (to_ansi(&s).as_deref() == Some(b)).then_some(s)
+}
+pub fn to_ansi(s: &str) -> Option<Vec<u8>> {
+    use windows_sys::Win32::Globalization::*;
+    if s.is_empty() {
+        return Some(vec![]);
+    }
+    let text: Vec<u16> = s.encode_utf16().collect();
+    let n = i32::try_from(text.len()).ok()?;
+    let mut out = vec![0u8; text.len().checked_mul(2)?];
+    let room = i32::try_from(out.len()).ok()?;
+    let mut lost = 0;
+    let n = unsafe {
+        WideCharToMultiByte(
+            code_page(),
+            WC_NO_BEST_FIT_CHARS,
+            text.as_ptr(),
+            n,
+            out.as_mut_ptr(),
+            room,
+            std::ptr::null(),
+            &mut lost,
+        )
+    };
+    out.truncate(n.max(0) as usize);
+    (n > 0 && lost == 0).then_some(out)
+}
+pub fn save(path: &Path, b: &[u8], enc: Encoding) -> io::Result<()> {
+    atomic_write(path, |f| encode(f, b, enc))
+}
+fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+    if path.is_symlink() {
+        return Err(io::Error::other(
+            "Open the link target directly or use Save As.",
+        ));
+    }
+    let tmp = path.with_file_name(format!(
+        ".swiftpad-{}-{}.tmp",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let mut f = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .share_mode(0)
+        .open(&tmp)?;
+    let res = (|| {
+        writer(&mut f)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+fn encode(f: &mut File, b: &[u8], enc: Encoding) -> io::Result<()> {
+    if matches!(enc, Encoding::Le | Encoding::Be) {
+        let s = std::str::from_utf8(b).map_err(io::Error::other)?;
+        let mut buf = Vec::with_capacity(65536);
+        for u in std::iter::once(0xfeff).chain(s.encode_utf16()) {
+            buf.extend_from_slice(&if enc == Encoding::Le {
+                u.to_le_bytes()
+            } else {
+                u.to_be_bytes()
+            });
+            if buf.len() == 65536 {
+                f.write_all(&buf)?;
+                buf.clear()
+            }
+        }
+        f.write_all(&buf)
+    } else if enc == Encoding::Ansi {
+        let text = std::str::from_utf8(b).map_err(io::Error::other)?;
+        let out = to_ansi(text).ok_or_else(|| {
+            io::Error::other(
+                "Some characters do not exist in ANSI. Choose Encoding > UTF-8, then save again.",
+            )
+        })?;
+        f.write_all(&out)
+    } else {
+        if enc == Encoding::Bom {
+            f.write_all(b"\xef\xbb\xbf")?
+        }
+        f.write_all(b)
+    }
+}
+pub fn replace_page(
+    path: &Path,
+    range: std::ops::Range<u64>,
+    stamp: SystemTime,
+    len: u64,
+    bytes: &[u8],
+    enc: Encoding,
+) -> io::Result<()> {
+    // Deny concurrent writes while copying. Only publish the completed temporary file.
+    let mut src = OpenOptions::new().read(true).share_mode(1 | 4).open(path)?;
+    let verify = || -> io::Result<()> {
+        let m = std::fs::metadata(path)?;
+        if m.len() != len || m.modified()? != stamp || range.end > len || range.start > range.end {
+            return Err(io::Error::other(
+                "File changed. Save cancelled to protect other edits.",
+            ));
+        }
+        Ok(())
+    };
+    verify()?;
+    atomic_write(path, |out| {
+        let mut buf = vec![0u8; 1024 * 1024];
+        fn copy(src: &mut File, out: &mut File, mut n: u64, b: &mut [u8]) -> io::Result<()> {
+            while n > 0 {
+                let chunk = n.min(b.len() as u64) as usize;
+                src.read_exact(&mut b[..chunk])?;
+                out.write_all(&b[..chunk])?;
+                n -= chunk as u64
+            }
+            Ok(())
+        }
+        copy(&mut src, out, range.start, &mut buf)?;
+        encode(out, bytes, enc)?;
+        src.seek(SeekFrom::Start(range.end))?;
+        copy(&mut src, out, len - range.end, &mut buf)?;
+        verify()
+    })
+}
+pub struct Entry {
+    pub hit: Option<(u64, usize)>,
+    pub path: PathBuf,
+    pub dir: bool,
+    pub name: String,
+    /// Matches found, when the search counted them.
+    pub count: usize,
+}
+pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
+    let mut v = vec![];
+    // Large fetch removes most per-entry filesystem calls. Defer absolute path
+    // construction until activation and retain the original for non-Unicode names.
+    use windows_sys::Win32::{Foundation::*, Storage::FileSystem::*};
+    unsafe {
+        let mut item: WIN32_FIND_DATAW = std::mem::zeroed();
+        let pattern = super::wide(&path.join("*"));
+        let handle = FindFirstFileExW(
+            pattern.as_ptr(),
+            FindExInfoBasic,
+            (&mut item as *mut WIN32_FIND_DATAW).cast(),
+            FindExSearchNameMatch,
+            std::ptr::null(),
+            FIND_FIRST_EX_LARGE_FETCH,
+        );
+        if handle == INVALID_HANDLE_VALUE {
+            let err = io::Error::last_os_error();
+            if err.raw_os_error() != Some(2) {
+                return Err(err);
+            }
+        } else {
+            loop {
+                let name = &item.cFileName[..item
+                    .cFileName
+                    .iter()
+                    .position(|&u| u == 0)
+                    .unwrap_or(item.cFileName.len())];
+                if name != [46] && name != [46, 46] {
+                    let (text, full) = match String::from_utf16(name) {
+                        Ok(s) => (s, PathBuf::new()),
+                        Err(_) => (
+                            String::from_utf16_lossy(name),
+                            path.join(super::frombuf(name)),
+                        ),
+                    };
+                    v.push(Entry {
+                        hit: None,
+                        path: full,
+                        dir: item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0,
+                        name: text,
+                        count: 0,
+                    });
+                }
+                if FindNextFileW(handle, &mut item) == 0 {
+                    let error = GetLastError();
+                    FindClose(handle);
+                    if error != ERROR_NO_MORE_FILES {
+                        return Err(io::Error::from_raw_os_error(error as i32));
+                    }
+                    break;
+                }
+            }
+        }
+    }
+    v.sort_unstable_by(|a, b| b.dir.cmp(&a.dir).then_with(|| a.name.cmp(&b.name)));
+    if let Some(p) = path.parent() {
+        v.insert(
+            0,
+            Entry {
+                hit: None,
+                path: p.into(),
+                dir: true,
+                name: "..   Parent folder".into(),
+                count: 0,
+            },
+        );
+    }
+    Ok(v)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn patch_preserves_surroundings_and_rejects_stale_input() {
+        let p = std::env::temp_dir().join(format!("patch-{}.txt", std::process::id()));
+        fs::write(&p, b"before---after").unwrap();
+        let t = fs::metadata(&p).unwrap().modified().unwrap();
+        replace_page(&p, 6..9, t, 14, b"NEW!", Encoding::Utf8).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"beforeNEW!after");
+        assert!(replace_page(&p, 6..9, t, 14, b"oops", Encoding::Utf8).is_err());
+        assert_eq!(fs::read(&p).unwrap(), b"beforeNEW!after");
+        fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn page_unicode() {
+        let p = std::env::temp_dir().join(format!("unicode-{}.txt", std::process::id()));
+        let mut file = File::create(&p).unwrap();
+        file.set_len(LIMIT + 10).unwrap();
+        file.seek(SeekFrom::Start(PAGE - 1)).unwrap();
+        file.write_all("😀A".as_bytes()).unwrap();
+        assert!(load(&p, 0, false).unwrap().bytes.ends_with("😀".as_bytes()));
+        assert!(load(&p, PAGE, false).unwrap().bytes.starts_with(b"A"));
+        file.seek(SeekFrom::Start(0)).unwrap();
+        file.write_all(&[255, 254]).unwrap();
+        file.seek(SeekFrom::Start(PAGE - 2)).unwrap();
+        file.write_all(&[0x3d, 0xd8, 0, 0xde, 65, 0]).unwrap();
+        assert!(load(&p, 0, false).unwrap().bytes.ends_with("😀".as_bytes()));
+        assert!(load(&p, PAGE, false).unwrap().bytes.starts_with(b"A"));
+        drop(file);
+        fs::remove_file(p).unwrap()
+    }
+    #[test]
+    fn roundtrip() {
+        let p = std::env::temp_dir().join(format!("swift-{}.txt", std::process::id()));
+        for enc in [
+            Encoding::Utf8,
+            Encoding::Bom,
+            Encoding::Le,
+            Encoding::Be,
+            Encoding::Raw,
+        ] {
+            let b = if enc == Encoding::Raw {
+                &b"\xff\0xyz"[..]
+            } else {
+                "a\0字😀\r\n".as_bytes()
+            };
+            save(&p, b, enc).unwrap();
+            let d = load(&p, 0, false).unwrap();
+            assert_eq!(d.bytes, b);
+            assert!(d.enc == enc);
+        }
+        fs::remove_file(p).unwrap()
+    }
+    #[test]
+    fn ansi_text_survives_and_never_loses_characters() {
+        let p = std::env::temp_dir().join(format!("ansi-{}.txt", std::process::id()));
+        fs::write(&p, b"caf\xe9\r\n").unwrap();
+        let d = load(&p, 0, false).unwrap();
+        assert_eq!(d.enc, Encoding::Ansi);
+        assert!(std::str::from_utf8(&d.bytes).unwrap().starts_with("caf"));
+        save(&p, &d.bytes, d.enc).unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"caf\xe9\r\n");
+        assert!(save(&p, "\u{1f600}".as_bytes(), Encoding::Ansi).is_err());
+        assert_eq!(fs::read(&p).unwrap(), b"caf\xe9\r\n");
+        fs::remove_file(p).unwrap()
+    }
+    #[test]
+    fn pages() {
+        let p = std::env::temp_dir().join(format!("page-{}.txt", std::process::id()));
+        let mut f = File::create(&p).unwrap();
+        f.seek(SeekFrom::Start(LIMIT + 4)).unwrap();
+        f.write_all(b"end").unwrap();
+        drop(f);
+        assert_eq!(load(&p, 0, false).unwrap().bytes.len(), PAGE as usize);
+        assert_eq!(&load(&p, LIMIT, false).unwrap().bytes[4..], b"end");
+        fs::remove_file(p).unwrap()
+    }
+}

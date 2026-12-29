@@ -2,7 +2,7 @@
 # the current user, so that part only runs with -Full. Not part of the usual tests.
 param([switch]$Full)
 . "$PSScriptRoot\probe.ps1"
-Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class Box{[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);[DllImport("user32.dll")]static extern int GetWindowThreadProcessId(IntPtr h,out int id);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder b,int n);public static IntPtr Find(int pid,string c){IntPtr h=IntPtr.Zero;while((h=FindWindowEx(IntPtr.Zero,h,c,null))!=IntPtr.Zero){int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h))return h;}return h;}public static string Text(IntPtr h){var b=new StringBuilder(256);GetWindowText(h,b,256);return b.ToString();}}'
+Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class Box{[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string t);[DllImport("user32.dll")]static extern int GetWindowThreadProcessId(IntPtr h,out int id);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder b,int n);public static IntPtr Find(int pid,string c){IntPtr h=IntPtr.Zero;while((h=FindWindowEx(IntPtr.Zero,h,c,null))!=IntPtr.Zero){int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h))return h;}return h;}[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern int GetLongPathName(string a,StringBuilder b,int n);public static string Full(string a){var b=new StringBuilder(1024);return GetLongPathName(a,b,1024)>0?b.ToString():a;}public static string Text(IntPtr h){var b=new StringBuilder(256);GetWindowText(h,b,256);return b.ToString();}}'
 $setup=if($env:SWIFTPAD_SETUP){$env:SWIFTPAD_SETUP}else{"$root\dist\SwiftPad-Setup-x64.exe"}
 $env:APPDATA=Join-Path $env:LOCALAPPDATA 'Roaming';[void][IO.Directory]::CreateDirectory($env:APPDATA)
 $dir="$env:LOCALAPPDATA\Programs\SwiftPad";$exe="$dir\SwiftPad.exe"
@@ -31,7 +31,8 @@ Assert-Setup ((Wait-Exit $p) -eq 0 -and (Test-Path $exe) -and (Test-Path $link))
 $same=!(Get-ChildItem $dir|Where-Object{(Get-FileHash $_).Hash -ne (Get-FileHash (Join-Path "$root\dist\SwiftPad" $_.Name)).Hash})
 Assert-Setup $same 'the files are the same as in the ZIP'
 $target=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
-Assert-Setup ($target -eq $exe) 'the Start menu entry opens the installed copy'
+# Windows writes out short folder names like RUNNER~1 in full.
+Assert-Setup ([Box]::Full($target) -eq [Box]::Full($exe)) "the Start menu entry opens the installed copy ($target)"
 $e=Get-ItemProperty $entry
 Assert-Setup ($e.DisplayName -eq 'SwiftPad' -and $e.InstallLocation -eq $dir -and $e.EstimatedSize -gt 1000) 'Windows lists it with the installed apps'
 # Installing over a window that is open.

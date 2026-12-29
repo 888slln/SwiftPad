@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest something SwiftPad could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the task, not only the button. If Notepad++ or another editor does it well, say which.
+    validations:
+      required: true

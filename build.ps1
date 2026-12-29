@@ -18,9 +18,11 @@ if($Test){
   cargo @toolchain test --locked
   if($LASTEXITCODE){throw 'Unit tests failed'}
 }
-Copy-Item vendor/*.dll,vendor/License.txt target/release/
+Copy-Item vendor/*.dll target/release/
 [void](New-Item -ItemType Directory -Force dist/SwiftPad)
-foreach($file in Get-Item target/release/SwiftPad.exe,vendor/*.dll,vendor/License.txt,README.md){
+$files=@(Get-Item target/release/SwiftPad.exe,vendor/*.dll,vendor/Scintilla-License.txt)
+foreach($f in 'LICENSE','docs/guide.md'){if(Test-Path $f){$files+=Get-Item $f}}
+foreach($file in $files){
   $to="dist/SwiftPad/$($file.Name)"
   if((Test-Path $to) -and (Get-FileHash $to).Hash -eq (Get-FileHash $file).Hash){continue}
   try{Copy-Item $file $to}catch [IO.IOException]{
@@ -30,8 +32,9 @@ foreach($file in Get-Item target/release/SwiftPad.exe,vendor/*.dll,vendor/Licens
     Copy-Item $file $to
   }
 }
-foreach($file in "redesign.csv","REDESIGN.md","timings.csv","BENCHMARK.md","stress.csv","versions.csv"){if(Test-Path $file){Copy-Item -LiteralPath $file -Destination dist/SwiftPad/}}
-Compress-Archive -Path dist/SwiftPad -DestinationPath dist/SwiftPad-x64.zip -Force
-
-
-
+# Zip exactly these files, whatever else is in the folder.
+$stage='target/package/SwiftPad'
+[void](New-Item -ItemType Directory -Force $stage)
+Get-ChildItem $stage -File|Remove-Item
+$files|Copy-Item -Destination $stage
+Compress-Archive -Path $stage -DestinationPath dist/SwiftPad-x64.zip -Force

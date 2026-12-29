@@ -94,7 +94,27 @@ fn main() {
     }
     ico.extend(icons);
     fs::write(dir.join("app.ico"), ico).unwrap();
-    fs::write(dir.join("app.rc"), "1 ICON \"app.ico\"\n").unwrap();
+    let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let details = [
+        ("CompanyName", "SwiftPad"),
+        ("FileDescription", "SwiftPad text editor"),
+        ("FileVersion", &version),
+        ("InternalName", "SwiftPad"),
+        ("LegalCopyright", "MIT License"),
+        ("OriginalFilename", "SwiftPad.exe"),
+        ("ProductName", "SwiftPad"),
+        ("ProductVersion", &version),
+    ]
+    .map(|(k, v)| format!("VALUE \"{k}\", \"{v}\"\n"))
+    .concat();
+    let number = version.replace('.', ",") + ",0";
+    let rc = format!(
+        "1 ICON \"app.ico\"\n1 VERSIONINFO\nFILEVERSION {number}\nPRODUCTVERSION {number}\n\
+         FILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\n\
+         BLOCK \"040904B0\"\nBEGIN\n{details}END\nEND\n\
+         BLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"
+    );
+    fs::write(dir.join("app.rc"), rc).unwrap();
     let msvc = env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc";
     let mut command = Command::new(if msvc { "rc.exe" } else { "windres.exe" });
     let name = if msvc {

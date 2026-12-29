@@ -1,0 +1,62 @@
+# Keyboard shortcuts
+
+F10 opens the File menu, and Left and Right move between menus. Alt plus a letter opens one directly: **F**ile, **E**dit, **S**earch, **V**iew, e**N**coding, **L**anguage, se**T**tings, t**O**ols, **M**acro, **P**lugins, **H**elp.
+
+## Files and tabs
+
+| Keys | Action |
+|---|---|
+| Ctrl+N | New tab |
+| Ctrl+O | Open files |
+| Ctrl+Shift+O | Open a folder |
+| Ctrl+S | Save |
+| Ctrl+Shift+S | Save as |
+| Ctrl+W | Close tab |
+| Ctrl+Shift+W | Close all tabs |
+| Ctrl+Shift+T | Reopen a closed tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next or previous tab |
+
+## Editing
+
+| Keys | Action |
+|---|---|
+| Alt+C | Column editor |
+| Alt+drag | Select a column |
+| Ctrl+D | Duplicate the line or selection |
+| Ctrl+Shift+L | Delete the line |
+| Ctrl+Shift+Up, Ctrl+Shift+Down | Move the line |
+| Ctrl+J | Join lines |
+| Ctrl+Q | Toggle a line comment |
+| Ctrl+Shift+Q | Toggle a block comment |
+| Ctrl+U, Ctrl+Shift+U | Lowercase or uppercase |
+| Ctrl+Shift+D | Select the next occurrence |
+| Ctrl+Space | Suggest words |
+
+## Finding things
+
+| Keys | Action |
+|---|---|
+| Ctrl+F | Find |
+| Ctrl+H | Replace |
+| F3, Shift+F3 | Next or previous match |
+| Ctrl+F3 | Find the selected word |
+| Ctrl+Shift+F | Find in files |
+| Ctrl+Shift+H | Replace in files |
+| Ctrl+P | Filter the folder by file name |
+| Ctrl+G | Go to a line |
+| Ctrl+B | Go to the matching bracket |
+| Ctrl+F2 | Toggle a bookmark |
+| F2, Shift+F2 | Next or previous bookmark |
+
+## View and macros
+
+| Keys | Action |
+|---|---|
+| F6 | Split view |
+| F11 | Full screen |
+| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom in, out or reset |
+| F5 | Refresh the folder, or stop a search |
+| Ctrl+Shift+R | Start or stop recording a macro |
+| Ctrl+Shift+P | Play the macro |
+| Alt+Left, Alt+Right | Previous or next page of a very large file |
+| Ctrl+J | Jump to a page of a very large file |

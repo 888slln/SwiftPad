@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="334" viewBox="0 0 820 334" font-family="-apple-system,'Segoe UI',system-ui,sans-serif" font-size="13" role="img" aria-label="Opening a file for editing">
+<text x="0" y="18" font-size="17" font-weight="600" fill="#efefef">Opening a file for editing</text>
+<text x="0" y="39" fill="#9c9c9c">Time from launch until the whole file is loaded and ready. Shorter is better.</text>
+<rect x="122" y="55" width="11" height="11" rx="2" fill="#9887ef"/><text x="139" y="65" fill="#efefef">SwiftPad</text><rect x="214" y="55" width="11" height="11" rx="2" fill="#777777"/><text x="231" y="65" fill="#efefef">Notepad++</text>
+<line x1="122.5" y1="84" x2="122.5" y2="300" stroke="#303030"/><text x="122.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">0</text>
+<line x1="225.5" y1="84" x2="225.5" y2="300" stroke="#303030"/><text x="225.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">250 ms</text>
+<line x1="329.5" y1="84" x2="329.5" y2="300" stroke="#303030"/><text x="329.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">500 ms</text>
+<line x1="432.5" y1="84" x2="432.5" y2="300" stroke="#303030"/><text x="432.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">750 ms</text>
+<line x1="535.5" y1="84" x2="535.5" y2="300" stroke="#303030"/><text x="535.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">1,000 ms</text>
+<line x1="639.5" y1="84" x2="639.5" y2="300" stroke="#303030"/><text x="639.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">1,250 ms</text>
+<line x1="742.5" y1="84" x2="742.5" y2="300" stroke="#303030"/><text x="742.5" y="320" text-anchor="middle" font-size="12" fill="#9c9c9c">1,500 ms</text>
+<text x="110" y="115" text-anchor="end" fill="#efefef">Empty window</text>
+<path d="M123 93h18a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-18z" fill="#9887ef"/><text x="152" y="106" font-weight="600" fill="#efefef">52 ms</text>
+<path d="M123 112h136a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-136z" fill="#777777"/><text x="270" y="125" font-weight="400" fill="#efefef">338 ms</text>
+<text x="110" y="169" text-anchor="end" fill="#efefef">32 MiB file</text>
+<path d="M123 147h23a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-23z" fill="#9887ef"/><text x="157" y="160" font-weight="600" fill="#efefef">66 ms</text>
+<path d="M123 166h148a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-148z" fill="#777777"/><text x="282" y="179" font-weight="400" fill="#efefef">369 ms</text>
+<text x="110" y="223" text-anchor="end" fill="#efefef">256 MiB file</text>
+<path d="M123 201h68a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-68z" fill="#9887ef"/><text x="202" y="214" font-weight="600" fill="#efefef">173 ms</text>
+<path d="M123 220h240a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-240z" fill="#777777"/><text x="374" y="233" font-weight="400" fill="#efefef">590 ms</text>
+<text x="110" y="277" text-anchor="end" fill="#efefef">1 GiB file</text>
+<path d="M123 255h199a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-199z" fill="#9887ef"/><text x="333" y="268" font-weight="600" fill="#efefef">490 ms</text>
+<path d="M123 274h557a4 4 0 0 1 4 4v9a4 4 0 0 1 -4 4h-557z" fill="#777777"/><text x="691" y="287" font-weight="400" fill="#efefef">1.36 s</text>
+</svg>

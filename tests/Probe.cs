@@ -1,0 +1,51 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+public class Probe {
+ public delegate bool CB(IntPtr h,IntPtr p);
+ [DllImport("user32.dll")] static extern bool EnumWindows(CB f,IntPtr p);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,CB f,IntPtr p);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder b,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,IntPtr l);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool PostMessage(IntPtr h,int m,IntPtr w,IntPtr l);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,string s); public static bool SetWindowText(IntPtr h,string s){return SendMessage(h,12,IntPtr.Zero,s)!=IntPtr.Zero;}
+ public static long S(IntPtr h,int m,int a=0,int b=0){return SendMessage(h,m,(IntPtr)a,(IntPtr)b).ToInt64();}
+ public static string Class(IntPtr h){var b=new StringBuilder(128);GetClassName(h,b,128);return b.ToString();}
+ public static IntPtr Window(int pid){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&(Class(h)=="SwiftPadWindow"||Class(h)=="Notepad++")){found=h;return false;}return true;},IntPtr.Zero);return found;}
+ // Wait for a program's window, so slow or busy computers don't fail a test.
+ public static IntPtr Opened(int pid){var w=Stopwatch.StartNew();bool late=false;while(w.ElapsedMilliseconds<20000){IntPtr h=Window(pid);if(h!=IntPtr.Zero){S(h,0);if(late){Thread.Sleep(400);S(h,0);}return h;}late=true;Thread.Sleep(20);}throw new Exception("The window did not open");}
+ public static IntPtr[] Children(IntPtr h,string name){var l=new List<IntPtr>();EnumChildWindows(h,(c,p)=>{if(IsWindowVisible(c)&&(name==""||Class(c)==name))l.Add(c);return true;},IntPtr.Zero);return l.ToArray();}
+ public static double[] Run(string exe,string args,long bytes,int files){
+ bool swift=exe.EndsWith("SwiftPad.exe");var sw=Stopwatch.StartNew();
+ using(var p=Process.Start(new ProcessStartInfo(exe,args){UseShellExecute=false})){
+ double visible=-1;
+ try{while(sw.ElapsedMilliseconds<120000&&!p.HasExited){
+ IntPtr h=Window(p.Id);
+ if(h!=IntPtr.Zero){
+ if(visible<0)visible=sw.Elapsed.TotalMilliseconds;
+ foreach(var e in Children(h,"Scintilla")){
+ if(S(e,2006)!=bytes||S(e,2140)!=(bytes==1048576?1:0))continue;
+ if(files>0){bool loaded=false;foreach(var c in Children(h,swift?"ListBox":"SysTreeView32"))if(S(c,swift?395:4357)>=files+1)loaded=true;if(!loaded)continue;}
+ S(h,0);var ready=sw.Elapsed.TotalMilliseconds;
+ Thread.Sleep(120);p.Refresh();
+ var result=new double[]{visible,ready,p.WorkingSet64/1048576.0,p.PrivateMemorySize64/1048576.0};
+ PostMessage(h,16,IntPtr.Zero,IntPtr.Zero);if(!p.WaitForExit(files==100000?5000:60000)) {
+ // Large stress run only: stop the disposable, already closing process after its window disappears.
+ if(files!=100000 || Window(p.Id)!=IntPtr.Zero)throw new Exception("Did not close");
+ p.Kill();p.WaitForExit();
+ }return result;
+ }}
+ Thread.Sleep(1);
+ }throw new Exception("No matching window or contents for "+exe+" "+args);}
+ finally{if(!p.HasExited)p.Kill();}
+ }}
+}
+
+
+
+

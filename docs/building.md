@@ -1,0 +1,48 @@
+# Building and testing
+
+## Build
+
+You need [Rust](https://rustup.rs) and [PowerShell 7](https://github.com/PowerShell/PowerShell). With Rust's default Windows setup you also need the Visual Studio C++ build tools and a Windows SDK.
+
+```powershell
+.\build.ps1
+```
+
+The app lands in `dist/SwiftPad`, with a ZIP beside it. Add `-Test` to run the unit tests too.
+
+If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published builds are made that way.
+
+## Test
+
+```powershell
+cargo test
+.\tests\run.ps1
+```
+
+`tests/run.ps1` drives the real app through eleven GUI suites at the same time. It uses a hidden desktop and a throwaway profile, so it leaves your open windows and settings alone. Name a suite to run only that one:
+
+```powershell
+.\tests\run.ps1 'features.ps1 -Part column'
+```
+
+Two unit tests are skipped by default. One needs the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/main.rs` | Window, commands and documents |
+| `src/chrome.rs` | Everything drawn around the editor |
+| `src/edit.rs`, `src/column.rs` | Text commands and the column editor |
+| `src/find.rs`, `src/replace.rs` | Folder search and replace |
+| `src/outline.rs`, `src/lang.rs` | Function list and languages |
+| `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
+| `src/view.rs`, `src/prefs.rs` | Document map, printing and settings |
+| `src/features.rs`, `src/plugin.rs` | Macros, sessions, recovery and plugins |
+| `tests/` | GUI tests |
+| `benchmarks/` | Speed measurements and their results |
+| `vendor/` | Scintilla and Lexilla |
+
+## The editing engine
+
+`vendor/Lexilla.dll` comes from the official [SciTE archive](https://www.scintilla.org/wscite570.zip). `vendor/Scintilla.dll` is Scintilla 5.7.0 rebuilt with one change, a faster scan for line breaks. `tools/build-engine.ps1` downloads the original source, checks its hash, applies the change and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.

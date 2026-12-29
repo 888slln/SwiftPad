@@ -1,0 +1,34 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: The steps that cause it, what you expected, and what you got instead.
+      placeholder: |
+        1. Open a folder
+        2. Press Ctrl+Shift+H
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SwiftPad version
+      description: Shown in Help > About SwiftPad.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: About the file
+      description: If a file is involved, its size, encoding and language. Please don't attach private files.

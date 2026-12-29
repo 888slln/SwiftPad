@@ -1,0 +1,56 @@
+# Turn benchmarks/results into the tables and charts in the docs.
+$ErrorActionPreference='Stop'
+Set-Location (Split-Path $PSScriptRoot)
+$all=@(Import-Csv benchmarks/results/notepadpp.csv)+@(Import-Csv benchmarks/results/notepadpp-100k.csv)
+$cases=[ordered]@{blank='Empty window';'32'='32 MiB file';'256'='256 MiB file';'1024'='1 GiB file';folder='10,000 files';folder50000='50,000 files';folder100000='100,000 files'}
+function Get-Median($case,$app,$field){
+ $v=@($all|Where-Object{$_.Case -eq $case -and $_.App -eq $app}|ForEach-Object{[double]$_.$field}|Sort-Object)
+ if($v.Count%2 -eq 0){throw "Expected an odd number of runs for $case $app"}
+ $v[[int](($v.Count-1)/2)]
+}
+$data=foreach($c in $cases.Keys){
+ [pscustomobject]@{Case=$c;Name=$cases[$c];Swift=Get-Median $c SwiftPad ReadyMs;Npp=Get-Median $c 'Notepad++' ReadyMs;SwiftMem=Get-Median $c SwiftPad WorkingMiB;NppMem=Get-Median $c 'Notepad++' WorkingMiB}
+}
+function Format-Time($ms){if($ms -ge 10000){'{0:n1} s' -f ($ms/1000)}elseif($ms -ge 1000){'{0:n2} s' -f ($ms/1000)}else{'{0:n0} ms' -f $ms}}
+function Format-Ratio($x){if($x -ge 10){'{0:n0}×' -f $x}else{'{0:n1}×' -f $x}}
+$table=@('| Open | SwiftPad | Notepad++ | Speedup | SwiftPad memory | Notepad++ memory |','|---|---:|---:|---:|---:|---:|')
+$table+=$data|ForEach-Object{'| {0} | **{1}** | {2} | {3} | {4:n0} MiB | {5:n0} MiB |' -f $_.Name,(Format-Time $_.Swift),(Format-Time $_.Npp),(Format-Ratio ($_.Npp/$_.Swift)),$_.SwiftMem,$_.NppMem}
+foreach($file in 'README.md','docs/benchmarks.md'){
+ $text=[IO.File]::ReadAllText("$PWD/$file")
+ $new=[regex]::Replace($text,'(?s)(<!-- results -->\n).*?(\n<!-- /results -->)',{param($m)$m.Groups[1].Value+"`n"+($table -join "`n")+"`n"+$m.Groups[2].Value})
+ [IO.File]::WriteAllText("$PWD/$file",$new)
+}
+# One horizontal bar chart per topic, in a light and a dark version.
+function Write-Chart($file,$title,$note,$rows,$max,$step,[scriptblock]$format,[scriptblock]$tick){
+ $left=122;$right=78;$width=820;$plot=$width-$left-$right;$top=84;$row=54
+ $height=$top+$row*$rows.Count+34
+ foreach($t in @{n='light';ink='#191919';sub='#666666';grid='#e7e7e7';a='#6a4ce2';b='#8c8c8c'},@{n='dark';ink='#efefef';sub='#9c9c9c';grid='#303030';a='#9887ef';b='#777777'}){
+  $s="<svg xmlns=`"http://www.w3.org/2000/svg`" width=`"$width`" height=`"$height`" viewBox=`"0 0 $width $height`" font-family=`"-apple-system,'Segoe UI',system-ui,sans-serif`" font-size=`"13`" role=`"img`" aria-label=`"$title`">`n"
+  $s+="<text x=`"0`" y=`"18`" font-size=`"17`" font-weight=`"600`" fill=`"$($t.ink)`">$title</text>`n<text x=`"0`" y=`"39`" fill=`"$($t.sub)`">$note</text>`n"
+  $s+="<rect x=`"$left`" y=`"55`" width=`"11`" height=`"11`" rx=`"2`" fill=`"$($t.a)`"/><text x=`"$($left+17)`" y=`"65`" fill=`"$($t.ink)`">SwiftPad</text><rect x=`"$($left+92)`" y=`"55`" width=`"11`" height=`"11`" rx=`"2`" fill=`"$($t.b)`"/><text x=`"$($left+109)`" y=`"65`" fill=`"$($t.ink)`">Notepad++</text>`n"
+  for($v=0;$v -le $max;$v+=$step){
+   $x=$left+[math]::Round($plot*$v/$max)+.5
+   $s+="<line x1=`"$x`" y1=`"$top`" x2=`"$x`" y2=`"$($top+$row*$rows.Count)`" stroke=`"$($t.grid)`"/><text x=`"$x`" y=`"$($top+$row*$rows.Count+20)`" text-anchor=`"middle`" font-size=`"12`" fill=`"$($t.sub)`">$(& $tick $v)</text>`n"
+  }
+  $y=$top+9
+  foreach($r in $rows){
+   $s+="<text x=`"$($left-12)`" y=`"$($y+22)`" text-anchor=`"end`" fill=`"$($t.ink)`">$($r.n)</text>`n"
+   foreach($b in @{v=$r.a;c=$t.a;y=$y;w=600},@{v=$r.b;c=$t.b;y=$y+19;w=400}){
+    $w=[math]::Max(2,[math]::Round($plot*$b.v/$max,1));$k=[math]::Min(4,$w/2);$l=$left+1
+    $s+="<path d=`"M$l $($b.y)h$($w-$k)a$k $k 0 0 1 $k $($k)v$(17-2*$k)a$k $k 0 0 1 -$k $($k)h-$($w-$k)z`" fill=`"$($b.c)`"/><text x=`"$($l+$w+7)`" y=`"$($b.y+13)`" font-weight=`"$($b.w)`" fill=`"$($t.ink)`">$(& $format $b.v)</text>`n"
+   }
+   $y+=$row
+  }
+  [IO.File]::WriteAllText("$PWD/docs/images/$file-$($t.n).svg",$s+"</svg>`n")
+ }
+}
+function Get-Rows($names,$a,$b){@($data|Where-Object Case -in $names|ForEach-Object{@{n=$_.Name;a=$_.$a;b=$_.$b}})}
+$files='blank','32','256','1024';$folders='folder','folder50000','folder100000'
+function Get-Top($rows,$step){[math]::Ceiling(($rows|ForEach-Object{$_.a;$_.b}|Measure-Object -Maximum).Maximum/$step)*$step}
+$r=Get-Rows $files Swift Npp
+Write-Chart 'speed-files' 'Opening a file for editing' 'Time from launch until the whole file is loaded and ready. Shorter is better.' $r (Get-Top $r 250) 250 {param($v)Format-Time $v} {param($v)if($v){'{0:n0} ms' -f $v}else{'0'}}
+$r=Get-Rows $folders Swift Npp
+Write-Chart 'speed-folders' 'Opening a folder' 'Time from launch until every file name is listed. Shorter is better.' $r (Get-Top $r 10000) 10000 {param($v)Format-Time $v} {param($v)if($v){'{0:n0} s' -f ($v/1000)}else{'0'}}
+$r=Get-Rows $files SwiftMem NppMem
+Write-Chart 'memory' 'Memory with a file open' 'Working set shortly after loading. Shorter is better.' $r (Get-Top $r 250) 250 {param($v)'{0:n0} MiB' -f $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
+$table

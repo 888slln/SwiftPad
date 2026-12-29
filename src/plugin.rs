@@ -24,12 +24,22 @@ pub struct Plugins {
 impl Plugins {
     pub unsafe fn load(&mut self, h: HWND, editor: HWND, p: PathBuf) -> Result<(), String> {
         if self.loaded.contains(&p) {
-            return Err("Already loaded.".into());
+            return Err("It's already loaded.".into());
         }
         if p.extension().is_none_or(|s| !s.eq_ignore_ascii_case("dll")) {
-            return Err("Select a Windows x64 plugin DLL.".into());
+            return Err("Pick a 64-bit Windows plugin, which ends in .dll.".into());
         }
-        if ask(h,&format!("Load {} into SwiftPad?\n\nOnly continue if you trust this DLL. It runs native code with your permissions and may crash the editor. Only basic selection commands are supported.",p.display()),MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES{return Ok(())}
+        let name = p.file_name().unwrap_or_default().to_string_lossy();
+        if !sheet::confirm(
+            h,
+            Tone::Warn,
+            &format!("Load {name}?"),
+            "Only load plugins you trust. A plugin can do anything your account can, and a faulty one can crash SwiftPad.\n\nOnly basic text commands work.",
+            "Load plugin",
+            "Cancel",
+        ) {
+            return Ok(());
+        }
         self.load_confirmed(h, editor, p)
     }
     unsafe fn load_confirmed(&mut self, h: HWND, editor: HWND, p: PathBuf) -> Result<(), String> {
@@ -62,7 +72,7 @@ impl Plugins {
         let mut count = 0;
         let items = funcs(&mut count);
         if items.is_null() || !(1..=512).contains(&count) {
-            return Err("Invalid command table".into());
+            return Err("Its list of commands couldn't be read.".into());
         }
         let sub = CreatePopupMenu();
         for i in 0..count {

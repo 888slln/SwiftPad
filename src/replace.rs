@@ -333,16 +333,25 @@ impl App {
             return;
         }
         let root = self.root.clone().unwrap_or_default();
-        let mut text = format!(
-            "Replace {} in {}?\n\nFind:\t{}\nReplace:\t{}\nCapitals:\t{}\nFolder:\t{}\n\nAll subfolders are included. Matching files are listed on the left. You can undo this from the Search menu until you close SwiftPad.",
+        let head = format!(
+            "Replace {} in {}?",
             plural(total, "match").replace("matchs", "matches"),
-            plural(files.len(), "file"),
-            plan.query.find,
-            if plan.with.is_empty() { "(nothing, matches are deleted)" } else { &plan.with },
+            plural(files.len(), "file")
+        );
+        let change = if plan.with.is_empty() {
+            format!("\u{201c}{}\u{201d} will be deleted.", plan.query.find)
+        } else {
+            format!(
+                "\u{201c}{}\u{201d} becomes \u{201c}{}\u{201d}.",
+                plan.query.find, plan.with
+            )
+        };
+        let mut text = format!(
+            "{change}{}\n\n{}\nSubfolders are included. You can undo this from the Search menu until you close SwiftPad.",
             if plan.query.case {
-                "must match"
+                " Capital letters must match."
             } else {
-                "ignored"
+                ""
             },
             root.display(),
         );
@@ -359,7 +368,7 @@ impl App {
                 plural(missed, "item")
             );
         }
-        if ask(self.h, &text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES {
+        if !sheet::confirm(self.h, Tone::Warn, &head, &text, "Replace all", "Cancel") {
             note("Nothing was changed");
             return;
         }
@@ -401,23 +410,24 @@ impl App {
             self.undo = r.changes;
         }
         if !r.failed.is_empty() {
-            let text = format!(
-                "{} could not be changed and kept the original text:\n\n{}",
-                plural(r.failed.len(), "file"),
-                sample(&r.failed)
+            sheet::tell(
+                self.h,
+                Tone::Warn,
+                &format!("{} couldn't be changed", plural(r.failed.len(), "file")),
+                &format!("The original text is still there.\n\n{}", sample(&r.failed)),
             );
-            ask(self.h, &text, MB_ICONWARNING);
         }
     }
     pub unsafe fn undo_replace(&mut self) {
         if self.undo.is_empty() || self.work.is_some() {
             return;
         }
-        let text = format!(
-            "Put back the original text of {}?\n\nFiles that changed again since the replacement are left alone.",
+        let head = format!(
+            "Put back the original text of {}?",
             plural(self.undo.len(), "file")
         );
-        if ask(self.h, &text, MB_YESNO | MB_ICONQUESTION) != IDYES {
+        let text = "Files that changed again since the replacement are left alone.";
+        if !sheet::confirm(self.h, Tone::Ask, &head, text, "Put back", "Cancel") {
             return;
         }
         let dir = self
@@ -435,12 +445,15 @@ impl App {
         }
         let names: Vec<_> = kept.iter().map(|c| c.path.display().to_string()).collect();
         self.undo = kept;
-        let text = format!(
-            "{} changed again or could not be written, so nothing was restored there:\n\n{}",
-            plural(names.len(), "file"),
-            sample(&names)
+        sheet::tell(
+            self.h,
+            Tone::Warn,
+            &format!("{} couldn't be put back", plural(names.len(), "file")),
+            &format!(
+                "They changed again or couldn't be written.\n\n{}",
+                sample(&names)
+            ),
         );
-        ask(self.h, &text, MB_ICONWARNING);
     }
     /// Show the new text in open tabs that have no unsaved changes.
     unsafe fn reload_changed(&mut self, paths: &[PathBuf]) {

@@ -46,7 +46,7 @@ if($Part -in 'all','edit'){
   Send-Text '}';[void][Probe]::S($e,2025,7);Send-Action 334
   Assert-Editor ([Probe]::S($e,2008) -gt 8) 'go to matching bracket'
   Send-Action 422;[void][Probe]::S($e,4003,0,-1);Assert-Editor ([Probe]::S($e,2010,0) -eq 11) 'pick a language from the menu'
-  Send-Action 339 400;Assert-Editor ([Win]::Popup($p.Id,'#32770') -ne 0) 'summary dialog'
+  Send-Action 339 400;Assert-Editor ([Win]::Popup($p.Id,'SwiftPadPopup') -ne 0) 'summary dialog'
  }finally{Stop-Editor}
 }
 if($Part -in 'all','files'){
@@ -132,7 +132,7 @@ if($Part -in 'all','keys'){
  }finally{Stop-Editor}
 }
 function Set-Field($i,$s){$b=[Probe]::Children($h,'Edit')[$i];[void][Probe]::S($b,177,0,-1);foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($b,258,[int]$c,1)};Start-Sleep -Milliseconds 150}
-function Get-Dialog {foreach($i in 1..40){$w=[Win]::Popup($p.Id,'#32770');if($w -ne 0){return $w};Start-Sleep -Milliseconds 100};throw 'FAILED no dialog appeared'}
+function Get-Dialog {foreach($i in 1..40){$w=[Win]::Popup($p.Id,'SwiftPadPopup');if($w -ne 0){return $w};Start-Sleep -Milliseconds 100};throw 'FAILED no dialog appeared'}
 function Send-Answer($id){[void][Probe]::PostMessage((Get-Dialog),273,$id,0);Start-Sleep -Milliseconds 700}
 if($Part -in 'all','outline'){
  $path="$work\list-$PID.rs"

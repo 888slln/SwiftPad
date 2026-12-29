@@ -33,6 +33,9 @@ pub struct Skin {
     pub small: HFONT,
     pub strong: HFONT,
     pub hero: HFONT,
+    /// Popup headlines and their icon.
+    pub head: HFONT,
+    pub sign: HFONT,
     pub glyph: HFONT,
     pub mini: HFONT,
     pub menu: HMENU,
@@ -126,7 +129,7 @@ pub fn settings() -> PathBuf {
 pub fn remember(dark: bool) {
     let _ = std::fs::write(settings(), if dark { "dark" } else { "light" });
 }
-unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
+pub unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
     CreateFontW(
         -px(n),
         0,
@@ -151,6 +154,8 @@ pub unsafe fn init(scale: i32) {
         small: font("Segoe UI", 11, 400),
         strong: font("Segoe UI", 12, 600),
         hero: font("Segoe UI", 16, 600),
+        head: font("Segoe UI", 14, 600),
+        sign: font("Segoe Fluent Icons", 17, 400),
         glyph: font("Segoe Fluent Icons", 14, 400),
         mini: font("Segoe Fluent Icons", 10, 400),
         logo: icon(16),
@@ -258,7 +263,7 @@ fn hit(x: i32, y: i32) -> usize {
 fn bounds(id: usize) -> Option<RECT> {
     HITS.with(|v| v.borrow().iter().find(|a| a.id == id).map(|a| a.r))
 }
-unsafe fn round(dc: HDC, x: i32, y: i32, r: i32, b: i32, radius: i32, fill: u32, stroke: u32) {
+pub unsafe fn round(dc: HDC, x: i32, y: i32, r: i32, b: i32, radius: i32, fill: u32, stroke: u32) {
     if r <= x || b <= y {
         return;
     }
@@ -270,7 +275,7 @@ unsafe fn round(dc: HDC, x: i32, y: i32, r: i32, b: i32, radius: i32, fill: u32,
     SelectObject(dc, p);
     SelectObject(dc, a);
 }
-unsafe fn text(
+pub unsafe fn text(
     dc: HDC,
     f: HFONT,
     s: &str,
@@ -305,7 +310,7 @@ unsafe fn text(
     );
     SelectObject(dc, old);
 }
-unsafe fn extent(dc: HDC, f: HFONT, s: &str) -> i32 {
+pub unsafe fn extent(dc: HDC, f: HFONT, s: &str) -> i32 {
     let old = SelectObject(dc, f);
     let mut sz: SIZE = zeroed();
     let t = w(s);
@@ -328,7 +333,7 @@ const WHITESPACE: u32 = 1;
 const GUIDES: u32 = 2;
 const MAP: u32 = 3;
 const SPLIT: u32 = 4;
-unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
+pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
     if ch < 32 {
         if ch == WHITESPACE {
             let f = UI.with(|u| u.try_borrow().map_or(null_mut(), |u| u.skin.strong));
@@ -498,7 +503,7 @@ unsafe fn tool(dc: HDC, u: &Ui, id: usize, icon: u32, x: i32) {
     };
     glyph(dc, u.skin.glyph, icon, (x + r) / 2, px(BAR + 15), color);
 }
-fn blend(a: u32, b: u32, t: u32) -> u32 {
+pub fn blend(a: u32, b: u32, t: u32) -> u32 {
     let mut c = 0;
     for s in [0, 8, 16] {
         c |= ((((a >> s) & 255) * (255 - t) + ((b >> s) & 255) * t) / 255) << s
@@ -1257,6 +1262,7 @@ pub unsafe fn tip(h: HWND) {
     pt.x = pt.x.min(frame.right - width - px(4)).max(px(4));
     ClientToScreen(h, &mut pt);
     title(TIP.get(), &label);
+    sheet::soften(TIP.get(), true);
     SetWindowPos(
         TIP.get(),
         HWND_TOPMOST,
@@ -1451,15 +1457,8 @@ pub unsafe fn popup(h: HWND, id: usize) {
         CHOSEN.set((null_mut(), false));
         InvalidateRect(h, null(), 0);
         UpdateWindow(h);
-        action = TrackPopupMenu(
-            m,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON | if above { TPM_BOTTOMALIGN } else { 0 },
-            pt.x,
-            pt.y,
-            0,
-            h,
-            null(),
-        ) as usize;
+        let flags = if above { TPM_BOTTOMALIGN } else { 0 };
+        action = menus::track(h, m, flags, pt.x, pt.y);
         if id == TABS {
             DestroyMenu(m);
         }
@@ -1522,8 +1521,7 @@ pub unsafe fn context(h: HWND, items: &[(usize, &str)], at: Option<POINT>) {
     GetCursorPos(&mut pt);
     let pt = at.unwrap_or(pt);
     hide_tip();
-    let action =
-        TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, h, null()) as usize;
+    let action = menus::track(h, m, 0, pt.x, pt.y);
     DestroyMenu(m);
     if action != 0 {
         activate(h, action);

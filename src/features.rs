@@ -100,7 +100,12 @@ impl App {
         }
         let steps = TAPE.with(|v| v.borrow().steps.clone());
         if steps.is_empty() {
-            ask(self.h, "Record some edits first.", MB_ICONINFORMATION);
+            sheet::tell(
+                self.h,
+                Tone::Info,
+                "There's no macro yet",
+                "Press Ctrl+Shift+R, make some edits, then press it again to stop.",
+            );
             return;
         }
         d.get(2078);
@@ -191,7 +196,12 @@ impl App {
             match save(&file, data.as_bytes(), Encoding::Utf8) {
                 Ok(()) => prefs::note("Session saved. Unsaved text is not included"),
                 Err(e) => {
-                    ask(self.h, &e.to_string(), MB_ICONERROR);
+                    sheet::tell(
+                        self.h,
+                        Tone::Fail,
+                        "Couldn't save the session",
+                        &e.to_string(),
+                    );
                 }
             }
         }
@@ -225,10 +235,11 @@ impl App {
             }
         }
         if found == 0 {
-            ask(
+            sheet::tell(
                 self.h,
-                "No interrupted-session backups found.",
-                MB_ICONINFORMATION,
+                Tone::Info,
+                "Nothing to recover",
+                "There are no backups left from an interrupted session.",
             );
         }
     }

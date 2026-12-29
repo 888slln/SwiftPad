@@ -198,22 +198,10 @@ impl App {
     }
     pub unsafe fn choose_font(&self) {
         let p = prefs::get();
-        let mut f: LOGFONTW = zeroed();
-        f.lfHeight = -(p.size * chrome::DPI.get() / 72);
-        f.lfWeight = 400;
-        for (i, c) in p.font.encode_utf16().take(31).enumerate() {
-            f.lfFaceName[i] = c;
-        }
-        let mut c: CHOOSEFONTW = zeroed();
-        c.lStructSize = size_of::<CHOOSEFONTW>() as _;
-        c.hwndOwner = self.h;
-        c.lpLogFont = &mut f;
-        c.Flags = CF_SCREENFONTS | CF_INITTOLOGFONTSTRUCT | CF_FORCEFONTEXIST | CF_NOVERTFONTS;
-        if ChooseFontW(&mut c) != 0 {
-            let name = frombuf(&f.lfFaceName).to_string_lossy().into_owned();
+        if let Some((name, size)) = sheet::font(self.h, &p.font, p.size) {
             prefs::change(|p| {
                 p.font = name;
-                p.size = (c.iPointSize / 10).clamp(6, 40);
+                p.size = size;
             });
             self.apply();
         }
@@ -228,24 +216,25 @@ impl App {
     }
     pub unsafe fn print(&self) {
         let d = self.d();
-        let mut p: PRINTDLGW = zeroed();
-        p.lStructSize = size_of::<PRINTDLGW>() as _;
-        p.hwndOwner = self.h;
-        p.Flags = PD_RETURNDC | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
         let (a, b) = (d.get(2143), d.get(2145));
-        if a == b {
-            p.Flags |= PD_NOSELECTION
-        }
-        if PrintDlgW(&mut p) == 0 || p.hDC.is_null() {
+        let name = d.name();
+        let name = name.trim_start_matches("● ");
+        let Some(job) = sheet::print(self.h, name, a != b) else {
             return;
-        }
-        let range = if p.Flags & PD_SELECTION != 0 {
+        };
+        let range = if job.selection {
             (a, b)
         } else {
             (0, d.get(2006))
         };
-        let pages = print_to(d, p.hDC, range, None);
-        DeleteDC(p.hDC);
+        let mut pages = None;
+        for _ in 0..job.repeat {
+            pages = print_to(d, job.dc, range, None);
+            if pages.is_none() {
+                break;
+            }
+        }
+        DeleteDC(job.dc);
         note(match pages {
             Some(n) => format!(
                 "Sent {n} page{} to the printer",

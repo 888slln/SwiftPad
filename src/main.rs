@@ -7,12 +7,15 @@ mod find;
 mod io;
 mod lang;
 mod large;
+mod menus;
 mod outline;
 mod plugin;
 mod prefs;
 mod replace;
+mod sheet;
 mod view;
 use io::*;
+use sheet::Tone;
 use std::{
     cell::RefCell,
     ffi::{CString, OsString},
@@ -33,7 +36,7 @@ use windows_sys::Win32::{
         Threading::GetCurrentThreadId,
     },
     UI::{
-        Controls::{Dialogs::*, DRAWITEMSTRUCT},
+        Controls::{Dialogs::*, DRAWITEMSTRUCT, MEASUREITEMSTRUCT},
         HiDpi::*,
         Input::KeyboardAndMouse::*,
         Shell::*,
@@ -51,9 +54,6 @@ fn frombuf(b: &[u16]) -> PathBuf {
 }
 unsafe fn send(h: HWND, m: u32, a: usize, b: isize) -> isize {
     SendMessageW(h, m, a, b)
-}
-unsafe fn ask(h: HWND, s: &str, flags: u32) -> i32 {
-    MessageBoxW(h, w(s).as_ptr(), w("SwiftPad").as_ptr(), flags)
 }
 unsafe fn title(h: HWND, s: &str) {
     SetWindowTextW(h, w(s).as_ptr());
@@ -122,25 +122,6 @@ unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
     } else {
         files
     }
-}
-unsafe fn pick_folder(h: HWND) -> Option<PathBuf> {
-    static INIT: std::sync::Once = std::sync::Once::new();
-    INIT.call_once(|| {
-        CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
-    });
-    let mut d: BROWSEINFOW = zeroed();
-    d.hwndOwner = h;
-    d.ulFlags = 0x51;
-    let s = w("Open folder in SwiftPad");
-    d.lpszTitle = s.as_ptr();
-    let p = SHBrowseForFolderW(&d);
-    if p.is_null() {
-        return None;
-    }
-    let mut b = [0u16; 260];
-    let ok = SHGetPathFromIDListW(p, b.as_mut_ptr());
-    CoTaskMemFree(p.cast());
-    (ok != 0).then(|| frombuf(&b))
 }
 const CMD: u32 = WM_APP + 1;
 // Entries with id 0 are separators. Ids from SUB insert a prepared submenu.
@@ -515,7 +496,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_DRAWITEM => {
             let item = &*(b as *const DRAWITEMSTRUCT);
-            if item.CtlID == 50 {
+            if item.CtlType == 1 {
+                menus::draw(item)
+            } else if item.CtlID == 50 {
                 chrome::row(item)
             } else if item.CtlID == 73 {
                 chrome::symbol(item)
@@ -524,6 +507,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             }
             return 1;
         }
+        WM_MEASUREITEM => {
+            let item = &mut *(b as *mut MEASUREITEMSTRUCT);
+            if item.CtlType != 1 {
+                return DefWindowProcW(h, m, a, b);
+            }
+            menus::measure(item);
+            return 1;
+        }
+        WM_MENUCHAR => return menus::letter((a & 65535) as _, b as _),
+        WM_NCRBUTTONUP if a == HTCAPTION as usize => {
+            menus::window(h, Some((b as i16 as i32, (b >> 16) as i16 as i32)))
+        }
+        WM_SYSCOMMAND if a & 0xfff0 == SC_KEYMENU as usize && b == 32 => menus::window(h, None),
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP
         | WM_LBUTTONDBLCLK => chrome::pointer(h, m, b),
         0x02a3 => chrome::move_to(h, 0),
@@ -823,10 +819,11 @@ impl Doc {
         if self.get(2006) != b.len() {
             self.s(2171, 1, 0);
             self.page = Some(0);
-            ask(
+            sheet::tell(
                 self.h,
-                "Could not load all bytes. Saving is disabled.",
-                MB_ICONERROR,
+                Tone::Fail,
+                "Part of the file didn't load",
+                "Saving is turned off so the original stays intact.",
             );
             return;
         }
@@ -1338,16 +1335,19 @@ impl App {
             self.docs[i].seen = Some(now);
             self.select(i);
             self.refresh();
-            let extra = if self.docs[i].dirty() {
-                " Your unsaved changes will be lost."
-            } else {
-                ""
-            };
-            let ask_text = format!(
-                "{}\n\nAnother program changed this file. Reload it?{extra}",
-                path.display()
-            );
-            if ask(self.h, &ask_text, MB_YESNO | MB_ICONQUESTION) == IDYES {
+            let dirty = self.docs[i].dirty();
+            let mut body = format!("{}\n\nReload it to see the new version.", path.display());
+            if dirty {
+                body += " You'll lose your unsaved changes."
+            }
+            if sheet::confirm(
+                self.h,
+                if dirty { Tone::Warn } else { Tone::Ask },
+                "Another program changed this file",
+                &body,
+                "Reload",
+                "Keep mine",
+            ) {
                 self.reload(i)
             }
         }
@@ -1362,15 +1362,29 @@ impl App {
             return;
         };
         if self.docs.iter().any(|d| d.path.as_ref() == Some(&p)) {
-            ask(self.h, "This file is already open.", MB_ICONWARNING);
+            self.taken(&p);
             return;
         }
         match save(&p, &d.bytes(), d.enc) {
             Ok(()) => prefs::note(format!("Saved a copy to {}", p.display())),
-            Err(e) => {
-                ask(self.h, &e.to_string(), MB_ICONERROR);
-            }
+            Err(e) => sheet::tell(
+                self.h,
+                Tone::Fail,
+                "Couldn't save the copy",
+                &format!("{}\n\n{e}", p.display()),
+            ),
         }
+    }
+    unsafe fn taken(&self, p: &Path) {
+        sheet::tell(
+            self.h,
+            Tone::Warn,
+            "That file is open in another tab",
+            &format!(
+                "{}\n\nClose its tab first, or pick another name.",
+                p.display()
+            ),
+        );
     }
     /// Commands added around the original editor core.
     unsafe fn extra(&mut self, id: usize, arg: isize) {
@@ -1384,11 +1398,14 @@ impl App {
             301 => {
                 if self.d().path.is_some()
                     && (!self.d().dirty()
-                        || ask(
+                        || sheet::confirm(
                             self.h,
-                            "Reload from disk and lose your unsaved changes?",
-                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
-                        ) == IDYES)
+                            Tone::Warn,
+                            "Reload from disk?",
+                            "You'll lose your unsaved changes.",
+                            "Reload",
+                            "Cancel",
+                        ))
                 {
                     self.reload(self.i)
                 }
@@ -1608,7 +1625,12 @@ impl App {
             99,
         );
         if h.is_null() {
-            ask(self.h, "Cannot create editor.", MB_ICONERROR);
+            sheet::tell(
+                self.h,
+                Tone::Fail,
+                "Couldn't open a new tab",
+                "Close some tabs or restart SwiftPad, then try again.",
+            );
             std::process::exit(1)
         }
         chrome::see_through(h, self.h);
@@ -1636,7 +1658,12 @@ impl App {
                 Ok(()) => prefs::add_recent(&path),
                 Err(e) => {
                     DestroyWindow(h);
-                    ask(self.h, &format!("{}\n{e}", path.display()), MB_ICONERROR);
+                    sheet::tell(
+                        self.h,
+                        Tone::Fail,
+                        "Couldn't open the file",
+                        &format!("{}\n\n{e}", path.display()),
+                    );
                     return;
                 }
             }
@@ -1729,7 +1756,12 @@ impl App {
         if self.backups {
             if let Err(e) = self.backup.update(&self.docs) {
                 self.backups = false;
-                ask(self.h, &format!("Backups paused: {e}"), MB_ICONWARNING);
+                sheet::tell(
+                    self.h,
+                    Tone::Warn,
+                    "Crash backups stopped",
+                    &format!("SwiftPad couldn't write a backup.\n\n{e}"),
+                );
             }
         }
         if let Some(Ok(res)) = self.rx.as_ref().map(|r| r.try_recv()) {
@@ -1772,7 +1804,12 @@ impl App {
                 Err(e) => {
                     self.plan = None;
                     UI.with(|u| u.borrow_mut().folder = "Unavailable".into());
-                    ask(self.h, &e.to_string(), MB_ICONERROR);
+                    sheet::tell(
+                        self.h,
+                        Tone::Fail,
+                        "Couldn't read the folder",
+                        &e.to_string(),
+                    );
                 }
             }
         }
@@ -1781,10 +1818,11 @@ impl App {
     }
     unsafe fn save(&mut self, as_new: bool) -> bool {
         if self.d().page.is_some() && (as_new || self.d().get(2140) != 0) {
-            ask(
+            sheet::tell(
                 self.h,
-                "Choose File > Large file > Enable editing this UTF-8 page or load the full file. Save As requires a full load.",
-                MB_ICONINFORMATION,
+                Tone::Info,
+                "This page is read-only",
+                "Use File > Large file to edit this page or load the whole file. Save As needs the whole file.",
             );
             return false;
         }
@@ -1802,22 +1840,33 @@ impl App {
             .enumerate()
             .any(|(i, d)| i != self.i && d.path.as_ref() == Some(&p))
         {
-            ask(self.h, "This file is already open.", MB_ICONWARNING);
+            self.taken(&p);
             return false;
         }
         let d = &mut self.docs[self.i];
         if d.path.as_ref() == Some(&p)
             && std::fs::metadata(&p).and_then(|m| m.modified()).ok() != d.stamp
-            && ask(
+            && !sheet::confirm(
                 self.h,
-                "The file changed on disk. Overwrite it?",
-                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
-            ) != IDYES
+                Tone::Warn,
+                "Replace the newer version?",
+                &format!(
+                    "{}\n\nAnother program changed this file after you opened it. Saving replaces those changes.",
+                    p.display()
+                ),
+                "Replace",
+                "Cancel",
+            )
         {
             return false;
         }
         if let Err(e) = d.write_file(&p) {
-            ask(self.h, &e.to_string(), MB_ICONERROR);
+            sheet::tell(
+                self.h,
+                Tone::Fail,
+                "Couldn't save the file",
+                &format!("{}\n\n{e}", p.display()),
+            );
             return false;
         }
         if let Some(off) = d.page {
@@ -1827,10 +1876,11 @@ impl App {
                     return true;
                 }
                 Err(e) => {
-                    ask(
+                    sheet::tell(
                         self.h,
-                        &format!("Saved, but reload failed: {e}"),
-                        MB_ICONERROR,
+                        Tone::Fail,
+                        "Saved, but couldn't show the page again",
+                        &e.to_string(),
                     );
                     return false;
                 }
@@ -1850,10 +1900,14 @@ impl App {
         if !self.d().dirty() {
             return true;
         }
-        match ask(
+        let name = self.d().name();
+        match sheet::choose(
             self.h,
-            &format!("Save changes to {}?", self.d().name()),
-            MB_YESNOCANCEL | MB_ICONQUESTION,
+            Tone::Ask,
+            &format!("Save changes to {}?", name.trim_start_matches("● ")),
+            "If you don't save, your changes will be lost.",
+            &[(IDYES, "Save"), (IDNO, "Don't save"), (IDCANCEL, "Cancel")],
+            IDYES,
         ) {
             IDYES => self.save(false),
             IDNO => true,
@@ -1984,7 +2038,7 @@ impl App {
                 }
             }
             3 => {
-                if let Some(p) = pick_folder(self.h) {
+                if let Some(p) = sheet::folder(self.h) {
                     self.folder(p)
                 }
             }
@@ -2033,18 +2087,34 @@ impl App {
             51..=53 => self.macro_action(id),
             54 | 55 => self.session(id == 55, false),
             56 => {
-                if ask(
+                let (head, body, yes) = if self.backups {
+                    (
+                        "Turn off crash backups?",
+                        "This also deletes the current backups from this window.",
+                        "Turn off",
+                    )
+                } else {
+                    (
+                        "Keep crash backups?",
+                        "SwiftPad will copy unsaved text to %LOCALAPPDATA%\\SwiftPad every 10 seconds, so you can get it back after a crash.\n\nThe copies aren't encrypted. Files over 8 MiB aren't included.",
+                        "Turn on",
+                    )
+                };
+                if sheet::confirm(
                     self.h,
-                    if self.backups {
-                        "Disable recovery and delete this window's current crash backups?"
-                    } else {
-                        "Keep unencrypted local crash backups in %LOCALAPPDATA%\\SwiftPad every 10 seconds? Only edited full documents up to 8 MiB are eligible."
-                    },
-                    MB_YESNO | MB_DEFBUTTON2,
-                ) == IDYES
-                {
+                    if self.backups { Tone::Warn } else { Tone::Ask },
+                    head,
+                    body,
+                    yes,
+                    "Cancel",
+                ) {
                     if let Err(e) = features::Backup::toggle() {
-                        ask(self.h, &e.to_string(), MB_ICONERROR);
+                        sheet::tell(
+                            self.h,
+                            Tone::Fail,
+                            "Couldn't change crash backups",
+                            &e.to_string(),
+                        );
                     }
                     self.backups = features::Backup::enabled();
                     if !self.backups {
@@ -2060,7 +2130,7 @@ impl App {
                 let editor = d.h;
                 if let Some(p) = dialog(self.h, false, "").into_iter().next() {
                     if let Err(e) = self.plugins.load(self.h, editor, p) {
-                        ask(self.h, &e, MB_ICONERROR);
+                        sheet::tell(self.h, Tone::Fail, "Couldn't load the plugin", &e);
                     }
                 }
             }
@@ -2190,10 +2260,11 @@ impl App {
                         d.s(2171, 0, 0);
                         SetFocus(d.h);
                     } else {
-                        ask(
+                        sheet::tell(
                             self.h,
-                            "Page editing requires UTF-8 text.",
-                            MB_ICONINFORMATION,
+                            Tone::Info,
+                            "This page can't be edited",
+                            "Editing one page at a time only works with UTF-8 text.",
                         );
                     }
                 }
@@ -2201,10 +2272,11 @@ impl App {
             16..=18 | 39 | 40 | 47 => {
                 if let Some(off) = d.page {
                     if d.dirty() {
-                        ask(
+                        sheet::tell(
                             self.h,
-                            "Save or undo your edits before changing pages.",
-                            MB_ICONINFORMATION,
+                            Tone::Info,
+                            "This page has unsaved edits",
+                            "Save or undo them before you go to another page.",
                         );
                         return;
                     }
@@ -2215,13 +2287,27 @@ impl App {
                         40 => d.len - 1,
                         _ => 0,
                     };
-                    if id==18&&ask(self.h,&format!("Load {} MiB for editing? This can use several times the file size in RAM.",d.len/PAGE),MB_YESNO)!=IDYES{return}
+                    if id == 18
+                        && !sheet::confirm(
+                            self.h,
+                            Tone::Ask,
+                            &format!("Load all {} MiB?", group((d.len / PAGE) as usize)),
+                            "You can then edit the whole file. It can use several times the file's size in memory.",
+                            "Load file",
+                            "Cancel",
+                        )
+                    {
+                        return;
+                    }
                     let path = d.path.clone().unwrap();
                     match self.docs[self.i].read(&path, offset, id == 18) {
                         Ok(()) => {}
-                        Err(e) => {
-                            ask(self.h, &e.to_string(), MB_ICONERROR);
-                        }
+                        Err(e) => sheet::tell(
+                            self.h,
+                            Tone::Fail,
+                            "Couldn't read the file",
+                            &e.to_string(),
+                        ),
                     }
                 }
             }
@@ -2313,7 +2399,7 @@ impl App {
             508 => self.undo_replace(),
             38 | 102 | 105..=109 | 301..=308 | 346..=393 | 400..=499 => self.extra(id, arg),
             41 => {
-                ask(self.h, "SwiftPad 0.5\nA fast native text editor. Rust, Scintilla and Lexilla.\n\nF10 opens the menu. Drop files or folders to open them.\nAbove 128 MiB, Alt+Left and Alt+Right move between 1 MiB pages.\nFile > Large file > Load entire file for editing opens all of it.", MB_OK);
+                sheet::about(self.h);
             }
             50 => {
                 let i = send(self.list, LB_GETCURSEL, 0, 0) as usize;
@@ -2512,6 +2598,7 @@ fn main() {
                 (dir, rx, hwnd)
             });
         SetProcessDPIAware();
+        chrome::init(GetDpiForSystem() as i32);
 
         if LoadLibraryW(
             wide(
@@ -2523,7 +2610,12 @@ fn main() {
         )
         .is_null()
         {
-            ask(null_mut(), "Missing Scintilla.dll", MB_ICONERROR);
+            sheet::tell(
+                null_mut(),
+                Tone::Fail,
+                "SwiftPad can't start",
+                "Scintilla.dll is missing. Extract the whole ZIP file and keep its files together.",
+            );
             return;
         }
         let class = w("SwiftPadWindow");
@@ -2533,7 +2625,6 @@ fn main() {
         wc.hInstance = GetModuleHandleW(null());
         wc.lpfnWndProc = Some(proc);
         wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
-        chrome::init(GetDpiForSystem() as i32);
         wc.hIcon = chrome::icon(32);
         let p = prefs::Prefs::load();
         let restore = p.restore && paths.peek().is_none() && early.is_none();
@@ -2622,6 +2713,7 @@ fn main() {
                     let id = [70, 71, 72, 74][if i < 2 { i } else { i - 10 }];
                     let c = child(h, "EDIT", label, ES_AUTOHSCROLL as u32, id);
                     send(c, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
+                    menus::field(c);
                     c
                 }
             } else {

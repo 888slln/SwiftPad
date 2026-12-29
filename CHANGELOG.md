@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Menus, messages and questions now match the rest of the app, in dark and light. Buttons say what they do, like Save or Replace all.
+- New font picker with a preview. It lists only code fonts unless you ask for all of them.
+- New print window for the printer, number of copies, and whole file or selection.
+- Text fields and the title bar have matching right-click menus.
+- Open folder uses the current Windows folder picker.
+
 ## 0.5.0
 
 - Function list for 28 languages. It follows the caret and updates as you type.

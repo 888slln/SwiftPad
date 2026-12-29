@@ -19,13 +19,13 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` drives the real app through eleven GUI suites at the same time. It uses a hidden desktop and a throwaway profile, so it leaves your open windows and settings alone. Name a suite to run only that one:
+`tests/run.ps1` drives the real app through twelve GUI suites at the same time. It uses a hidden desktop and a throwaway profile, so it leaves your open windows and settings alone. Name a suite to run only that one:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
 ```
 
-Two unit tests are skipped by default. One needs the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
+Three unit tests are skipped by default. Two need the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
 
 ## Where things are
 

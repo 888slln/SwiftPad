@@ -540,21 +540,27 @@ impl App {
             (s.chars().count(), s.split_whitespace().count())
         };
         let len = d.get(2006);
-        let mut out = String::new();
-        if let Some(p) = &d.path {
-            out += &format!("{}\n\n", p.display());
-        }
-        out += &format!("Lines:\t\t{}\nBytes:\t\t{len}\n", d.get(2154));
+        let mut rows = vec![("Lines", group(d.get(2154)))];
         if len <= 64 * 1024 * 1024 {
             let (chars, words) = count(0, len);
-            out += &format!("Characters:\t{chars}\nWords:\t\t{words}\n");
+            rows.push(("Words", group(words)));
+            rows.push(("Characters", group(chars)));
         }
+        rows.push(("Bytes", group(len)));
         let (a, b) = d.range();
         if a != b && b - a <= 64 * 1024 * 1024 {
             let (chars, words) = count(a, b);
-            out += &format!("\nSelected:\t{chars} characters, {words} words\n");
+            rows.push(("Selected words", group(words)));
+            rows.push(("Selected characters", group(chars)));
         }
-        ask(self.h, &out, MB_ICONINFORMATION);
+        let path = d.path.as_ref().map(|p| p.display().to_string());
+        let name = d.name();
+        sheet::facts(
+            self.h,
+            name.trim_start_matches("● "),
+            &path.unwrap_or_default(),
+            &rows,
+        );
     }
     /// Hash the selection, the saved file, or unsaved text, in that order.
     unsafe fn hash(&self, kind: usize) {

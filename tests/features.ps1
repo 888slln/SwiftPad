@@ -61,7 +61,7 @@ if($Part -in 'all','files'){
   Send-Action 375
   Send-Action 7 250;$e=Get-Editor
   Assert-Editor ([Probe]::S($e,2006) -eq 7) 'ANSI text is decoded for editing'
-  [void][Probe]::S($e,2025,0);Send-Text 'x';Send-Action 4 250
+  [void][Probe]::S($e,2025,0);Send-Text 'x';Save-File $path {Send-Action 4}
   $b=[IO.File]::ReadAllBytes($path)
   Assert-Editor ($b.Count -eq 7 -and $b[4] -eq 0xe9) 'ANSI bytes survive saving'
   Send-Action 307 300;$e=Get-Editor
@@ -124,7 +124,7 @@ if($Part -in 'all','keys'){
   [void][Probe]::S($e,2160,0,5);[Keys]::Press($e,85,$true,$true);Assert-Editor ((Get-Text).StartsWith('ALPHA')) 'Ctrl+Shift+U makes uppercase'
   $z=[Probe]::S($e,2374);[Keys]::Press($e,187,$true,$false);Assert-Editor ([Probe]::S($e,2374) -eq $z+1) 'Ctrl+Plus zooms in'
   [Keys]::Press($e,48,$true,$false);Assert-Editor ([Probe]::S($e,2374) -eq 0) 'Ctrl+0 resets zoom'
-  [Keys]::Press($e,83,$true,$false);Assert-Editor ([IO.File]::ReadAllText($path).StartsWith('ALPHA')) 'Ctrl+S saves'
+  Save-File $path {[Keys]::Press($e,83,$true,$false)};Assert-Editor ([IO.File]::ReadAllText($path).StartsWith('ALPHA')) 'Ctrl+S saves'
   [Keys]::Press($e,70,$true,$false);Assert-Editor ([Probe]::Children($h,'Edit').Count -eq 1) 'Ctrl+F opens Find'
   [Keys]::Press($e,27,$false,$false);Assert-Editor ([Probe]::Children($h,'Edit').Count -eq 0) 'Escape closes Find'
   [Keys]::Press($e,87,$true,$false);[Keys]::Press((Get-Editor),84,$true,$true)

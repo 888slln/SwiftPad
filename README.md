@@ -48,9 +48,9 @@ See every matching file and its count before anything changes. Encodings and lin
 
 ### Everything else
 
-| | |
+| Area | What you get |
 |---|---|
-| **Code** | Colours for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
+| **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
 | **Finding** | Find and replace with regular expressions, count and mark all, find in files, filter files by name |
 | **Files** | Folder panel, tabs you can drag, split view, recent files, sessions, crash backups, live log following |

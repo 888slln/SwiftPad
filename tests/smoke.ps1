@@ -26,7 +26,7 @@ try{
  Send-Action 2176
  Assert-Editor ([Probe]::S($e,2006) -eq 10) 'undo'
  Send-Action 2011
- Send-Action 4
+ Save-File $path {Send-Action 4}
  Assert-Editor ([IO.File]::ReadAllText($path) -eq 'alpha gamma') 'redo and save'
  Send-Action 1
  Assert-Editor ([Probe]::S([Probe]::Children($h,'Scintilla')[0],2006) -eq 0) 'new tab'

@@ -9,3 +9,14 @@ $work=Join-Path $env:TEMP 'SwiftPad-bench-01a2c184'
 # Keep test windows away from the real settings, session and recent files.
 $env:LOCALAPPDATA=Join-Path $work "profile-$PID"
 [void][IO.Directory]::CreateDirectory($env:LOCALAPPDATA)
+# Save, then wait for the file on disk to change. Only its date is read while
+# waiting, because an open file could get in the way of the save.
+function Save-File($path,[scriptblock]$save){
+ $before=[IO.File]::GetLastWriteTimeUtc($path);$w=[Diagnostics.Stopwatch]::StartNew()
+ . $save
+ while($w.ElapsedMilliseconds -lt 20000){
+  if([IO.File]::Exists($path) -and [IO.File]::GetLastWriteTimeUtc($path) -ne $before){break}
+  Start-Sleep -Milliseconds 25
+ }
+ Start-Sleep -Milliseconds 300
+}

@@ -25,7 +25,7 @@ try{
  Assert-Editor ([Probe]::S($e,2006) -eq 15) 'repeat macro ten times'
  Send-Action 2176
  Assert-Editor ([Probe]::S($e,2006) -eq 5) 'single undo group'
- Send-Action 4
+ Save-File $path {Send-Action 4}
  Assert-Editor ([IO.File]::ReadAllText($path) -eq 'ZZABC') 'save from Scintilla buffer'
  Send-Action 48
  [void][Probe]::SetWindowText([Probe]::Children($h,'Edit')[0],'swiftpad hit')
@@ -59,8 +59,7 @@ try{
  Assert-Editor ([Probe]::S($e,2140) -eq 0) "unlock UTF-8 page"
  [void][Probe]::PostMessage($e,258,90,1)
  Start-Sleep -Milliseconds 130
- Send-Action 4
- Start-Sleep -Milliseconds 1200
+ Save-File $path {Send-Action 4}
  $f=[IO.File]::OpenRead($path)
  $f.Position=129MB-1
  $b=[byte[]]::new(11)

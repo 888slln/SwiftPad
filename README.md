@@ -66,11 +66,11 @@ See the [guide](docs/guide.md) for details.
 
 ## Benchmarks
 
-SwiftPad 0.6.1 compared with Notepad++ 8.9.9.1 and the classic Windows Notepad on the same PC.
+SwiftPad 0.6.1 compared with Notepad++ 8.9.9.1 on the same PC.
 
 ### Speed
 
-Times run from launch until everything is loaded and ready. The number in brackets is how many times as long it took as SwiftPad. Windows Notepad has no folder view and can't open the 1 GiB file.
+Times run from launch until everything is loaded and ready.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-files-dark.svg"><img src="docs/images/speed-files-light.svg" alt="Bar chart of the time to open files of different sizes"></picture>
 
@@ -78,26 +78,26 @@ Times run from launch until everything is loaded and ready. The number in bracke
 
 <!-- results -->
 
-| Open | SwiftPad | Notepad++ | Windows Notepad |
+| Open | SwiftPad | Notepad++ | Speedup |
 |---|---:|---:|---:|
-| Empty window | **35 ms** | 360 ms (10×) | 42 ms (1.2×) |
-| 1 code file | **31 ms** | 288 ms (9.3×) | 54 ms (1.7×) |
-| 32 MiB file | **44 ms** | 316 ms (7.1×) | 146 ms (3.3×) |
-| 256 MiB file | **139 ms** | 594 ms (4.3×) | 779 ms (5.6×) |
-| 1 GiB file | **358 ms** | 1.17 s (3.3×) | — |
-| 10,000 files | **41 ms** | 677 ms (17×) | — |
-| 50,000 files | **44 ms** | 6.66 s (153×) | — |
-| 100,000 files | **68 ms** | 28.1 s (411×) | — |
+| Empty window | **35 ms** | 360 ms | 10× |
+| 1 code file | **31 ms** | 288 ms | 9.3× |
+| 32 MiB file | **44 ms** | 316 ms | 7.1× |
+| 256 MiB file | **139 ms** | 594 ms | 4.3× |
+| 1 GiB file | **358 ms** | 1.17 s | 3.3× |
+| 10,000 files | **41 ms** | 677 ms | 17× |
+| 50,000 files | **44 ms** | 6.66 s | 153× |
+| 100,000 files | **68 ms** | 28.1 s | 411× |
 
 <!-- /results -->
 
 ### Memory
 
-With everyday files, SwiftPad uses 2 to 11 MiB and Notepad++ uses 31 to 41 MiB, as shown in Task Manager. The classic Windows Notepad comes close with one small file, at 2.3 MiB against 2.0 MiB. For large files it needs 1.8 to 2.8 times as much as SwiftPad.
+With everyday files, SwiftPad uses 2 to 11 MiB and Notepad++ uses 31 to 41 MiB, as shown in Task Manager. SwiftPad can also show a 1 GiB file one page at a time, using just 3.5 MiB.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/memory-use-dark.svg"><img src="docs/images/memory-use-light.svg" alt="Bar chart of the most memory used during everyday tasks"></picture>
 
-All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. The folders are deliberately extreme. With a few hundred files, both programs feel instant. [How it was measured, and how to run it yourself](docs/benchmarks.md).
+All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Full results, how they were measured, and how to run them yourself](docs/benchmarks.md).
 
 ## Compared with Notepad++
 

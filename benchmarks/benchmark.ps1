@@ -36,7 +36,7 @@ foreach($name in $Case){
    switch($name){
     'blank'{}
     'one'{$a+="`"$work\one.js`"";$bytes=$code.Length}
-    'preview'{$a+="`"$work\256.txt`"";$bytes=1MB}
+    'preview'{$a+="`"$work\1024.txt`"";$bytes=1MB}
     {$_ -like 'folder*'}{$files=Get-Count $name;if($app -eq 'Notepad++'){$a+='-openFoldersAsWorkspace '};$a+="`"$work\folder$files`""}
     default{if($app -eq 'SwiftPad'){$a+='--full '};$a+="`"$work\$name.txt`"";$bytes=[int]$name*1MB}
    }

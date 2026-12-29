@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.2
+
+- Writes far less to your disk. Unsaved text used to be stored in full about every two seconds while you typed. Now SwiftPad stores longer text once and then only what changed. Typing in a 7 MiB file for 19 seconds wrote 7 MiB instead of 63.
+- Gives its memory back to Windows about 10 seconds after you stop using it, which leaves about 0.1 MiB in use. With a very large file open, it waits until you've been in another window for a minute.
+- Counting, marking and replacing text, and changing line endings, is at least 4 times faster in large files. Undoing a big replacement is too.
+- Find in files and Replace in files search several files at once.
+- Find goes on from the other end of the file when it reaches the end or the start.
+- Saving a file that hasn't changed no longer writes it again.
+- Text typed just after moving the caret is stored on time.
+
 ## 0.6.1
 
 - Open tabs and unsaved text come back when you open SwiftPad again, even after a restart, a crash or a power cut. This replaces crash backups. You can turn it off in Settings.

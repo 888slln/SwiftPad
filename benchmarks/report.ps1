@@ -53,6 +53,8 @@ $r=Get-Rows $folders Swift Npp
 Write-Chart 'speed-folders' 'Opening a folder' 'Time from launch until every file name is listed. Shorter is better.' $r (Get-Top $r 10000) 10000 {param($v)Format-Time $v} {param($v)if($v){'{0:n0} s' -f ($v/1000)}else{'0'}}
 # Memory while idle, in use and after closing everything.
 $all=@(Import-Csv benchmarks/results/memory.csv)
+# Opening the files counts as use too.
+$all|Where-Object UseMiB|ForEach-Object{$_.UseMiB=[math]::Max([double]$_.OpenMiB,[double]$_.UseMiB)}
 $cases=[ordered]@{empty='Empty window';one='1 code file';code='10 code files';tabs='100 code files';folder='10,000-file folder';log='64 MiB log';utf16='120 MiB UTF-16';large='256 MiB file'}
 $data=foreach($c in $cases.Keys){
  $d=[ordered]@{Case=$c;Name=$cases[$c]}
@@ -69,8 +71,22 @@ $text=[IO.File]::ReadAllText("$PWD/docs/benchmarks.md")
 $new=[regex]::Replace($text,'(?s)(<!-- memory -->\n).*?(\n<!-- /memory -->)',{param($m)$m.Groups[1].Value+"`n"+($use -join "`n")+"`n"+$m.Groups[2].Value})
 [IO.File]::WriteAllText("$PWD/docs/benchmarks.md",$new)
 $r=Get-Rows ('empty','one','code','tabs','folder') SwiftUse NppUse
-Write-Chart 'memory-use' 'Memory in everyday use' 'The most memory used while typing, scrolling, searching and switching tabs. Shorter is better.' $r (Get-Top $r 10) 10 {param($v)Format-Memory $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
+Write-Chart 'memory-use' 'Memory in everyday use' 'The most memory used while opening files, typing, scrolling and searching. Shorter is better.' $r (Get-Top $r 10) 10 {param($v)Format-Memory $v} {param($v)if($v){'{0:n0} MiB' -f $v}else{'0'}}
+# Everyday jobs in a large file and a large folder.
+$memory=$all;$all=@(Import-Csv benchmarks/results/editing.csv|Select-Object @{n='Case';e={$_.Job}},App,Ms)
+$jobs=@('| Job | SwiftPad | Notepad++ | Speedup |','|---|---:|---:|---:|')
+$jobs+='Search the whole log','Count 1.3 million matches','Replace 1.3 million matches','Undo the replacement','Change all line endings','Save the log','Search 10,000 files'|ForEach-Object{
+ $a=Get-Median $_ SwiftPad Ms;$b=Get-Median $_ 'Notepad++' Ms
+ '| {0} | **{1}** | {2} | {3} |' -f $_,(Format-Time $a),(Format-Time $b),(Format-Ratio ($b/$a))
+}
+foreach($file in 'README.md','docs/benchmarks.md'){
+ $text=[IO.File]::ReadAllText("$PWD/$file")
+ $new=[regex]::Replace($text,'(?s)(<!-- jobs -->\n).*?(\n<!-- /jobs -->)',{param($m)$m.Groups[1].Value+"`n"+($jobs -join "`n")+"`n"+$m.Groups[2].Value})
+ [IO.File]::WriteAllText("$PWD/$file",$new)
+}
+$all=$memory
 $table
+$jobs
 $use
 'Highest while opening:'
 $cases.Keys|ForEach-Object{'{0,-10} {1} and {2}' -f $_,(Format-Memory (Get-Median $_ SwiftPad OpenMiB)),(Format-Memory (Get-Median $_ 'Notepad++' OpenMiB))}

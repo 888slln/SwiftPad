@@ -33,7 +33,7 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 
 - **Open:** Ctrl+O opens files and Ctrl+Shift+O opens a folder. You can also drop either onto the window.
 - **Folder panel:** double-click a file or folder to open it. Ctrl+P filters the list by name, and Enter opens the first match. F5 refreshes it.
-- **Find:** Ctrl+F searches the open file and Ctrl+H adds Replace. **Aa** matches case, **W** matches whole words and **.\*** uses regular expressions. F3 and Shift+F3 move between matches. Ctrl+F3 finds the selected word. Replace all stops if a match is empty.
+- **Find:** Ctrl+F searches the open file and Ctrl+H adds Replace. **Aa** matches case, **W** matches whole words and **.\*** uses regular expressions. F3 and Shift+F3 move between matches, and go on from the other end of the file after the last one. Ctrl+F3 finds the selected word. Replace all stops if a match is empty.
 - **Find in files:** Ctrl+Shift+F searches the open folder and its subfolders for exact, case-sensitive text in UTF-8 files. Click **Scan**, then double-click a result to open it. F5 stops the search or returns to the folder. Files that can't be read and symbolic links are skipped.
 - **Go to:** Ctrl+G goes to a line. Ctrl+F2 sets a bookmark, and F2 goes to the next one.
 - **Fold code:** click the margin or use the View menu.
@@ -80,7 +80,8 @@ SwiftPad picks up where you left off. When you open it again, your tabs are back
 
 - **When it's stored:** about two seconds after a change, and when you close SwiftPad. After a power cut you could lose the last few seconds of typing.
 - **Closing:** SwiftPad closes without asking, because unsaved text is kept. Closing a single tab still asks.
-- **Large unsaved text:** text over 8 MiB is stored when you pause typing, and text over 64 MiB only when you close SwiftPad.
+- **Longer text:** SwiftPad stores it in full once, and after that only what changed. This keeps the wear on your SSD low.
+- **Large text:** the full copy is made when you pause typing if the text is over 8 MiB, and only when you close SwiftPad if it's over 64 MiB.
 - **Changed files:** if another program changed a file that you also have unsaved edits in, SwiftPad asks which version to keep. Deleted files are left out. Files on a drive that isn't connected stay on the list for next time.
 - **One window:** opening another file adds a tab to the window that's already open. File > Open new window (Ctrl+Shift+N) opens a separate one. Its tabs aren't remembered, so it asks about unsaved text when you close it.
 - **Privacy:** the copies in `%LOCALAPPDATA%\SwiftPad\tabs` aren't encrypted. If you work with sensitive text, turn off Settings > Remember tabs and unsaved text. That deletes them, and SwiftPad asks about unsaved text when you close it.

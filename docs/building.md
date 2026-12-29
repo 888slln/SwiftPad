@@ -19,7 +19,7 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` runs twelve GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
+`tests/run.ps1` runs thirteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
@@ -36,12 +36,13 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 | `src/main.rs` | Window, commands and documents |
 | `src/chrome.rs` | Everything drawn around the editor |
 | `src/edit.rs`, `src/column.rs` | Text commands and the column editor |
+| `src/scan.rs` | Fast text search |
 | `src/find.rs`, `src/replace.rs` | Folder search and replace |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
 | `src/view.rs`, `src/prefs.rs` | Document map, printing and settings |
-| `src/session.rs` | Remembered tabs and the shared window |
+| `src/session.rs`, `src/changes.rs` | Remembered tabs, unsaved text and the shared window |
 | `src/features.rs`, `src/plugin.rs` | Macros, saved sessions and plugins |
 | `src/install.rs`, `src/shell.rs` | Setup, removal, Open with and file icons |
 | `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |

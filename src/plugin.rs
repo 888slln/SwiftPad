@@ -26,8 +26,8 @@ pub const ADD: usize = 64;
 pub const START: usize = 540;
 pub const FOLDER: usize = 541;
 const FAILED: usize = 542;
-/// Where the plugins are in the menu bar.
-const MENU: i32 = 9;
+/// The place of this menu in the bar.
+const MENU: usize = 9;
 
 /// Events that Notepad++ has as well.
 pub const READY: u32 = 1001;
@@ -69,6 +69,7 @@ struct Plugin {
     name: String,
     /// Its file name, which other plugins know it by.
     file: String,
+    dll: HMODULE,
     notify: usize,
     message: usize,
     items: *mut Item,
@@ -337,7 +338,7 @@ unsafe fn call(i: usize, f: usize, a: usize, b: usize, c: usize) -> isize {
     }
     r
 }
-unsafe fn guard(f: usize, a: usize, b: usize, c: usize) -> (isize, bool) {
+pub unsafe fn guard(f: usize, a: usize, b: usize, c: usize) -> (isize, bool) {
     let (busy, hooks, pass) = (BUSY.get(), hook::depth(), PASS.get());
     let mut old = 0;
     let looks = !LOOKS.get().is_null() && ActivateActCtx(LOOKS.get(), &mut old) != 0;
@@ -726,6 +727,9 @@ unsafe fn make_stand_ins(h: HWND) {
     }
     HERE.set(true);
     MAIN.store(h as usize, Relaxed);
+    // .NET, drag and drop and many dialogs need this on the thread with the windows.
+    late::OleInitialize(null());
+    SetMenu(h, chrome::menu_handle());
     STAND.set([0, 1].map(|_| {
         let s = child(h, "Scintilla", "", WS_CLIPSIBLINGS, 0);
         send(s, 2037, 65001, 0);
@@ -777,7 +781,10 @@ pub unsafe fn follow(app: &App, moved: bool) {
         if new || moved {
             let s = STAND.get()[k];
             if h.is_null() {
-                ShowWindow(s, SW_HIDE);
+                // Out of sight, but beside the other one, where it would open.
+                let (width, height) = size(app.h);
+                let flags = SWP_NOACTIVATE | SWP_HIDEWINDOW;
+                SetWindowPos(s, HWND_BOTTOM, width, 0, width, height, flags);
                 continue;
             }
             let mut r: RECT = zeroed();
@@ -869,8 +876,16 @@ pub unsafe fn run(h: HWND, id: usize) {
                 let action = (*p.items.add(id - p.first)).action;
                 Some((i, if p.broken { 0 } else { action }))
             });
-            if let Some((i, action)) = found {
-                call(i, action, 0, 0, 0);
+            if let Some((i, action)) = found.filter(|f| f.1 != 0) {
+                if guard(action, 0, 0, 0).1 {
+                    let name = host(|v| v.plugins[i].name.clone());
+                    sheet::tell(
+                        h,
+                        Tone::Warn,
+                        &format!("{name} had a problem"),
+                        "The command stopped halfway, so check your text before you save it. A newer version of the plugin may help.",
+                    );
+                }
             }
         }
     }
@@ -1001,7 +1016,7 @@ fn keys_text(keys: [u8; 4]) -> String {
 
 /// The menu with all plugins.
 pub unsafe fn menu() -> HMENU {
-    GetSubMenu(chrome::menu_handle(), MENU)
+    chrome::own_menu(MENU)
 }
 pub unsafe fn tick(id: usize, on: bool) {
     let flag = if on { MF_CHECKED } else { MF_UNCHECKED };
@@ -1438,6 +1453,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
     if first + count > FREE {
         return Err("There are too many plugins.".into());
     }
+    add_languages(name, dll);
     let sub = CreatePopupMenu();
     let mut ticks = vec![];
     host(|v| {
@@ -1469,6 +1485,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
         v.plugins.push(Plugin {
             name: shown.clone(),
             file: format!("{name}.dll"),
+            dll,
             notify,
             message,
             items,
@@ -1488,6 +1505,42 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
         tick(id, true)
     }
     Ok(host(|v| v.plugins.len() - 1))
+}
+/// Offer the languages that a plugin can colour.
+unsafe fn add_languages(name: &str, dll: HMODULE) {
+    let find = |name: &std::ffi::CStr| {
+        GetProcAddress(dll, name.as_ptr().cast()).map_or(0, |f| f as *const () as usize)
+    };
+    let [count, title, create] = [c"GetLexerCount", c"GetLexerName", c"CreateLexer"].map(find);
+    if count == 0 || title == 0 || create == 0 {
+        return;
+    }
+    let Ok(xml) = fs::read(folder().join("Config").join(format!("{name}.xml"))) else {
+        return;
+    };
+    let mut names = vec![];
+    for i in 0..(guard(count, 0, 0, 0).0 as i32).clamp(0, 30) {
+        let mut b = [0u8; 256];
+        guard(title, i as usize, b.as_mut_ptr() as usize, b.len());
+        let text = std::ffi::CStr::from_bytes_until_nul(&b).unwrap_or_default();
+        names.push(text.to_string_lossy().into_owned())
+    }
+    names.retain(|n| !n.is_empty());
+    let first = lang::count();
+    lang::add(&String::from_utf8_lossy(&xml), &names, create);
+    let menu = chrome::own_menu(5);
+    if first < lang::count() && lang::get_added(0).is_some_and(|l| lang::place(l) == first) {
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+    }
+    for (i, l) in lang::all().iter().enumerate().skip(first) {
+        AppendMenuW(menu, MF_STRING, 400 + i, w(l.name).as_ptr());
+    }
+    with(|a| {
+        for d in &mut a.docs {
+            d.syntax();
+            d.theme()
+        }
+    });
 }
 unsafe extern "C" fn load_file(path: *const u16) -> HMODULE {
     LoadLibraryExW(
@@ -1553,6 +1606,17 @@ pub unsafe fn end() {
     note_now(SHUTDOWN, 0);
     host(|v| v.events.clear());
     ON.store(false, Relaxed);
+}
+/// The windows are gone, so let go of the plugins too. Some wait for their own threads
+/// then, and Windows ends those as soon as SwiftPad does.
+pub unsafe fn unload() {
+    let all: Vec<_> = host(|v| {
+        let fine = v.plugins.iter().filter(|p| !p.broken);
+        fine.map(|p| p.dll as usize).collect()
+    });
+    for dll in all {
+        guard(FreeLibrary as *const () as usize, dll, 0, 0);
+    }
 }
 /// Turn a plugin on or off, or remove it.
 unsafe fn manage(h: HWND, i: usize) {

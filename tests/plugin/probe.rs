@@ -14,6 +14,10 @@ extern "system" {
     fn SendMessageW(h: Window, m: u32, a: usize, b: isize) -> isize;
     fn SetWindowLongPtrW(h: Window, i: i32, v: isize) -> isize;
     fn LoadIconW(from: isize, name: usize) -> isize;
+    fn GetMenu(h: Window) -> isize;
+    fn CreatePopupMenu() -> isize;
+    fn AppendMenuW(m: isize, flags: u32, id: usize, name: *const u16) -> i32;
+    fn InsertMenuW(m: isize, at: u32, flags: u32, id: usize, name: *const u16) -> i32;
     fn GetSubMenu(m: isize, i: i32) -> isize;
     fn GetMenuItemID(m: isize, i: i32) -> u32;
     fn GetMenuItemCount(m: isize) -> i32;
@@ -34,6 +38,11 @@ extern "system" {
         module: isize,
         data: isize,
     ) -> Window;
+}
+#[link(name = "kernel32")]
+extern "system" {
+    fn LoadLibraryW(file: *const u16) -> isize;
+    fn GetProcAddress(dll: isize, name: *const i8) -> isize;
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -85,6 +94,8 @@ static mut BEFORE: isize = 0;
 static mut KEYS: usize = 0;
 static mut PANEL: Window = null_mut();
 static mut SETUPS: usize = 0;
+static mut FALL: bool = false;
+static mut SETTINGS: String = String::new();
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -184,6 +195,18 @@ unsafe fn request(line: &str) -> String {
                 + &ranges(&|m, a, b| direct(p, m, a, b));
         }
         "crash" => return (*(8 as *const i32)).to_string(),
+        // Crash as soon as something happens.
+        "fall" => {
+            FALL = true;
+            return "1".into();
+        }
+        // Add a menu to the bar in front of this one, and list what is in the bar.
+        "bar" => {
+            let (bar, own) = (GetMenu(HANDLES.main), CreatePopupMenu());
+            AppendMenuW(own, 0, 22004, wide("Mark").as_ptr());
+            InsertMenuW(bar, 9, 0x410, own as usize, wide("&Extra").as_ptr());
+            return rows(bar).join("|");
+        }
         "panel" => return panel(words[1].parse().unwrap()),
         _ => {}
     }
@@ -322,8 +345,9 @@ unsafe fn panel(side: u32) -> String {
         SendMessageW(HANDLES.main, 2024 + 33, 0, &raw const d as isize);
         // SwiftPad may read these again later.
         std::mem::forget((name, info, file));
+    } else {
+        SendMessageW(HANDLES.main, 2024 + 30, 0, PANEL as isize);
     }
-    SendMessageW(HANDLES.main, 2024 + 30, 0, PANEL as isize);
     (PANEL as usize).to_string()
 }
 unsafe extern "C" fn show() {
@@ -384,6 +408,9 @@ pub unsafe extern "C" fn getFuncsArray(count: *mut i32) -> *mut Item {
 #[no_mangle]
 pub unsafe extern "C" fn beNotified(n: *const Notice) {
     let n = &*n;
+    if FALL {
+        request("crash");
+    }
     // Painting and caret updates come all the time.
     if matches!(n.code, 2007 | 2013) {
         return;
@@ -407,8 +434,33 @@ pub unsafe extern "C" fn beNotified(n: *const Notice) {
     let _ = write!(EVENTS, "{}:{from}:{}:{kind} ", n.code, n.id);
     // Nobody can ask any more after the last one.
     if n.code == 1009 {
-        let _ = fs::write(format!("{}\\last.txt", settings()), &EVENTS);
+        SETTINGS = settings();
+        let _ = fs::write(format!("{SETTINGS}\\last.txt"), &EVENTS);
     }
+}
+// A language: the one for settings files, under another name.
+#[no_mangle]
+pub extern "C" fn GetLexerCount() -> i32 {
+    1
+}
+#[no_mangle]
+pub unsafe extern "C" fn GetLexerName(_: u32, to: *mut u8, _: i32) {
+    std::ptr::copy_nonoverlapping(c"Probe words".as_ptr().cast(), to, 12)
+}
+#[no_mangle]
+pub unsafe extern "C" fn CreateLexer(_: *const i8) -> isize {
+    let dll = LoadLibraryW(wide("Lexilla.dll").as_ptr());
+    let f = GetProcAddress(dll, c"CreateLexer".as_ptr());
+    let f: unsafe extern "system" fn(*const i8) -> isize = std::mem::transmute(f);
+    f(c"props".as_ptr())
+}
+/// SwiftPad has to let go of a plugin before it ends. `ending` is only empty then.
+#[no_mangle]
+pub unsafe extern "system" fn DllMain(_: isize, what: u32, ending: *const c_void) -> i32 {
+    if what == 0 && ending.is_null() && !SETTINGS.is_empty() {
+        let _ = fs::write(format!("{SETTINGS}\\unloaded.txt"), "");
+    }
+    1
 }
 #[no_mangle]
 pub extern "C" fn messageProc(_: u32, _: usize, _: isize) -> isize {

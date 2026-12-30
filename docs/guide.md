@@ -132,19 +132,29 @@ Remembered text isn't a replacement for saving. Save anything important to a fil
 
 ## Plugins
 
-SwiftPad runs plugins made for the 64-bit version of Notepad++. Download one from its author, then choose Plugins > Add plugin and pick the `.zip` or `.dll` file. It's ready right away, and SwiftPad loads it from then on.
+SwiftPad runs plugins made for the 64-bit version of Notepad++. Download one from its author, then choose Plugins > Add plugin and pick the `.zip` or `.dll` file. It's ready right away, and SwiftPad loads it from then on. A plugin can do anything your account can, so add only ones you trust.
 
 - **Commands:** each plugin has its own menu under Plugins. Its keyboard shortcuts and toolbar buttons work too. If SwiftPad already uses a shortcut, SwiftPad keeps it.
 - **Panels:** drag the edge to resize a panel. Right-click its heading to move it to another side or into its own window, or double-click the heading to switch. Open panels come back the next time.
+- **Languages:** some plugins color a type of file. Their languages are at the end of the Language menu, and SwiftPad picks them by file type.
 - **Turning one off:** choose Turn off or remove at the end of the plugin's menu.
 - **Updating:** add the newer version the same way, then open SwiftPad again.
 - **Files:** Plugins > Open plugins folder shows where they are. Each plugin has a folder with the same name as its `.dll` file, and `Config` holds their settings.
 
-If a plugin crashes, SwiftPad turns it off until the next start and keeps running. A plugin that closes SwiftPad while loading stays off until you turn it on again.
+### Which plugins work
 
-Not every plugin works. The ones most likely to have trouble draw on top of the text or change Notepad++'s own windows. 32-bit plugins don't work.
+These have been tried in SwiftPad, and most of their commands do the same as in Notepad++:
 
-A plugin can do anything your account can, so add only ones you trust.
+- **Comparing and files:** ComparePlus, Explorer, NavigateTo, NppFavorites
+- **Data:** CSV Lint, CSV Query, JSON Viewer, JsonTools, XML Tools, XML Treeview, Poor Man's T-SQL Formatter
+- **Writing and code:** Code Alignment, Columns++, DSpellCheck, EditorConfig, MarkdownPanel, MarkdownViewer++, NppSnippets, Task List, TextFX
+- **Scripts and tools:** HEX-Editor, jN, LuaScript, NppExec, Python Script
+
+Others may work too, and support for more will come over time. Plugins that draw on top of the text or change Notepad++'s own windows are the most likely to have trouble. 32-bit plugins don't work.
+
+### If a plugin crashes
+
+SwiftPad usually keeps running. If a command crashes, SwiftPad tells you and the plugin stays on. If a plugin crashes on its own, SwiftPad turns it off until the next start. A plugin that closes SwiftPad while loading stays off until you turn it on again.
 
 ## Limits and safety
 

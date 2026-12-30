@@ -43,19 +43,21 @@ function Add-Plugin($file){
 }
 function Get-Panels{@([Probe]::Children($h,'SwiftPadPanel'))}
 function Get-Width($w){$b=[Probe]::Box($w);$b[2]-$b[0]}
-$pack="$work\pack $PID";$one="$work\one $PID.cs";$two="$work\two $PID.txt";$three="$work\three $PID.txt";$four="$work\four $PID.txt"
+$pack="$work\pack $PID";$one="$work\one $PID.cs";$two="$work\two $PID.txt";$three="$work\three $PID.txt";$four="$work\four $PID.txt";$five="$work\five $PID.words"
 [IO.File]::WriteAllText($one,"int first;`r`nint second;`r`n");[IO.File]::WriteAllText($two,"plain`n")
-Remove-Item $three,$four -ErrorAction Ignore
+[IO.File]::WriteAllText($five,"; note`nname=value`n");Remove-Item $three,$four -ErrorAction Ignore
 try{
  Build-Probe
  [void][IO.Directory]::CreateDirectory("$folder\Probe");Copy-Item $dll "$folder\Probe\Probe.dll"
+ [void][IO.Directory]::CreateDirectory("$folder\Config")
+ [IO.File]::WriteAllText("$folder\Config\Probe.xml",'<NotepadPlus><Languages><Language name="Probe words" ext="words" commentLine=";"/></Languages><LexerStyles><LexerType name="Probe words"><!-- <WordsStyle styleID="1" fgColor="111111"/> --><WordsStyle styleID="0" fgColor="000000" bgColor="FFFFFF"/><WordsStyle styleID="1" fgColor="102030" bgColor="FFFFFF" fontStyle="1"/></LexerType></LexerStyles></NotepadPlus>')
  Start-Editor $one,$two
  $a=Ask 'setups','events','main 60 0 0','main 59 0 0'
  $ids=$a[2],$a[3]
  Assert-Editor ($a[0] -eq 1 -and $a[1] -match "^1002:main:0:0 .*1004:main:$($ids[1]):0 .*1004:main:$($ids[0]):0 1010:main:$($ids[0]):0 1001:main:0:0") 'a plugin loads and hears about the open files'
- $a=Ask 'main 7 0 0','main 5 0 *','file 1 0 *','file 2 0 *','file 3 0 *','file 4 0 *','file 5 0 *','main 23 0 0','main 23 0 1','names 8','main 80 0 0'
+ $a=Ask 'main 7 0 0','main 5 0 *','file 1 0 *','file 2 0 *','file 3 0 *','file 4 0 *','file 5 0 *','main 23 0 0','main 23 0 1','names 8','main 80 0 0','file 7 0 *'
  $name=Split-Path $two -Leaf
- Assert-Editor ($a[0] -eq 2 -and $a[7] -eq 1 -and $a[8] -eq -1 -and $a[9] -eq "$one|$two" -and $a[10] -eq 1) 'it knows the tabs'
+ Assert-Editor ($a[0] -eq 2 -and $a[7] -eq 1 -and $a[8] -eq -1 -and $a[9] -eq "$one|$two" -and $a[10] -eq 1 -and $a[11].EndsWith("|$(Split-Path $folder)")) 'it knows the tabs'
  Assert-Editor ($a[2].EndsWith("|$two") -and $a[3].EndsWith("|$work") -and $a[4].EndsWith("|$name") -and $a[5].EndsWith("|two $PID") -and $a[6].EndsWith('|.txt')) 'and each part of a path'
  $a=Ask 'events',"main 77 0 `"$one`"",'main 5 0 *','left 2006 0 0','direct 2006 0 0','file 12 0 *','left 2024 1 0','file 8 0 0','file 12 0 *',"main 58 $($ids[0]) *",'events'
  Assert-Editor ($a[1] -eq 1 -and $a[2] -match '^1\|4' -and $a[3] -eq 25 -and $a[4] -eq 25) 'it can switch tabs, and its editor follows'
@@ -83,7 +85,7 @@ try{
  $a=Ask 'events','names 8'
  Assert-Editor ($a[0] -match '1003:main:\d+:0 .*1005:main:\d+:0 .*1010:main' -and $a[1] -eq "$four|$two") "a command of Notepad++'s own menu works"
  $a=Ask 'command 0 10001 0','main 23 0 1','main 7 0 2','main 88 0 0','right 2006 0 0','left 2006 0 0','names 17','names 18','command 0 10001 0','main 23 0 1'
- Assert-Editor ($a[2] -eq 1 -and $a[4] -ne $a[5] -and $a[6] -and $a[7] -and $a[6] -ne $a[7] -and $a[9] -eq -1) 'both sides of the split view have their own editor'
+ Assert-Editor ($a[2] -eq 1 -and $a[3] -eq 1 -and $a[4] -ne $a[5] -and $a[6] -and $a[7] -and $a[6] -ne $a[7] -and $a[9] -eq -1) 'both sides of the split view have their own editor'
  Remove-Item "$folder\Config\thread.txt" -ErrorAction Ignore;[void](Ask 'thread 7 0 0')
  $n=Wait-For 'no answer for the thread' {if(Test-Path "$folder\Config\thread.txt"){Get-Content "$folder\Config\thread.txt"}}
  Assert-Editor ($n -eq 2) 'it can ask from another thread'
@@ -91,6 +93,12 @@ try{
  Assert-Editor ($a[1] -eq 2 -and $a[2] -eq 0) 'it can save and read sessions'
  # Its own menu.
  Assert-Editor (@(Ask 'menu')[0] -match '^Probe\|\|Add plugin') 'the plugin is in the menu'
+ $a=Ask 'bar','menu'
+ Assert-Editor ($a[0] -match '^File\|.*\|Macro\|&Extra\|Plugins\|Help$' -and $a[1] -match '^Probe\|') 'it can add a menu of its own to the bar'
+ # A language.
+ $a=Ask "main 77 0 `"$five`"",'main 5 0 *','main 83 95 *','left 4003 0 -1','left 2010 2 0','left 2481 1 0','left 2483 1 0','main 84 95 *'
+ Assert-Editor ($a[1] -match '^1\|95\|' -and $a[2].EndsWith('|Probe words') -and $a[4] -eq 1 -and $a[5] -eq 0x302010 -and $a[6] -eq 1) 'its language colours the files it is for'
+ [void](Ask 'main 48 0 41003')
  Send-Command 22004;$a=@(Ask 'ticked 22004');Send-Command 22004;$a+=Ask 'ticked 22004'
  Assert-Editor ($a[0] -eq 1 -and $a[1] -eq 0) 'its command has a tick while it is on'
  [Probe]::Press((Get-Editor),81,'ca')
@@ -112,10 +120,12 @@ try{
  [void](Ask 'events');Send-Command 15;$a=Ask 'events','main 107 0 0';Send-Command 15
  Assert-Editor ($a[0] -match '1027:main' -and $a[1] -eq 0) 'it hears about the light theme'
  [void](Ask 'main 39 0 0');Close-Editor
- Assert-Editor ([IO.File]::ReadAllText("$folder\Config\last.txt") -match '1019:main.*1009:main') 'it hears that SwiftPad closes'
+ Assert-Editor ([IO.File]::ReadAllText("$folder\Config\last.txt") -match '1019:main.*1009:main' -and (Test-Path "$folder\Config\unloaded.txt")) 'it hears that SwiftPad closes, and is unloaded'
  Start-Editor $two
  Assert-Editor ((Get-Panels).Count -eq 1 -and (Get-Width (Get-Panels)[0]) -eq $n) 'an open panel comes back with its size'
- Send-Command 22003 100;$w=Get-Popup 'Probe stopped working';Send-Key $w 13;Wait-Closed
+ Send-Command 22003 100;$w=Get-Popup 'Probe had a problem';Send-Key $w 13;Wait-Closed
+ Assert-Editor (@(Ask 'setups')[0] -eq 1) 'a plugin stays on when one of its commands crashed'
+ [void](Ask 'fall');Send-Command 1 100;$w=Get-Popup 'Probe stopped working';Send-Key $w 13;Wait-Closed
  Send-Command 22000;Send-Command 1;[void][Probe]::PostMessage((Get-Editor),258,65,1);Wait-App 200
  Assert-Editor (!$p.HasExited -and [Probe]::S((Get-Editor),2006) -eq 1) 'SwiftPad goes on after a plugin crashed'
  Stop-Editor
@@ -143,4 +153,4 @@ try{
  Close-Editor;Start-Editor $two
  Assert-Editor (!(Test-Path "$folder\Probe.new") -and @(Ask 'setups')[0] -eq 1) 'and is there after that'
  Close-Editor
-}catch{"The latest answers: $($a -join ' ; ')";throw}finally{Stop-Editor;Remove-Item $pack,"$pack.zip" -Recurse -ErrorAction Ignore;Remove-Item $one,$two,$three,$four,"$work\session $PID.xml" -ErrorAction Ignore}
+}catch{"The latest answers: $($a -join ' ; ')";throw}finally{Stop-Editor;Remove-Item $pack,"$pack.zip" -Recurse -ErrorAction Ignore;Remove-Item $one,$two,$three,$four,$five,"$work\session $PID.xml" -ErrorAction Ignore}

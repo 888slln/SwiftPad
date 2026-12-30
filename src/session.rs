@@ -1012,11 +1012,7 @@ impl App {
             DestroyWindow(d.h);
             return false;
         }
-        if let Some(l) = t
-            .lang
-            .as_ref()
-            .and_then(|n| lang::LANGS.iter().find(|l| l.name == *n))
-        {
+        if let Some(l) = t.lang.as_ref().and_then(|n| lang::named(n)) {
             d.lang = l;
             d.picked = true;
             d.theme();

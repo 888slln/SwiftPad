@@ -1,5 +1,5 @@
 use super::*;
-use std::cell::Cell;
+use std::{borrow::Cow, cell::Cell};
 use windows_sys::Win32::UI::Controls::SetWindowTheme;
 // Rows, in 96-dpi pixels: menu bar, toolbar, tab strip, editor, status bar.
 pub const BAR: i32 = 30;
@@ -38,6 +38,8 @@ pub struct Skin {
     pub glyph: HFONT,
     pub mini: HFONT,
     pub menu: HMENU,
+    /// The menus in it that belong to SwiftPad.
+    pub own: [HMENU; MENUS.len()],
     pub large: HMENU,
     pub eol: HMENU,
     pub recent: HMENU,
@@ -253,6 +255,34 @@ pub unsafe fn menu_handle() -> HMENU {
     menu();
     prefs::fill_recent();
     UI.with(|u| u.borrow().skin.menu)
+}
+/// The menu with this place in `MENUS`.
+pub unsafe fn own_menu(i: usize) -> HMENU {
+    menu_handle();
+    UI.with(|u| u.borrow().skin.own[i])
+}
+/// The menu bar from left to right: id, name and menu. Plugins can add their own.
+unsafe fn bar(u: &Ui) -> Vec<(usize, Cow<'static, str>, HMENU)> {
+    let s = &u.skin;
+    let own = |i: usize| (800 + i, MENUS[i].into(), s.own[i]);
+    if !plugin::on() {
+        return (0..MENUS.len()).map(own).collect();
+    }
+    let mut ids = 800 + MENUS.len()..LARGE;
+    let menu = |i| {
+        let m = GetSubMenu(s.menu, i);
+        if m.is_null() {
+            return None;
+        }
+        if let Some(i) = s.own.iter().position(|o| *o == m) {
+            return Some(own(i));
+        }
+        let mut b = [0; 64];
+        let n = GetMenuStringW(s.menu, i as _, b.as_mut_ptr(), 64, MF_BYPOSITION);
+        let name = String::from_utf16_lossy(&b[..n.max(0) as usize]).replace('&', "");
+        Some((ids.next()?, name.into(), m))
+    };
+    (0..GetMenuItemCount(s.menu)).filter_map(menu).collect()
 }
 pub unsafe fn theme(h: HWND, d: bool) {
     SetWindowTheme(
@@ -701,7 +731,9 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
     MOVING.set(false);
     rect(dc, 0, 0, width, h, c.bg);
     // Menu bar and window buttons share the title row.
-    let sizes = MENUS.map(|m| extent(dc, u.font, m) + p(14));
+    let bar = bar(u);
+    let sizes = bar.iter().map(|m| extent(dc, u.font, &m.1) + p(14));
+    let sizes: Vec<_> = sizes.collect();
     let room = width - p(3 * 44 + 40);
     if p(32) + sizes.iter().sum::<i32>() <= room {
         DrawIconEx(
@@ -716,9 +748,8 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
             DI_NORMAL,
         );
         let mut x = p(32);
-        for (i, name) in MENUS.iter().enumerate() {
-            let id = 800 + i;
-            let r = x + sizes[i];
+        for ((id, name, _), size) in bar.iter().zip(sizes) {
+            let (id, r) = (*id, x + size);
             let hot = OPEN.get() == id || OPEN.get() == 0 && HOT.get() == id;
             if hot {
                 round(dc, x, p(4), r, p(BAR - 4), p(4), c.hover, c.hover);
@@ -1533,26 +1564,28 @@ pub fn menu_select(a: usize, l: isize) {
 /// While a menu is open, sliding the pointer or pressing Left and Right moves
 /// along the menu bar, as in a standard Windows menu.
 unsafe extern "system" fn menu_filter(code: i32, a: usize, l: isize) -> isize {
-    if code == MSGF_MENU as i32 && (800..800 + MENUS.len()).contains(&OPEN.get()) {
+    let open = OPEN.get();
+    if code == MSGF_MENU as i32 && (800..LARGE).contains(&open) {
         let m = &*(l as *const MSG);
-        let open = OPEN.get() - 800;
-        let count = MENUS.len();
+        let bar: Vec<_> = UI.with(|u| bar(&u.borrow()).iter().map(|m| m.0).collect());
+        let at = bar.iter().position(|id| *id == open).unwrap_or(0);
+        let count = bar.len();
         let (menu, popup) = CHOSEN.get();
         let next = match m.message {
             WM_MOUSEMOVE if (m.pt.x, m.pt.y) != OPEN_AT.get() => {
                 let mut pt = m.pt;
                 ScreenToClient(OWNER.get(), &mut pt);
                 let id = hit(pt.x, pt.y);
-                if (800..800 + count).contains(&id) && id != 800 + open {
+                if bar.contains(&id) && id != open {
                     id
                 } else {
                     0
                 }
             }
             WM_KEYDOWN if m.wParam == 0x25 && (menu.is_null() || menu == OPEN_MENU.get()) => {
-                800 + (open + count - 1) % count
+                bar[(at + count - 1) % count]
             }
-            WM_KEYDOWN if m.wParam == 0x27 && !popup => 800 + (open + 1) % count,
+            WM_KEYDOWN if m.wParam == 0x27 && !popup => bar[(at + 1) % count],
             _ => 0,
         };
         if next != 0 {
@@ -1570,7 +1603,7 @@ unsafe fn sync_menu() {
         for id in (13..=52)
             .chain(300..=399)
             .chain(514..=518)
-            .chain(400..400 + lang::LANGS.len())
+            .chain(400..400 + lang::count())
         {
             let on = u.skin.on.contains(&id);
             CheckMenuItem(main, id as _, if on { MF_CHECKED } else { MF_UNCHECKED });
@@ -1590,7 +1623,7 @@ pub unsafe fn popup(h: HWND, id: usize) {
         CLOSED.set((0, 0));
         return;
     }
-    let main = menu_handle();
+    menu_handle();
     sync_menu();
     hide_tip();
     let hook = SetWindowsHookExW(
@@ -1610,13 +1643,22 @@ pub unsafe fn popup(h: HWND, id: usize) {
         };
         ClientToScreen(h, &mut pt);
         let m = match id {
-            MENU => main,
+            MENU => UI.with(|u| {
+                let all = CreatePopupMenu();
+                for (_, name, m) in bar(&u.borrow()) {
+                    AppendMenuW(all, MF_POPUP, m as usize, w(&name).as_ptr());
+                }
+                all
+            }),
             TABS => tab_menu(),
             LARGE => UI.with(|u| u.borrow().skin.large),
             EOL => UI.with(|u| u.borrow().skin.eol),
-            ENCODING => GetSubMenu(main, 4),
-            LANGUAGE => GetSubMenu(main, 5),
-            _ => GetSubMenu(main, (id - 800) as i32),
+            ENCODING => own_menu(4),
+            LANGUAGE => own_menu(5),
+            _ => UI.with(|u| {
+                let bar = bar(&u.borrow());
+                bar.iter().find(|m| m.0 == id).map_or(null_mut(), |m| m.2)
+            }),
         };
         let mut at: POINT = zeroed();
         GetCursorPos(&mut at);
@@ -1630,7 +1672,11 @@ pub unsafe fn popup(h: HWND, id: usize) {
         UpdateWindow(h);
         let flags = if above { TPM_BOTTOMALIGN } else { 0 };
         action = menus::track(h, m, flags, pt.x, pt.y);
-        if id == TABS {
+        if id == MENU {
+            // The menus in it stay.
+            while RemoveMenu(m, 0, MF_BYPOSITION) != 0 {}
+        }
+        if matches!(id, MENU | TABS) {
             DestroyMenu(m);
         }
         if NEXT.get() == 0 {

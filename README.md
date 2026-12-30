@@ -135,7 +135,7 @@ All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Ful
 
 Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
 
-- A built-in plugin library. SwiftPad runs plugins made for 64-bit Notepad++, but you download them yourself, and [some may not work](docs/guide.md#plugins).
+- Support for every plugin. [Many popular Notepad++ plugins](docs/guide.md#plugins) already run in SwiftPad, and support for more will come over time. You download plugins yourself for now.
 - Saved macros, a shortcut editor and custom languages.
 - Project workspaces.
 - Text encodings other than UTF-8, UTF-16 and your PC's ANSI code page.

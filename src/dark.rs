@@ -1,10 +1,12 @@
 //! Gives the windows of plugins the dark theme. In the light theme they look the way
 //! Windows draws them.
 use super::*;
+use windows_sys::Win32::UI::Controls::*;
 
 const DIALOG: usize = 1;
 const TREE: u32 = 0x1100;
 const LIST: u32 = 0x1000;
+const BARS: u32 = WM_USER;
 
 unsafe fn class(h: HWND) -> String {
     let mut b = [0; 64];
@@ -48,8 +50,9 @@ unsafe extern "system" fn part(h: HWND, dark: isize) -> i32 {
     let c = chrome::colors(true);
     let pick = |v: u32, plain: isize| if dark { rgb(v) as isize } else { plain };
     match class(h).as_str() {
-        // An editor has its own colours.
-        "scintilla" => return 1,
+        // An editor has its own colours. Windows made with .NET draw themselves, and
+        // would only change in places.
+        s if s == "scintilla" || s.starts_with("windowsforms") => return 1,
         "button" => {
             // Check boxes and group boxes would keep black text with a theme.
             let kind = GetWindowLongPtrW(h, GWL_STYLE) as u32 & 15;
@@ -61,7 +64,7 @@ unsafe extern "system" fn part(h: HWND, dark: isize) -> i32 {
         }
         "combobox" | "edit" => {
             let name = w(if dark { "DarkMode_CFD" } else { "CFD" });
-            windows_sys::Win32::UI::Controls::SetWindowTheme(h, name.as_ptr(), null());
+            SetWindowTheme(h, name.as_ptr(), null());
         }
         "systreeview32" => {
             chrome::theme(h, dark);
@@ -82,7 +85,17 @@ unsafe extern "system" fn part(h: HWND, dark: isize) -> i32 {
             } else {
                 "ItemsView"
             });
-            windows_sys::Win32::UI::Controls::SetWindowTheme(h, name.as_ptr(), null());
+            SetWindowTheme(h, name.as_ptr(), null());
+        }
+        "rebarwindow32" => {
+            if dark {
+                plain(h)
+            } else {
+                chrome::theme(h, dark)
+            }
+            let (back, ink) = (GetSysColor(COLOR_BTNFACE), GetSysColor(COLOR_BTNTEXT));
+            send(h, BARS + 19, 0, pick(c.pane, back as isize));
+            send(h, BARS + 21, 0, pick(c.ink, ink as isize));
         }
         s if s.starts_with("richedit") => {
             chrome::theme(h, dark);
@@ -96,7 +109,7 @@ unsafe extern "system" fn part(h: HWND, dark: isize) -> i32 {
 }
 /// Draw a control without a theme.
 unsafe fn plain(h: HWND) {
-    windows_sys::Win32::UI::Controls::SetWindowTheme(h, w("").as_ptr(), w("").as_ptr());
+    SetWindowTheme(h, w("").as_ptr(), w("").as_ptr());
 }
 /// Answers the questions about colours that controls ask the window around them.
 unsafe extern "system" fn colors(h: HWND, m: u32, a: usize, b: isize, _: usize, _: usize) -> isize {
@@ -114,10 +127,34 @@ unsafe extern "system" fn colors(h: HWND, m: u32, a: usize, b: isize, _: usize, 
             SetDCBrushColor(a as _, back);
             return GetStockObject(DC_BRUSH) as _;
         }
-        WM_ERASEBKGND if class(h) == "#32770" && dark() => {
+        WM_ERASEBKGND if dark() && matches!(class(h).as_str(), "#32770" | "rebarwindow32") => {
             let (width, height) = size(h);
             rect(a as _, 0, 0, width, height, chrome::colors(true).pane);
             return 1;
+        }
+        // The titles above a list ask the list for their text colour.
+        WM_NOTIFY if b != 0 && dark() => {
+            const DRAWS: u32 = -12i32 as u32;
+            let d = &*(b as *const NMCUSTOMDRAW);
+            let from = if d.hdr.code == DRAWS {
+                class(d.hdr.hwndFrom)
+            } else {
+                String::new()
+            };
+            if from == "toolbarwindow32" && d.dwDrawStage == CDDS_PREPAINT {
+                let (width, height) = size(d.hdr.hwndFrom);
+                rect(d.hdc, 0, 0, width, height, chrome::colors(true).pane);
+            }
+            if from == "sysheader32" {
+                return match d.dwDrawStage {
+                    CDDS_PREPAINT => CDRF_NOTIFYITEMDRAW as _,
+                    CDDS_ITEMPREPAINT => {
+                        SetTextColor(d.hdc, rgb(chrome::colors(true).ink));
+                        CDRF_DODEFAULT as _
+                    }
+                    _ => CDRF_DODEFAULT as _,
+                };
+            }
         }
         WM_NCDESTROY => {
             RemovePropW(h, mark().as_ptr());

@@ -4,7 +4,9 @@
 
 - SwiftPad now runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts. Plugins > Add plugin takes the `.zip` or `.dll` file.
 - Plugins load by themselves when SwiftPad opens. You can turn each one off or remove it from its menu.
-- A plugin that crashes is turned off, and SwiftPad keeps running.
+- Languages that plugins bring along are in the Language menu, and color the files they are for.
+- ComparePlus, NppExec, XML Tools, JSON Viewer, Python Script and other popular plugins have been tried. [The guide](docs/guide.md#plugins) has the list. Support for more will come over time.
+- SwiftPad usually keeps running when a plugin crashes.
 
 ## 0.8.2
 

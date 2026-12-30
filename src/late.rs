@@ -52,6 +52,7 @@ late! {
     "winspool.drv": fn DocumentPropertiesW(owner: HWND, h: PRINTER_HANDLE, name: PCWSTR, out: *mut DEVMODEW, from: *const DEVMODEW, mode: u32) -> i32, -1;
     "bcrypt.dll": fn BCryptHash(kind: BCRYPT_ALG_HANDLE, secret: *const u8, n: u32, data: *const u8, len: u32, out: *mut u8, size: u32) -> NTSTATUS, -1;
     "combase.dll": fn CoInitializeEx(a: *const core::ffi::c_void, kind: u32) -> HRESULT, FAILED;
+    "ole32.dll": fn OleInitialize(a: *const core::ffi::c_void) -> HRESULT, FAILED;
     "combase.dll": fn CoTaskMemFree(p: *const core::ffi::c_void) -> (), ();
     "combase.dll": fn CoCreateInstance(class: *const GUID, outer: *mut core::ffi::c_void, scope: u32, id: *const GUID, out: *mut *mut core::ffi::c_void) -> HRESULT, FAILED;
     "shell32.dll": fn DragQueryFileW(drop: HDROP, i: u32, to: *mut u16, n: u32) -> u32, 0;

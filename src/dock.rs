@@ -112,7 +112,7 @@ unsafe fn report(h: HWND, what: u32, side: usize) {
     };
     send(h, WM_NOTIFY, 0, &raw const n as isize);
 }
-/// Take over a window that a plugin made. It shows up later.
+/// Take over a window that a plugin made, and show it.
 pub unsafe fn register(d: &Data) {
     if IsWindow(d.h) == 0 {
         return;
@@ -145,15 +145,23 @@ pub unsafe fn register(d: &Data) {
         own_colors: d.flags & 8 != 0,
         frame: null_mut(),
     };
-    state(|s| {
+    let side = state(|s| {
         let same = |b: &&Before| b.id == p.id && b.file.eq_ignore_ascii_case(&p.file);
         if let Some(b) = s.before.iter().find(same) {
             (p.side, p.back, p.spot) = (b.side, b.back, b.spot);
         }
         s.panels.retain(|v| v.h != d.h);
+        let side = p.side;
         s.panels.push(p);
+        side
     });
     frame(d.h);
+    if side == FLOAT {
+        report(d.h, 3, 0)
+    } else {
+        report(d.h, 2, side)
+    }
+    show(d.h, true)
 }
 /// Make the window around a panel, or find the one that is there.
 unsafe fn frame(h: HWND) {

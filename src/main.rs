@@ -302,11 +302,8 @@ unsafe fn menu() {
     let subs = [
         recent, large, eol, case, lines, blanks, comment, clip, marks, zoom, tab,
     ];
-    let languages: Vec<_> = lang::LANGS
-        .iter()
-        .enumerate()
-        .map(|(i, l)| (400 + i, l.name))
-        .collect();
+    let languages: Vec<_> = lang::all().iter().map(|l| l.name).collect();
+    let languages: Vec<_> = (400..).zip(languages).collect();
     let menus: [&[(usize, &str)]; 11] = [
         &[
             (1, "New\tCtrl+N"),
@@ -459,18 +456,15 @@ unsafe fn menu() {
         ],
         &[(41, "About SwiftPad")],
     ];
-    let bar = CreatePopupMenu();
-    for (name, items) in chrome::MENUS.iter().zip(menus) {
-        AppendMenuW(
-            bar,
-            MF_POPUP,
-            build(items, &subs) as usize,
-            w(name).as_ptr(),
-        );
+    let bar = CreateMenu();
+    let own = menus.map(|items| build(items, &subs));
+    for (name, m) in chrome::MENUS.iter().zip(own) {
+        AppendMenuW(bar, MF_POPUP, m as usize, w(name).as_ptr());
     }
     UI.with(|u| {
         let s = &mut u.borrow_mut().skin;
         s.menu = bar;
+        s.own = own;
         s.recent = recent;
         s.large = large;
         s.eol = eol;
@@ -650,6 +644,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             }
             return 0;
         }
+        // Plugins can find the menus in the window, but it draws them itself.
+        WM_NCCALCSIZE if plugin::on() => return 0,
+        WM_SYSCOMMAND if a & 0xfff0 == SC_KEYMENU as usize && b != 32 && plugin::on() => {}
         WM_NCHITTEST => return chrome::test(h, b),
         WM_GETMINMAXINFO => {
             let mm = &mut *(b as *mut MINMAXINFO);
@@ -795,13 +792,18 @@ unsafe fn lexer(name: &str) -> isize {
     if name.is_empty() {
         return 0;
     }
+    let added = lang::named(name).and_then(|l| l.added.as_ref());
+    let name = CString::new(name).unwrap_or_default();
+    if let Some(new) = added {
+        return plugin::guard(new.create, name.as_ptr() as usize, 0, 0).0;
+    }
     let dll = std::env::current_exe().unwrap();
     let dll = LoadLibraryW(wide(&dll.with_file_name("Lexilla.dll")).as_ptr());
     let Some(f) = GetProcAddress(dll, c"CreateLexer".as_ptr().cast()) else {
         return 0;
     };
     let create: unsafe extern "system" fn(*const i8) -> isize = transmute(f);
-    create(CString::new(name).unwrap_or_default().as_ptr())
+    create(name.as_ptr())
 }
 struct Doc {
     h: HWND,
@@ -1012,6 +1014,22 @@ impl Doc {
         for &(role, ids) in self.lang.styles {
             for &i in ids {
                 self.s(2051, i, rgb(role.color(dark)) as _);
+            }
+        }
+        if let Some(new) = &self.lang.added {
+            // What is the same as in the basic style follows the theme.
+            let basic = new.looks.iter().find(|l| l.style == 0);
+            let (ink, back) = basic.map_or((None, None), |l| (l.ink, l.back));
+            for l in new.looks.iter().filter(|l| l.style != 0) {
+                if let Some(v) = l.ink.filter(|_| l.ink != ink) {
+                    self.s(2051, l.style, rgb(v) as _);
+                }
+                if let Some(v) = l.back.filter(|_| l.back != back) {
+                    self.s(2052, l.style, rgb(v) as _);
+                }
+                for (bit, message) in [(1, 2053), (2, 2054), (4, 2059)] {
+                    self.s(message, l.style, (l.font & bit != 0) as _);
+                }
             }
         }
         if self.lang.lexer == "markdown" {
@@ -1326,7 +1344,7 @@ impl App {
     unsafe fn states(&self) -> (Vec<usize>, Vec<usize>) {
         let d = self.d();
         let p = prefs::get();
-        let index = lang::LANGS.iter().position(|l| eq(l, d.lang)).unwrap_or(0);
+        let index = lang::place(d.lang);
         let on = [
             (13, p.wrap),
             (14, chrome::panel_open()),
@@ -1831,8 +1849,10 @@ impl App {
                 let d = self.d();
                 d.s(2186, 1 - d.get(2187).min(1), 0);
             }
-            400..=499 if id - 400 < lang::LANGS.len() => {
-                self.set_language(self.i, &lang::LANGS[id - 400])
+            400..=499 => {
+                if let Some(l) = lang::get(id - 400) {
+                    self.set_language(self.i, l)
+                }
             }
             102 => {
                 let (from, to) = (arg as usize & 0xffff, arg as usize >> 16);
@@ -1984,8 +2004,7 @@ impl App {
             (2240, 0, 1),
             (2242, 1, px(14) as isize),
             (2246, 1, 1),
-            // Bookmarks and the markers of plugins.
-            (2244, 1, 0x1fe3ff),
+            (2244, 1, edit::BOOKMARKS),
             (2242, 2, 0),
             (2244, 3, 0x01e00000),
             (2563, 1, 0),
@@ -2980,6 +2999,7 @@ fn main() {
                 }
             }
         }
+        plugin::unload();
         prompt::stored()
     }
 }

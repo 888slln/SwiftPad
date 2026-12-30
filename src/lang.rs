@@ -1,5 +1,5 @@
 //! Language table: lexer, file types, comment markers, keywords and colours.
-use std::path::Path;
+use std::{cell::RefCell, path::Path};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Role {
@@ -49,6 +49,20 @@ pub struct Lang {
     /// Lexer keyword sets as (set number, words).
     pub words: &'static [(usize, &'static str)],
     pub styles: Styles,
+    pub added: Option<Added>,
+}
+/// What a plugin brings along for its own language.
+pub struct Added {
+    /// Its function that makes a lexer.
+    pub create: usize,
+    pub looks: Vec<Look>,
+}
+pub struct Look {
+    pub style: usize,
+    pub ink: Option<u32>,
+    pub back: Option<u32>,
+    /// 1 for bold, 2 for italic and 4 for underlined.
+    pub font: u32,
 }
 const C: Styles = &[
     (Comment, &[1, 2, 3, 15, 17, 18, 23, 24]),
@@ -88,10 +102,11 @@ const fn lang(
         block,
         words,
         styles,
+        added: None,
     }
 }
 const JS: &str = "abstract any as async await boolean break case catch class const constructor continue debugger declare default delete do else enum export extends false finally for from function get if implements import in instanceof interface keyof let namespace never new null number object of private protected public readonly return set static string super switch symbol this throw true try type typeof undefined unknown var void while with yield";
-pub static LANGS: &[Lang] = &[
+static LANGS: &[Lang] = &[
     lang("Plain text", "", "txt log text", "", NONE, &[], &[]),
     lang("Batch", "batch", "bat cmd nt", "REM", NONE, &[(0, "assoc break call cd chdir cls cmd color copy date del dir do echo else endlocal erase errorlevel exist exit for ftype goto if in md mkdir mklink move not nul off on path pause popd prompt pushd rd ren rename rmdir set setlocal shift start time title type ver verify vol")],
         &[(Comment, &[1]), (Keyword, &[2]), (Func, &[3]), (Mark, &[4, 7]), (Type, &[5]), (Number, &[6])]),
@@ -145,8 +160,156 @@ pub static LANGS: &[Lang] = &[
     lang("YAML", "yaml", "yml yaml", "#", NONE, &[(0, "true false yes no null on off")],
         &[(Comment, &[1]), (Type, &[2]), (Keyword, &[3, 6]), (Number, &[4]), (Func, &[5]), (Error, &[8]), (Mark, &[9])]),
 ];
+thread_local! {
+    static ADDED: RefCell<Vec<&'static Lang>> = const { RefCell::new(vec![]) };
+}
 pub fn plain() -> &'static Lang {
     &LANGS[0]
+}
+/// The languages that come with SwiftPad, then those of plugins.
+pub fn all() -> Vec<&'static Lang> {
+    LANGS
+        .iter()
+        .chain(ADDED.with(|v| v.borrow().clone()))
+        .collect()
+}
+pub fn count() -> usize {
+    LANGS.len() + ADDED.with(|v| v.borrow().len())
+}
+pub fn get(i: usize) -> Option<&'static Lang> {
+    let added = |i| ADDED.with(|v| v.borrow().get(i).copied());
+    LANGS.get(i).or_else(|| added(i - LANGS.len()))
+}
+pub fn named(name: &str) -> Option<&'static Lang> {
+    all().into_iter().find(|l| l.name == name)
+}
+/// The number of a language in `all`.
+pub fn place(l: &Lang) -> usize {
+    let all = all();
+    all.iter().position(|v| std::ptr::eq(*v, l)).unwrap_or(0)
+}
+/// The number of a language among those of plugins.
+pub fn place_added(l: &Lang) -> Option<usize> {
+    place(l).checked_sub(LANGS.len())
+}
+pub fn get_added(i: usize) -> Option<&'static Lang> {
+    get(LANGS.len() + i)
+}
+/// Add the languages of a plugin, as described in its XML file for Notepad++.
+pub fn add(xml: &str, names: &[String], create: usize) {
+    let tags = tags(xml);
+    for name in names.iter().filter(|n| named(n).is_none()) {
+        let mut files = vec![];
+        let (mut line, mut block) = ("", NONE);
+        let mut words = vec![];
+        let mut looks = vec![];
+        let mut mine = false;
+        for t in &tags {
+            let get = |key: &str| t.find(key).unwrap_or("");
+            match t.name {
+                "Language" | "LexerType" => {
+                    mine = get("name").eq_ignore_ascii_case(name);
+                    if mine {
+                        files.extend(get("ext").split_whitespace().map(str::to_lowercase))
+                    }
+                    if mine && t.name == "Language" {
+                        line = get("commentLine");
+                        block = (get("commentStart"), get("commentEnd"));
+                    }
+                }
+                "Keywords" if mine => {
+                    const SETS: [&str; 9] = [
+                        "instre1", "instre2", "type1", "type2", "type3", "type4", "type5", "type6",
+                        "type7",
+                    ];
+                    let set = SETS.iter().position(|s| *s == get("name"));
+                    if let Some(set) = set.filter(|_| !t.text.trim().is_empty()) {
+                        words.push((set, keep(t.text)))
+                    }
+                }
+                "WordsStyle" if mine => {
+                    let color = |key| u32::from_str_radix(get(key), 16).ok();
+                    if let Ok(style) = get("styleID").parse() {
+                        looks.push(Look {
+                            style,
+                            ink: color("fgColor"),
+                            back: color("bgColor"),
+                            font: get("fontStyle").parse().unwrap_or(0),
+                        })
+                    }
+                }
+                _ => {}
+            }
+        }
+        let name = keep(name);
+        let l = Lang {
+            name,
+            lexer: name,
+            files: keep(&files.join(" ")),
+            line: keep(line),
+            block: (keep(block.0), keep(block.1)),
+            words: Vec::leak(words),
+            styles: &[],
+            added: Some(Added { create, looks }),
+        };
+        ADDED.with(|v| v.borrow_mut().push(Box::leak(Box::new(l))));
+    }
+}
+/// Languages stay until SwiftPad closes.
+fn keep(text: &str) -> &'static str {
+    let text = [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&apos;", "'"),
+        ("&amp;", "&"),
+    ]
+    .iter()
+    .fold(text.to_owned(), |t, (from, to)| t.replace(from, to));
+    String::leak(text)
+}
+struct Tag<'a> {
+    name: &'a str,
+    /// The part of it with the attributes, and the text after it.
+    inside: &'a str,
+    text: &'a str,
+}
+impl<'a> Tag<'a> {
+    fn find(&self, key: &str) -> Option<&'a str> {
+        let mut rest = self.inside;
+        while let Some((name, after)) = rest.split_once('=') {
+            let after = after.trim_start();
+            let quote = after.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+            let (value, next) = after[1..].split_once(quote)?;
+            if name.trim() == key {
+                return Some(value);
+            }
+            rest = next;
+        }
+        None
+    }
+}
+/// The opening tags of an XML file, without the ones in comments.
+fn tags(xml: &str) -> Vec<Tag<'_>> {
+    let mut all = vec![];
+    let mut rest = xml;
+    while let Some((_, after)) = rest.split_once('<') {
+        if let Some(after) = after.strip_prefix("!--") {
+            rest = after.split_once("-->").map_or("", |v| v.1);
+            continue;
+        }
+        let Some((tag, next)) = after.split_once('>') else {
+            break;
+        };
+        rest = next;
+        if !tag.starts_with(['/', '?', '!']) {
+            let tag = tag.trim_end_matches('/');
+            let (name, inside) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+            let text = next.split('<').next().unwrap_or("");
+            all.push(Tag { name, inside, text })
+        }
+    }
+    all
 }
 pub fn detect(path: Option<&Path>) -> &'static Lang {
     let Some(name) = path.and_then(|p| p.file_name()) else {
@@ -154,10 +317,12 @@ pub fn detect(path: Option<&Path>) -> &'static Lang {
     };
     let name = name.to_string_lossy().to_ascii_lowercase();
     let ext = name.rsplit_once('.').map_or("", |v| v.1);
+    let all = all();
     let find = |key: &str| {
-        LANGS
-            .iter()
-            .find(|l| !key.is_empty() && l.files.split(' ').any(|v| v == key))
+        // A plugin for a type of file knows more about it.
+        let mut all = all.iter().rev();
+        all.find(|l| !key.is_empty() && l.files.split(' ').any(|v| v == key))
+            .copied()
     };
     // Complete names win, so CMakeLists.txt is not treated as a text file.
     find(&name).or_else(|| find(ext)).unwrap_or(plain())
@@ -180,6 +345,47 @@ mod tests {
             assert_eq!(detect(Some(Path::new(file))).name, want, "{file}");
         }
         assert_eq!(detect(None).name, "Plain text");
+    }
+    #[test]
+    fn plugins_add_languages() {
+        let xml = r#"<?xml version="1.0"?><NotepadPlus><Languages>
+            <Language name="Other" ext="zz"/>
+            <Language name="Mine" ext="mine md" commentLine="//" commentStart="&lt;!">
+                <Keywords name="instre1">a b</Keywords><Keywords name="type1"></Keywords>
+            </Language></Languages><LexerStyles><LexerType name="mine" ext="More">
+            <!-- <WordsStyle styleID="1" fgColor="FFFFFF"/> -->
+            <WordsStyle styleID="2" fgColor="0A0B0C" bgColor="" fontStyle="3" />
+            </LexerType></LexerStyles></NotepadPlus>"#;
+        let names = ["Mine".into(), "Rust".into()];
+        add(xml, &names, 0);
+        add(xml, &names, 0);
+        assert_eq!(count(), LANGS.len() + 1);
+        let l = named("Mine").unwrap();
+        assert_eq!(
+            (l.files, l.line, l.block),
+            ("mine md more", "//", ("<!", ""))
+        );
+        assert_eq!(l.words, [(0, "a b")]);
+        let looks = &l.added.as_ref().unwrap().looks;
+        assert_eq!(looks.len(), 1);
+        let v = &looks[0];
+        assert_eq!(
+            (v.style, v.ink, v.back, v.font),
+            (2, Some(0x0a0b0c), None, 3)
+        );
+        // It wins over the language that comes with SwiftPad.
+        assert_eq!(detect(Some(Path::new("a.MD"))).name, "Mine");
+        for broken in [
+            "<",
+            "<!--",
+            "<a b",
+            "<Language name=",
+            "<Language name='Mine>",
+        ] {
+            assert!(tags(broken).len() < 2)
+        }
+        add("<Language name=\"Half", &["Half".into()], 0);
+        assert_eq!(named("Half").unwrap().files, "");
     }
     #[test]
     fn extensions_are_unambiguous() {

@@ -1386,7 +1386,7 @@ mod tests {
                     .wrapping_add(1442695040888963407);
                 text.extend_from_slice(parts[(seed >> 33) as usize % parts.len()]);
             }
-            for l in lang::LANGS.iter() {
+            for l in lang::all() {
                 symbols(l.name, &text);
             }
         }

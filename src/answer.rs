@@ -47,9 +47,28 @@ const LANGUAGES: [(i32, &str); 34] = [
     (90, "Go"),
     (92, "TOML"),
 ];
+/// The other languages of Notepad++, which plugins may ask for by number.
+#[rustfmt::skip]
+const UNKNOWN: [(i32, &str); 62] = [
+    (5, "Objective-C"), (7, "RC"), (14, "NFO"), (16, "ASP"), (19, "Embedded JS"), (24, "TeX"),
+    (25, "Fortran free form"), (27, "ActionScript"), (28, "NSIS"), (29, "TCL"), (30, "Lisp"),
+    (31, "Scheme"), (32, "Assembly"), (34, "Properties file"), (35, "PostScript"),
+    (37, "Smalltalk"), (38, "VHDL"), (39, "KiXtart"), (40, "AutoIt"), (41, "CAML"), (42, "Ada"),
+    (43, "Verilog"), (44, "MATLAB"), (45, "Haskell"), (46, "Inno Setup"),
+    (47, "Internal Search"), (50, "COBOL"), (51, "Gui4Cli"), (52, "D"), (55, "JSP"),
+    (56, "CoffeeScript"), (59, "Fortran fixed form"), (60, "BaanC"), (61, "S-Record"),
+    (62, "Intel HEX"), (63, "Tektronix extended HEX"), (65, "ASN.1"), (66, "AviSynth"),
+    (67, "BlitzBasic"), (68, "PureBasic"), (69, "FreeBASIC"), (70, "Csound"), (71, "Erlang"),
+    (72, "ESCRIPT"), (73, "Forth"), (74, "LaTeX"), (75, "MMIXAL"), (76, "Nim"),
+    (77, "Nncrontab"), (78, "OScript"), (79, "REBOL"), (80, "registry"), (82, "Spice"),
+    (83, "txt2tags"), (84, "Visual Prolog"), (86, "JSON5"), (87, "mssql"), (88, "GDScript"),
+    (89, "Hollywood"), (91, "Raku"), (93, "SAS"), (94, "Error List"),
+];
+/// The number of the first language that comes from a plugin.
+const ADDED: i32 = 95;
 /// Menu commands of Notepad++, and the ones here that do the same.
 #[rustfmt::skip]
-const COMMANDS: [(usize, usize); 103] = [
+const COMMANDS: [(usize, usize); 102] = [
     (41001, 1), (41002, 2), (41003, 7), (41004, 303), (41005, 304), (41006, 4),
     (41007, 6), (41008, 5), (41010, 346), (41011, 8), (41014, 301), (41015, 302),
     (41019, 308), (41020, 348), (41021, 307), (41022, 3), (41023, 349), (41027, 348),
@@ -67,7 +86,7 @@ const COMMANDS: [(usize, usize); 103] = [
     (44010, 58), (44019, 24), (44020, 372), (44022, 13), (44023, 2333),
     (44024, 2334), (44025, 24), (44026, 25), (44029, 59), (44032, 371),
     (44033, 28), (44034, 370), (44080, 374), (44084, 500), (44085, 14),
-    (44095, 9), (44096, 377), (44097, 375), (10001, 49), (10002, 49),
+    (44095, 9), (44096, 377), (44097, 375), (10002, 49),
     (45001, 31), (45002, 32), (45003, 33), (45004, 394), (45005, 35), (45006, 37),
     (45007, 36), (45008, 34), (45009, 394), (45010, 34), (45011, 35), (45012, 37),
     (45013, 36),
@@ -83,6 +102,9 @@ const LANGUAGE_MENU: [(usize, i32); 32] = [
     (46089, 90), (46091, 92),
 ];
 
+/// Moves a tab to the other side of the split view.
+const OTHER_SIDE: usize = 10001;
+
 /// A command here for one in the menu of Notepad++.
 fn translate(id: usize) -> Option<(usize, isize)> {
     match id {
@@ -91,14 +113,16 @@ fn translate(id: usize) -> Option<(usize, isize)> {
         46000.. => {
             let n = LANGUAGE_MENU.iter().find(|c| c.0 == id)?.1;
             let own = language(n)?;
-            let i = lang::LANGS.iter().position(|l| eq(l, own))?;
-            Some((400 + i, 0))
+            Some((400 + lang::place(own), 0))
         }
         _ => COMMANDS.iter().find(|c| c.0 == id).map(|c| (c.1, 0)),
     }
 }
 /// Do what this command of Notepad++ does. False if there is no such thing here.
 pub unsafe fn menu(h: HWND, id: usize) -> bool {
+    if id == OTHER_SIDE {
+        return with(|a| a.change_side()).is_some();
+    }
     let Some((id, arg)) = translate(id) else {
         return false;
     };
@@ -166,6 +190,22 @@ impl App {
         let all = self.docs.iter().enumerate();
         all.filter(|(_, d)| here(d)).map(|(i, _)| i).collect()
     }
+    /// Move the current tab to the other side. The right one only ever has one tab,
+    /// so the one that was there comes back.
+    unsafe fn change_side(&mut self) {
+        if self.compare.is_some() {
+            self.end_compare(None);
+        }
+        let h = self.d().h;
+        let left = match self.panes {
+            Some((_, r)) if r == h => None,
+            Some((_, r)) => Some(r),
+            None => self.docs.iter().rev().map(|d| d.h).find(|o| *o != h),
+        };
+        self.panes = left.map(|l| (l, h));
+        self.select(self.i);
+        self.refresh();
+    }
     fn tab_of(&self, id: usize) -> Option<usize> {
         self.docs.iter().position(|d| d.h as usize == id)
     }
@@ -178,14 +218,19 @@ impl App {
     }
 }
 fn language_number(l: &lang::Lang) -> i32 {
+    if let Some(i) = lang::place_added(l) {
+        return ADDED + i as i32;
+    }
     let found = LANGUAGES.iter().find(|v| v.1 == l.name);
     found.map_or(0, |v| v.0)
 }
 fn language(n: i32) -> Option<&'static lang::Lang> {
     // JavaScript has another number inside a web page.
     let n = if n == 19 { 58 } else { n };
-    let name = LANGUAGES.iter().find(|v| v.0 == n)?.1;
-    lang::LANGS.iter().find(|l| l.name == name)
+    if n >= ADDED {
+        return lang::get_added((n - ADDED) as usize);
+    }
+    lang::named(LANGUAGES.iter().find(|v| v.0 == n)?.1)
 }
 unsafe fn set_language(id: usize, n: i32) -> bool {
     let Some(l) = language(n) else { return false };
@@ -552,12 +597,18 @@ pub unsafe fn reply(h: HWND, m: u32, a: usize, b: isize) -> isize {
             first.is_some() as _
         }
         83 | 84 => {
-            let Some((n, name)) = LANGUAGES.iter().find(|l| l.0 == a as i32) else {
-                return 0;
+            let n = a as i32;
+            let known = LANGUAGES.iter().chain(&UNKNOWN).find(|l| l.0 == n);
+            let name = match known {
+                Some((0, _)) => "Normal text",
+                Some((_, name)) => name,
+                None => match language(n) {
+                    Some(l) => l.name,
+                    None => return 0,
+                },
             };
-            let name = if *n == 0 { "Normal text" } else { name };
             let text = match m - FIRST {
-                84 if *n != 0 => format!("{name} source file"),
+                84 if n != 0 => format!("{name} source file"),
                 84 => format!("{name} file"),
                 _ => name.to_owned(),
             };
@@ -684,7 +735,8 @@ unsafe fn about_file(app: &App, what: u32, room: usize, to: isize) -> isize {
                 name_at(d)
             }
         }
-        7 => part(exe.parent().map(|p| p.as_os_str())),
+        // Plugins look for their own files in `plugins` inside this folder.
+        7 => units(prefs::folder()),
         8 => return line as _,
         9 => return d.s(2129, d.get(2008), 0),
         10 => units(&exe),
@@ -764,11 +816,11 @@ mod tests {
     }
     #[test]
     fn every_language_is_known() {
-        for l in lang::LANGS {
+        for l in lang::all() {
             assert!(LANGUAGES.iter().any(|v| v.1 == l.name), "{}", l.name);
         }
         for (n, name) in LANGUAGES {
-            assert!(lang::LANGS.iter().any(|l| l.name == name), "{name}");
+            assert!(lang::named(name).is_some(), "{name}");
             assert!(n == 15 || language_number(language(n).unwrap()) == n);
         }
         assert_eq!(translate(41006), Some((4, 0)));

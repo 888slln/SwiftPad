@@ -456,7 +456,7 @@ fn settle(same: &mut Vec<Same>, sides: [(&Text, &[u32]); 2]) {
     for i in 1..same.len() {
         let (last, next) = (same[i - 1], same[i]);
         let gaps = [last.0 + last.2..next.0, last.1 + last.2..next.1];
-        let k = match gaps.each_ref().map(|g| g.is_empty()) {
+        let k = match gaps.each_ref().map(Range::is_empty) {
             [false, true] => 0,
             [true, false] => 1,
             _ => continue,

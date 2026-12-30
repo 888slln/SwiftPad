@@ -321,9 +321,14 @@ unsafe fn run(owner: HWND, plan: Plan, fill: impl FnOnce(HWND), handler: Handler
     let before = GetFocus();
     HOT.set(null_mut());
     soften(h, false);
-    if !owner.is_null() {
-        EnableWindow(owner, 0);
-    }
+    // The popup for find and replace waits as well.
+    let others = [owner, prompt::window()];
+    let enable = |on| {
+        for h in others.iter().filter(|h| !h.is_null()) {
+            EnableWindow(*h, on);
+        }
+    };
+    enable(0);
     if matches!(plan.tone, Some(Tone::Warn | Tone::Fail)) {
         MessageBeep(MB_ICONWARNING);
     }
@@ -347,9 +352,7 @@ unsafe fn run(owner: HWND, plan: Plan, fill: impl FnOnce(HWND), handler: Handler
         }
     }
     // Enable the owner first, or Windows activates some other program.
-    if !owner.is_null() {
-        EnableWindow(owner, 1);
-    }
+    enable(1);
     SetWindowLongPtrW(h, GWLP_USERDATA, 0);
     DestroyWindow(h);
     if !before.is_null() {
@@ -946,7 +949,7 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
         );
         return None;
     }
-    let names: Vec<&str> = all.iter().map(|s| s.as_str()).collect();
+    let names: Vec<&str> = all.iter().map(String::as_str).collect();
     let p = px;
     let (width, height) = (p(440), p(344));
     let room = width - p(PAD * 2);

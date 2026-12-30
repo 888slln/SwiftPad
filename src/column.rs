@@ -57,7 +57,7 @@ fn numbers(start: i64, step: i64, count: usize, zeros: bool) -> Option<Vec<Strin
             }
         })
         .collect();
-    let longest = all.iter().map(|s| s.len()).max().unwrap_or(0);
+    let longest = all.iter().map(String::len).max().unwrap_or(0);
     Some(
         all.into_iter()
             .map(|s| {
@@ -125,12 +125,12 @@ impl App {
             spans.resize(last - first + 1, (left, right));
         }
         let items = if count {
-            let field = |i: usize| value(self.bar[i]).trim().parse::<i64>().ok();
-            let (Some(start), Some(step)) = (field(12), field(13)) else {
+            let field = |i: usize| self.prompt.typed(i).trim().parse::<i64>().ok();
+            let (Some(start), Some(step)) = (field(2), field(3)) else {
                 note("Start and step must be whole numbers");
                 return;
             };
-            let zeros = chrome::checked(self.bar[14]);
+            let zeros = self.prompt.has(prompt::ZEROS);
             match numbers(start, step, spans.len(), zeros) {
                 Some(v) => v,
                 None => {
@@ -139,7 +139,7 @@ impl App {
                 }
             }
         } else {
-            let text = value(self.bar[0]);
+            let text = self.prompt.typed(0);
             if text.is_empty() {
                 note("Type the text to insert first");
                 return;
@@ -173,12 +173,7 @@ impl App {
         let width = items[0].trim_end_matches(PAD).chars().count();
         let caret = d.s(2456, first, (spans[0].0 + width) as _);
         d.s(2025, caret as _, 0);
-        let n = spans.len();
-        note(format!(
-            "Changed {} line{}",
-            group(n),
-            if n == 1 { "" } else { "s" }
-        ));
+        note(format!("Changed {}", plural(spans.len(), "line")));
         self.command(67, 0);
     }
 }

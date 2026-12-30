@@ -9,10 +9,10 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
+- [Find and replace](#find-and-replace)
 - [Editing](#editing)
 - [Compare two files](#compare-two-files)
 - [JSON and XML](#json-and-xml)
-- [Replace in files](#replace-in-files)
 - [Large files](#large-files)
 - [Remembered tabs](#remembered-tabs)
 - [Sessions, macros and plugins](#sessions-macros-and-plugins)
@@ -35,13 +35,35 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 
 - **Open:** Ctrl+O opens files and Ctrl+Shift+O opens a folder. You can also drop either onto the window.
 - **Folder panel:** double-click a file or folder to open it. Ctrl+P filters the list by name, and Enter opens the first match. F5 refreshes it.
-- **Find:** Ctrl+F searches the open file and Ctrl+H adds Replace. **Aa** matches case, **W** matches whole words and **.\*** uses regular expressions. F3 and Shift+F3 move between matches, and go on from the other end of the file after the last one. Ctrl+F3 finds the selected word. Replace all stops if a match is empty.
-- **Find in files:** Ctrl+Shift+F searches the open folder and its subfolders, with the same **Aa**, **W** and **.\*** choices as Find. The matching lines are listed under each file. Double-click one to go to it. F5 stops the search or returns to the folder. Binary files, symbolic links and `.git`, `.hg`, `.svn` and `.jj` folders are skipped. The list shows up to 100 lines of a file and 20,000 rows in total, but every match is counted.
 - **Go to:** Ctrl+G goes to a line. Ctrl+F2 sets a bookmark, and F2 goes to the next one.
 - **Fold code:** click the margin or use the View menu.
 - **Tabs:** Ctrl+Tab goes to the next tab. Ctrl+W closes the current one.
 - **Split view:** F6 shows two tabs side by side. Click a side to edit it, and press F6 again to close the split.
 - **Save:** Ctrl+S saves and Ctrl+Shift+S saves under another name. Line endings are in the Edit menu, and encodings have their own menu.
+
+## Find and replace
+
+Ctrl+F finds, Ctrl+H replaces and Ctrl+Shift+F searches the open folder. They share one popup that stays open while you work. Drag it by any empty part. It moves out of the way if it would cover a match.
+
+- **Matches:** they light up in the text as you type, and the field shows how many there are. Enter goes to the next one and Shift+Enter to the previous one. F3 and Shift+F3 do the same after you close the popup, and Ctrl+F3 finds the selected word.
+- **Replace:** changes the current match and goes to the next one. Before that, you see what it will become under the options. Replace all changes the whole file in one undo step. All tabs does it in every open tab, after showing you how many matches each one has.
+- **Only in selection:** searches just the text you selected. It's switched on for you if you select several lines before you open the popup.
+- **Keep capitals:** if you replace *one* with *two*, One becomes Two and ONE becomes TWO.
+- **Use \n and \t:** type `\n` for a line break, `\t` for a tab and `\x41` or `\u00e9` for any other character.
+- **Regular expression:** in the new text, `$1` is the first group and `$0` the whole match. `\U` and `\L` turn what follows into capitals or small letters until `\E`, and `\u` and `\l` do that for one letter. If a pattern isn't valid, the popup says why.
+- **Select all:** selects every match, so you can type in all places at once. The ⋯ menu can also mark the matches or bookmark their lines.
+- **Earlier texts:** press Up in a field, or click its arrow. They are stored in `%LOCALAPPDATA%\SwiftPad\searches.txt`, unless you turn off Settings > Remember tabs and unsaved text. The arrow's menu can clear them.
+
+### In a folder
+
+Find all lists the matching lines under each file. Double-click one to go to it. F5 stops the search or returns to the folder. The list shows up to 100 lines of a file and 20,000 rows in total, but every match is counted.
+
+Replace all shows the files with their counts and asks before it writes anything.
+
+- Subfolders are included. Binary files, symbolic links and `.git`, `.hg`, `.svn` and `.jj` folders are skipped. Replace also skips files over 128 MiB and open files with unsaved changes.
+- SwiftPad keeps encodings and line endings. If it can't change a file safely, it leaves the file alone and tells you.
+- Search > Undo replace in files restores the last run until SwiftPad closes. Files changed again since then are left alone.
+- The original files are copied to `%LOCALAPPDATA%\SwiftPad\replaced` first. Copies from earlier sessions are deleted after a week.
 
 ## Editing
 
@@ -50,7 +72,7 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 - **Comments:** Ctrl+Q for lines, Ctrl+Shift+Q for a block.
 - **Highlights:** matching brackets, and other copies of a selected word. A bar beside the text marks edited lines (orange) and saved edits (green).
 - **Function list (View):** the functions, types and headings in the file. Click one to go there. The list follows the caret and updates when you pause typing. It isn't available for HTML, XML, JSON, YAML, Diff, plain text or files over 4 MiB. It can miss names in unusual code.
-- **Column editor (Alt+C):** puts the same text, or counting numbers, on many lines. It uses the selected lines or column selection (Alt+drag). With nothing selected it fills from the caret down to the last line. Zeros pads the numbers to equal width.
+- **Column editor (Alt+C):** puts the same text, or counting numbers, on many lines. It uses the selected lines or column selection (Alt+drag). With nothing selected it fills from the caret down to the last line. Leading zeros gives all numbers the same width.
 - **Document map (View):** a miniature of the file. Click or drag to scroll.
 - **Follow file changes (View):** keeps a growing log up to date. Other files ask before reloading when another program changes them.
 - **Tools:** word count and MD5, SHA-1, SHA-256 or SHA-512, copied to the clipboard.
@@ -78,15 +100,6 @@ The Tools menu can tidy a file with one item per line (Ctrl+Shift+J), minify it,
 - Values and their order never change. In XML, neither does text that is mixed with tags. Comments stay too, except when you minify.
 - With something selected, only that part changes.
 - Undo brings back the old layout in one step.
-
-## Replace in files
-
-Open a folder, then press Ctrl+Shift+H. Find all lists the matching files with their counts. Replace all shows the totals and asks before it writes anything.
-
-- Subfolders are included. Binary files, links, files over 128 MiB and `.git`, `.hg`, `.svn` and `.jj` folders are skipped. So are open files with unsaved changes.
-- SwiftPad keeps encodings and line endings. If it can't change a file safely, it leaves the file alone and tells you.
-- Search > Undo replace in files restores the last run until SwiftPad closes. Files changed again since then are left alone.
-- The original files are copied to `%LOCALAPPDATA%\SwiftPad\replaced` first. Copies from earlier sessions are deleted after a week.
 
 ## Large files
 

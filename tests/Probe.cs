@@ -14,6 +14,9 @@ public class Probe {
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,IntPtr l);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool PostMessage(IntPtr h,int m,IntPtr w,IntPtr l);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,string s); public static bool SetWindowText(IntPtr h,string s){return SendMessage(h,12,IntPtr.Zero,s)!=IntPtr.Zero;}
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,[Out]int[] r);
+ // Left, top, right and bottom on the screen.
+ public static int[] Box(IntPtr h){var r=new int[4];GetWindowRect(h,r);return r;}
  public static long S(IntPtr h,int m,int a=0,int b=0){return SendMessage(h,m,(IntPtr)a,(IntPtr)b).ToInt64();}
  public static string Class(IntPtr h){var b=new StringBuilder(128);GetClassName(h,b,128);return b.ToString();}
  public static IntPtr Window(int pid){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&(Class(h)=="SwiftPadWindow"||Class(h)=="Notepad++"||Class(h)=="Notepad")){found=h;return false;}return true;},IntPtr.Zero);return found;}
@@ -44,8 +47,21 @@ public class Probe {
  }throw new Exception("No matching window or contents for "+exe+" "+args);}
  finally{if(!p.HasExited)p.Kill();}
  }}
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h,int m,IntPtr n,StringBuilder s);
+ public static string Text(IntPtr h){var b=new StringBuilder(1000);SendMessage(h,13,(IntPtr)1000,b);return b.ToString();}
+ // A window of this program that isn't the main one, such as a message, a menu or the find popup.
+ public static IntPtr Popup(int pid,string name){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&Class(h)==name){found=h;return false;}return true;},IntPtr.Zero);return found;}
+ [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
+ [DllImport("user32.dll")] static extern bool AttachThreadInput(int a,int b,bool on);
+ [DllImport("user32.dll")] static extern bool SetKeyboardState(byte[] k);
+ [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr h);
+ // Press a key with "c" for Ctrl, "s" for Shift and "a" for Alt. This shares the key state with the
+ // window instead of sending real keystrokes, which would go to whatever is in front.
+ public static void Press(IntPtr h,int key,string with=""){
+  int id,t=(int)GetWindowThreadProcessId(h,out id),me=GetCurrentThreadId();AttachThreadInput(me,t,true);
+  try{SetFocus(h);var k=new byte[256];
+   if(with.Contains("c"))k[17]=k[162]=128;if(with.Contains("s"))k[16]=k[160]=128;if(with.Contains("a"))k[18]=k[164]=128;
+   SetKeyboardState(k);PostMessage(h,with.Contains("a")?260:256,(IntPtr)key,(IntPtr)1);Thread.Sleep(220);SetKeyboardState(new byte[256]);
+  }finally{AttachThreadInput(me,t,false);}
+ }
 }
-
-
-
-

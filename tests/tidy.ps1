@@ -1,7 +1,5 @@
 # Tidy, minify and check JSON and XML.
 . "$PSScriptRoot\probe.ps1"
-function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
-function Send-Command($id){[void][Probe]::PostMessage($h,0x8001,$id,0);Start-Sleep -Milliseconds 200}
 # Save the text to read it, because only the editor's own process can hand it out.
 function Get-Text($path){Save-File $path {Send-Command 4};[IO.File]::ReadAllText($path)}
 function Open-File($name,$text){

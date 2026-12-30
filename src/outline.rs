@@ -189,7 +189,7 @@ fn mask(lang: &str, b: &[u8]) -> Vec<u8> {
         } else if c == b'\''
             && prev.is_ascii_digit()
             && any(&["C", "C++"])
-            && rest.get(1).is_some_and(|c| c.is_ascii_alphanumeric())
+            && rest.get(1).is_some_and(u8::is_ascii_alphanumeric)
         {
             i
         } else if c == b'"' || c == b'\'' || c == b'`' && (script || lang == "Go") {
@@ -908,7 +908,7 @@ fn by_line(lang: &str, text: &[u8]) -> Vec<Symbol> {
             }
             "Batch" => {
                 if t[0] == b':' && t.get(1).is_some_and(|&c| word_byte(c)) {
-                    let end = t.iter().position(|c| c.is_ascii_whitespace());
+                    let end = t.iter().position(u8::is_ascii_whitespace);
                     push(show(&t[1..end.unwrap_or(t.len())]), 0, false)
                 }
                 continue;

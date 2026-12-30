@@ -41,7 +41,7 @@ function Measure-Folder {
  try{
   $h=[Probe]::Opened($p.Id);Start-Sleep 1;$e=[Probe]::Children($h,'Scintilla')[0]
   if($sp){
-   [Job]::Queue($h,$e,48);$list=[Probe]::Children($h,'ListBox')[0];$field=[Probe]::Children($h,'Edit')[0]
+   [Job]::Queue($h,$e,48);$list=[Probe]::Children($h,'ListBox')[0];$field=@(Get-Fields)[0]
    $find={[Job]::Queue($h,$e,61);foreach($i in 1..60000){if([Probe]::S($list,395) -eq 2){break};[Threading.Thread]::Sleep(1)}}
    $done={[Probe]::S($list,395) -eq 2}
   }else{
@@ -70,7 +70,7 @@ try{foreach($r in 0..$Rounds){foreach($exe in $(if($r%2){$swift,$npp}else{$npp,$
   foreach($i in 1..200){$e=[Probe]::Children($h,'Scintilla')|Where-Object{[Probe]::S($_,2006) -gt 60MB}|Select-Object -First 1;if($e){break};Start-Sleep -Milliseconds 50}
   Start-Sleep 2;$size=Get-Length;$lines=[Probe]::S($e,2154)
   if($sp){
-   $fields={[Probe]::Children($h,'Edit')};[Job]::Queue($h,$e,11)
+   $fields={Get-Fields};[Job]::Queue($h,$e,11)
    $press=@{Count=333;Next=20;Replace=63};$run={param($what)[Job]::Queue($h,$e,$press[$what])}
    $undo={[Job]::Queue($h,$e,2176)};$dos={[Job]::Queue($h,$e,31)};$save={[Job]::Queue($h,$e,4)}
   }else{

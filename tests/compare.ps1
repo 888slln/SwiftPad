@@ -1,13 +1,10 @@
 # Two files side by side.
 . "$PSScriptRoot\probe.ps1"
-function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
-function Send-Command($id){[void][Probe]::PostMessage($h,0x8001,$id,0);Start-Sleep -Milliseconds 200}
 function S($e,$m,$a=0,$b=0){[Probe]::S($e,$m,$a,$b)}
 function Wait-Until([scriptblock]$ok){$w=[Diagnostics.Stopwatch]::StartNew();while($w.ElapsedMilliseconds -lt 5000){if(& $ok){return $true};Start-Sleep -Milliseconds 50};$false}
-function Get-Editors{@([Probe]::Children($h,'Scintilla')|Sort-Object {$r=New-Object int[] 4;[void][Side]::GetWindowRect($_,$r);$r[0]})}
+function Get-Editors{@([Probe]::Children($h,'Scintilla')|Sort-Object {[Probe]::Box($_)[0]})}
 # How far down a line is on the screen.
-function Get-Y($e,$line){$r=New-Object int[] 4;[void][Side]::GetWindowRect($e,$r);$r[1]+(S $e 2165 0 (S $e 2167 $line))}
-Add-Type 'using System;using System.Runtime.InteropServices;public class Side{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);}'
+function Get-Y($e,$line){[Probe]::Box($e)[1]+(S $e 2165 0 (S $e 2167 $line))}
 $folder="$work\compare-$PID";[void][IO.Directory]::CreateDirectory($folder)
 $body=1..200|ForEach-Object{"line number $_"}
 $old=@($body[0..19])+'only in the old file'+@($body[20..99])+'let size = 10;'+@($body[100..199])
@@ -50,7 +47,7 @@ try{
  Assert-Editor (Wait-Until {(S $l 2374) -eq 3 -and (Get-Y $l 10) -eq (Get-Y $r 12)}) 'both zoom'
  [void][Probe]::PostMessage($h,0x8001,100,1)
  Assert-Editor (Wait-Until {@([Probe]::Children($h,'Scintilla')).Count -eq 1}) 'another tab shows up alone'
- $frame=New-Object int[] 4;$area=New-Object int[] 4;[void][Side]::GetWindowRect(@([Probe]::Children($h,'Scintilla'))[0],$area);[void][Side]::GetWindowRect($h,$frame)
+ $frame=[Probe]::Box($h);$area=[Probe]::Box((Get-Editor))
  Assert-Editor ($area[2]-$area[0] -gt ($frame[2]-$frame[0])*0.8) 'with all the room'
  [void][Probe]::PostMessage($h,0x8001,100,2);Start-Sleep -Milliseconds 300
  Assert-Editor (@(Get-Editors).Count -eq 2 -and (Get-Y $l 10) -eq (Get-Y $r 12)) 'and both are back with either of them'

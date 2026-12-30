@@ -20,7 +20,6 @@ public class Monitor{
  public static int Set(int step){var v=Ask(-4,6);v[5]=step;return DisplayConfigSetDeviceInfo(v);}
 }
 '@
-function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
 $steps=[Monitor]::Steps()
 if(!$steps){'This display has no scale to change.';exit 0}
 # Without a choice of its own, the display has the recommended scale. That's step 0.

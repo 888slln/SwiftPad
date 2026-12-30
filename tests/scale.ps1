@@ -1,8 +1,6 @@
 # The window follows a drag of its edge, and everything follows the scale of the display.
 . "$PSScriptRoot\probe.ps1"
 Add-Type 'using System;using System.Runtime.InteropServices;public class Edge{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,int f);[DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);[DllImport("user32.dll")]static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);[DllImport("user32.dll")]static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);public static int Aware(IntPtr h){return GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h));}public static int[] Box(IntPtr h){var r=new int[4];GetWindowRect(h,r);return new[]{r[2]-r[0],r[3]-r[1],r[0],r[1]};}}'
-function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
-function Send-Command($id){[void][Probe]::PostMessage($h,0x8001,$id,0);Start-Sleep -Milliseconds 200}
 function Get-One($class,$i=0){[Probe]::Children($h,$class)[$i]}
 $p=Start-Process $swift -ArgumentList 'src src/find.rs' -PassThru
 try{
@@ -28,9 +26,9 @@ try{
 
  Assert-Editor ($two.Row -eq 44 -and $two.Mark -eq 28 -and $two.Fold -eq 26) 'rows and margins grow with the display scale'
  Assert-Editor ($two.Top -eq 186) 'the editor starts below the larger toolbar'
- Send-Command 10;$box=Get-One 'Edit'
+ Send-Command 10;$box=@(Get-Fields)[0]
  Assert-Editor ([Edge]::Box($box)[1] -eq 34) 'so do text fields made later'
- Set-Scale 144;Assert-Editor ([Edge]::Box((Get-One 'Edit'))[1] -eq 25) 'text fields change with the scale'
+ Set-Scale 144;Assert-Editor ([Edge]::Box(@(Get-Fields)[0])[1] -eq 25) 'text fields change with the scale'
  Send-Command 67;Set-Scale $scale;$back=Get-Look
  Assert-Editor ("$back" -eq "$one") 'everything is back to normal on the first monitor'
  [void][Probe]::PostMessage($h,16,0,0);Assert-Editor ($p.WaitForExit(10000)) 'clean exit'

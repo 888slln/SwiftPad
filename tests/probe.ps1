@@ -23,3 +23,11 @@ function Save-File($path,[scriptblock]$save){
  }
  Start-Sleep -Milliseconds 300
 }
+function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
+# Run a command of the program in $p, whose window is $h.
+function Send-Command($id,$wait=200,$value=0){[void][Probe]::PostMessage($h,0x8001,$id,$value);Start-Sleep -Milliseconds $wait}
+function Send-Key($w,$key){[void][Probe]::PostMessage($w,256,$key,1)}
+function Get-Editor{[Probe]::Children($h,'Scintilla')[0]}
+# The text fields of the popup for find, replace and the like.
+function Get-Fields{$w=[Probe]::Popup($p.Id,'SwiftPadPrompt');if($w -ne 0){[Probe]::Children($w,'Edit')}}
+function Stop-Editor{if(!$p.HasExited){$p.Kill();$p.WaitForExit()}}

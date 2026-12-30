@@ -1,14 +1,10 @@
 # Find in files: encodings, options, the list of lines and going to a match.
 . "$PSScriptRoot\probe.ps1"
-Add-Type 'using System;using System.Runtime.InteropServices;public class Part{[DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr h);}'
-function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
-function Send-Command($id){[void][Probe]::PostMessage($h,0x8001,$id,0);Start-Sleep -Milliseconds 150}
-function Set-Option($id){foreach($b in [Probe]::Children($h,'Button')){if([Part]::GetDlgCtrlID($b) -eq $id){[void][Probe]::S($b,245)}}}
 function Get-Rows{[Probe]::S([Probe]::Children($h,'ListBox')[0],395)}
 # Wait for the list, because a busy computer takes longer.
 function Test-Rows($want){foreach($i in 1..60){if((Get-Rows) -eq $want){return $true};Start-Sleep -Milliseconds 50};$false}
 function Search-Folder($text,$want){
- [void][Probe]::SetWindowText([Probe]::Children($h,'Edit')[0],$text);Send-Command 61
+ [void][Probe]::SetWindowText(@(Get-Fields)[0],$text);Send-Command 61
  Test-Rows $want
 }
 $dir=Join-Path $work 'encodings';[void](New-Item -ItemType Directory "$dir\sub","$dir\.git" -Force)
@@ -24,11 +20,11 @@ $p=Start-Process $swift -ArgumentList "`"$dir`"" -PassThru
 try{
  Start-Sleep -Milliseconds 700;$h=[Probe]::Opened($p.Id);Send-Command 48
  Assert-Editor (Search-Folder 'ZEBRA' 15) 'five encodings, two lines each, no binary file or version control'
- Set-Option 65;Assert-Editor (Search-Folder 'Zebra' 10) 'match case'
- Set-Option 65;Set-Option 68;Assert-Editor ((Search-Folder 'zebras' 10) -and (Search-Folder 'zebr' 0)) 'whole words'
- Set-Option 68;Set-Option 66;Assert-Editor (Search-Folder '^\s+z\w+ .t.$' 10) 'regular expression'
+ Send-Command 65;Assert-Editor (Search-Folder 'Zebra' 10) 'match case'
+ Send-Command 65;Send-Command 68;Assert-Editor ((Search-Folder 'zebras' 10) -and (Search-Folder 'zebr' 0)) 'whole words'
+ Send-Command 68;Send-Command 66;Assert-Editor (Search-Folder '^\s+z\w+ .t.$' 10) 'regular expression'
  Assert-Editor (Search-Folder '(' 10) 'a mistake in a pattern keeps the results'
- Set-Option 66;[void](Search-Folder 'ÉTÉ' 10)
+ Send-Command 66;[void](Search-Folder 'ÉTÉ' 10)
  $list=[Probe]::Children($h,'ListBox')[0]
  foreach($row in 1,3,5,7,9){
   [void][Probe]::S($list,0x186,$row);Send-Command 50;Start-Sleep -Milliseconds 100

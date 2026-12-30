@@ -24,12 +24,7 @@ unsafe extern "system" fn map_proc(
 ) -> isize {
     match m {
         WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONUP | WM_LBUTTONDBLCLK => {
-            if m == WM_LBUTTONDOWN {
-                SetCapture(h);
-            }
-            if m == WM_LBUTTONUP {
-                ReleaseCapture();
-            } else if a & 1 != 0 {
+            if dragging(h, m, a) {
                 let y = (l >> 16) as i16 as isize;
                 let pos = send(h, 2022, 4, y);
                 PostMessageW(parent as HWND, CMD, 109, send(h, 2166, pos as _, 0));
@@ -236,10 +231,7 @@ impl App {
         }
         DeleteDC(job.dc);
         note(match pages {
-            Some(n) => format!(
-                "Sent {n} page{} to the printer",
-                if n == 1 { "" } else { "s" }
-            ),
+            Some(n) => format!("Sent {} to the printer", plural(n, "page")),
             None => "Printing failed".into(),
         });
     }
@@ -343,26 +335,7 @@ pub unsafe fn print_to(
 #[ignore = "needs the Microsoft Print to PDF printer"]
 fn prints_to_pdf() {
     unsafe {
-        let dll = std::env::current_dir()
-            .unwrap()
-            .join("vendor/Scintilla.dll");
-        assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
-        let h = CreateWindowExW(
-            0,
-            w("Scintilla").as_ptr(),
-            null(),
-            WS_OVERLAPPEDWINDOW,
-            0,
-            0,
-            600,
-            400,
-            null_mut(),
-            null_mut(),
-            GetModuleHandleW(null()),
-            null(),
-        );
-        assert!(!h.is_null());
-        let d = Doc::view(h, lang::plain());
+        let (_turn, d) = Doc::blank();
         d.theme();
         let text = "A printed line\r\n".repeat(200);
         d.s(2001, text.len(), text.as_ptr() as _);
@@ -385,6 +358,6 @@ fn prints_to_pdf() {
         }
         assert!(std::fs::read(&out).unwrap().starts_with(b"%PDF"));
         std::fs::remove_file(out).unwrap();
-        DestroyWindow(h);
+        DestroyWindow(d.h);
     }
 }

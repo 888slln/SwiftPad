@@ -1,14 +1,17 @@
-//! Regular expressions for searching many files. They find what the editor's own
-//! search finds within a line, but the time they take only grows with the length of
-//! the line, so no pattern can bring a search to a standstill.
+//! Regular expressions, and the text that takes the place of a match. A pattern is
+//! tried line by line, and the time that takes only grows with the length of the line.
+//! One that asks for line breaks goes through the whole text, with a limit on the work.
 use super::scan::Needle;
 
 /// The longest program a pattern may turn into, and how deep groups may go.
 const MOST: usize = 20_000;
 const DEEP: usize = 100;
-/// Steps for one line when a pattern looks ahead or refers back to a group. Those are
+/// Steps for one line when a pattern looks around or refers back to a group. Those are
 /// the ones that can't be kept short in another way.
 const STEPS: usize = 2_000_000;
+/// Steps for a whole text, and how many ways to go on may wait at once.
+const TOTAL: usize = 200_000_000;
+const WAITING: usize = 4_000_000;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
@@ -82,6 +85,8 @@ enum Node {
     Char(char),
     Any,
     Set(Set),
+    /// Any kind of line break.
+    Break,
     Begin,
     End,
     Edge(bool),
@@ -91,12 +96,14 @@ enum Node {
     Group(Box<Node>, Option<usize>),
     Repeat(Box<Node>, usize, Option<usize>, bool),
     Ahead(Box<Node>, bool),
+    Behind(Box<Node>, bool),
 }
 #[derive(Debug)]
 enum Op {
     Char(char),
     Any,
     Set(Set),
+    Break,
     Begin,
     End,
     Edge(bool),
@@ -112,6 +119,9 @@ enum Op {
     /// The rest up to the matching `Found` has to fit here, or must not. Then go on
     /// at the given place.
     Ahead(bool, usize),
+    /// The same for what comes before, which has to end at the place in a slot.
+    Behind(bool, usize, usize),
+    Until(usize),
     Found,
 }
 type Rest<'a> = std::iter::Peekable<std::str::Chars<'a>>;
@@ -125,6 +135,8 @@ struct Parser<'a> {
     /// Groups that aren't closed yet, and whether anything refers back to one.
     open: Vec<usize>,
     back: bool,
+    /// Whether it asks for a line break somewhere.
+    across: bool,
 }
 type Parsed<T> = Result<T, String>;
 const NOTHING: &str = "There's nothing to repeat before *, +, ? or {.";
@@ -158,7 +170,7 @@ impl<'a> Parser<'a> {
             let mut part = self.one(c)?;
             let place = matches!(
                 part,
-                Node::Begin | Node::End | Node::Edge(_) | Node::Ahead(..)
+                Node::Begin | Node::End | Node::Edge(_) | Node::Ahead(..) | Node::Behind(..)
             );
             // More than one count is fine: `a{2}{3}` is six of them.
             let mut counts = 0;
@@ -230,14 +242,15 @@ impl<'a> Parser<'a> {
     }
     fn group(&mut self) -> Parsed<Node> {
         let mut number = None;
-        let mut ahead = None;
+        let mut around = None;
         if self.take('?') {
-            match self.rest.next() {
-                Some(':') => {}
-                Some('=') => ahead = Some(true),
-                Some('!') => ahead = Some(false),
-                _ => return Err("A group can start with (?:, (?= or (?! only.".into()),
-            }
+            let behind = self.take('<');
+            around = match self.rest.next() {
+                Some(':') if !behind => None,
+                Some('=') => Some((behind, true)),
+                Some('!') => Some((behind, false)),
+                _ => return Err("After (? comes one of :, =, !, <= or <!.".into()),
+            };
         } else {
             self.groups += 1;
             number = Some(self.groups);
@@ -250,8 +263,9 @@ impl<'a> Parser<'a> {
         if number.is_some() {
             self.open.pop();
         }
-        Ok(match ahead {
-            Some(want) => Node::Ahead(inside, want),
+        Ok(match around {
+            Some((true, want)) => Node::Behind(inside, want),
+            Some((false, want)) => Node::Ahead(inside, want),
             None => Node::Group(inside, number),
         })
     }
@@ -304,6 +318,17 @@ impl<'a> Parser<'a> {
         Ok(match c {
             'b' => Node::Edge(true),
             'B' => Node::Edge(false),
+            'n' | 'R' => {
+                self.across = true;
+                Node::Break
+            }
+            'h' => {
+                let set = Set {
+                    ranges: vec![('\t', '\t'), (' ', ' ')],
+                    ..Default::default()
+                };
+                Node::Set(set.finish(self.case))
+            }
             '1'..='9' => {
                 let n = c as usize - '0' as usize;
                 if n > self.groups || self.open.contains(&n) {
@@ -312,7 +337,10 @@ impl<'a> Parser<'a> {
                 self.back = true;
                 Node::Back(n)
             }
-            c => Node::Char(self.plain(c)?),
+            c => {
+                self.across |= c == 'r';
+                Node::Char(self.plain(c)?)
+            }
         })
     }
     fn set(&mut self) -> Parsed<Set> {
@@ -324,6 +352,11 @@ impl<'a> Parser<'a> {
         loop {
             let c = self.rest.next().ok_or(OPEN)?;
             if c == ']' {
+                let line = |r: &(char, char)| r.0 == '\n';
+                if set.ranges.iter().any(line) {
+                    set.ranges.push(('\r', '\r'));
+                    self.across |= !set.not;
+                }
                 return Ok(set.finish(self.case));
             }
             let Some(from) = self.member(c, &mut set)? else {
@@ -409,7 +442,8 @@ fn starts(node: &Node, case: bool, to: &mut [bool; 256]) -> bool {
     };
     match node {
         Node::Char(c) => add(*c),
-        Node::Any | Node::Back(_) | Node::Ahead(..) => {
+        Node::Break => ['\r', '\n'].into_iter().for_each(add),
+        Node::Any | Node::Back(_) | Node::Ahead(..) | Node::Behind(..) => {
             to.fill(true);
             return matches!(node, Node::Any);
         }
@@ -456,6 +490,13 @@ fn literal(node: &Node, case: bool, run: &mut String, best: &mut String) {
 pub struct Pattern {
     ops: Vec<Op>,
     case: bool,
+    /// Whether it goes through the text as a whole instead of line by line, and
+    /// whether a dot fits a line break then.
+    pub across: bool,
+    dot: bool,
+    /// How many groups it has, and whether to note where they are.
+    pub groups: usize,
+    pub note: bool,
     splits: usize,
     /// Places to remember: two for each group, then one for each loop.
     slots: usize,
@@ -473,6 +514,8 @@ pub struct Room {
     todo: Vec<Todo>,
     slots: Vec<usize>,
     steps: usize,
+    /// Set when a search took too long and stopped.
+    pub gave_up: bool,
 }
 enum Todo {
     Go(usize, usize),
@@ -480,6 +523,52 @@ enum Todo {
     Back(usize, usize),
 }
 const NONE: usize = usize::MAX;
+/// One match, and what its groups hold.
+#[derive(Clone, Copy)]
+pub struct Found<'a> {
+    pub a: usize,
+    pub b: usize,
+    /// The text that was searched, where it starts, and the places in it.
+    text: &'a str,
+    start: usize,
+    slots: &'a [usize],
+}
+impl<'a> Found<'a> {
+    pub fn new(a: usize, b: usize, text: &'a str) -> Self {
+        let slots = &[];
+        Self {
+            a,
+            b,
+            text,
+            start: a,
+            slots,
+        }
+    }
+    /// Whether it says nothing about groups.
+    pub fn is_plain(&self) -> bool {
+        self.slots.is_empty()
+    }
+    /// The same match in a longer text that starts `by` earlier.
+    pub fn moved(self, by: usize) -> Self {
+        Self {
+            a: self.a + by,
+            b: self.b + by,
+            start: self.start + by,
+            ..self
+        }
+    }
+    /// Group 0 is the whole match.
+    fn group(&self, n: usize) -> &'a str {
+        if n == 0 {
+            let (a, b) = (self.a - self.start, self.b - self.start);
+            return self.text.get(a..b).unwrap_or("");
+        }
+        match self.slots.get(n * 2..n * 2 + 2) {
+            Some(&[a, b]) if a != NONE && b != NONE => &self.text[a..b],
+            _ => "",
+        }
+    }
+}
 struct Text<'a>(&'a str);
 impl Text<'_> {
     fn at(&self, i: usize) -> Option<(char, usize)> {
@@ -490,6 +579,18 @@ impl Text<'_> {
         let c = self.0[i..].chars().next()?;
         Some((c, i + c.len_utf8()))
     }
+    /// Whether a line starts here, and whether one ends here.
+    fn begins(&self, i: usize) -> bool {
+        let b = self.0.as_bytes();
+        i == 0 || b[i - 1] == b'\n' || b[i - 1] == b'\r' && b.get(i) != Some(&b'\n')
+    }
+    fn ends(&self, i: usize) -> bool {
+        let b = self.0.as_bytes();
+        match b.get(i) {
+            Some(b'\n') => i == 0 || b[i - 1] != b'\r',
+            c => matches!(c, None | Some(b'\r')),
+        }
+    }
     fn edge(&self, i: usize) -> bool {
         let before = self.0[..i].chars().next_back().is_some_and(is_word);
         before != self.at(i).is_some_and(|c| is_word(c.0))
@@ -497,15 +598,20 @@ impl Text<'_> {
 }
 impl Pattern {
     /// The error is a sentence for the user.
-    pub fn new(text: &str, case: bool) -> Result<Self, String> {
-        let (node, groups, back) = Self::parse(text, case)?;
+    pub fn new(text: &str, case: bool, dot: bool) -> Result<Self, String> {
+        let (node, p) = Self::parse(text, case)?;
+        let across = p.across || dot;
         let mut new = Self {
             ops: vec![],
             case,
+            across,
+            dot,
+            groups: p.groups,
+            note: false,
             splits: 0,
-            slots: (groups + 1) * 2,
+            slots: (p.groups + 1) * 2,
             size: 0,
-            simple: !back,
+            simple: !p.back && !across,
             first: None,
             needle: None,
         };
@@ -520,8 +626,7 @@ impl Pattern {
         new.needle = Needle::new(best.as_bytes(), case, false);
         Ok(new)
     }
-    /// The pattern, how many groups it has and whether it refers to one of them.
-    fn parse(text: &str, case: bool) -> Parsed<(Node, usize, bool)> {
+    fn parse(text: &str, case: bool) -> Parsed<(Node, Parser<'_>)> {
         let mut p = Parser {
             rest: text.chars().peekable(),
             groups: 0,
@@ -529,12 +634,13 @@ impl Pattern {
             case,
             open: vec![],
             back: false,
+            across: false,
         };
         let node = p.either()?;
         if p.rest.next().is_some() {
             return Err("A ) has no ( before it.".into());
         }
-        Ok((node, p.groups, p.back))
+        Ok((node, p))
     }
     fn split(&mut self) -> usize {
         self.splits += 1;
@@ -562,6 +668,7 @@ impl Pattern {
                 self.ops.push(Op::Char(c))
             }
             Node::Any => self.ops.push(Op::Any),
+            Node::Break => self.ops.push(Op::Break),
             Node::Set(s) => self.ops.push(Op::Set(s.clone())),
             Node::Begin => self.ops.push(Op::Begin),
             Node::End => self.ops.push(Op::End),
@@ -626,52 +733,94 @@ impl Pattern {
                 self.ops.push(Op::Found);
                 self.ops[at] = Op::Ahead(*want, self.ops.len());
             }
+            Node::Behind(inside, want) => {
+                self.simple = false;
+                let slot = self.slots;
+                self.slots += 1;
+                let at = self.ops.len();
+                self.ops.push(Op::Found);
+                self.emit(inside)?;
+                self.ops.push(Op::Until(slot));
+                self.ops.push(Op::Found);
+                self.ops[at] = Op::Behind(*want, slot, self.ops.len());
+            }
         }
         Ok(())
     }
-    /// Visit every match that isn't empty, line by line, until `f` returns false.
-    /// `text` has to start and end at the edge of a line.
-    pub fn each(&self, text: &str, room: &mut Room, mut f: impl FnMut(usize, usize) -> bool) {
+    /// Visit every match that starts at `from` or later, until `f` returns false. The
+    /// text has to start and end at the edge of a line. After a line break at its end
+    /// there is no line to look at.
+    pub fn each(&self, text: &str, from: usize, room: &mut Room, f: &mut dyn FnMut(Found) -> bool) {
         let bytes = text.as_bytes();
-        let mut at = 0;
+        room.gave_up = false;
+        if self.across {
+            room.steps = STEPS.max((bytes.len() * 16).min(TOTAL));
+            self.line(text, 0, from, room, f);
+            return;
+        }
+        let edge = |b: &u8| matches!(b, b'\n' | b'\r');
+        let before = |i: usize| bytes[..i].iter().rposition(edge).map_or(0, |i| i + 1);
+        let mut from = from;
+        let mut at = before(from.min(bytes.len()));
         while at < bytes.len() {
             // Every match contains this text, so go straight to it.
-            let from = match &self.needle {
-                Some(n) => match n.find(bytes, at) {
-                    Some(hit) => hit,
+            if let Some(n) = &self.needle {
+                match n.find(bytes, at.max(from)) {
+                    Some(hit) => at += bytes[at..hit].iter().rposition(edge).map_or(0, |i| i + 1),
                     None => return,
-                },
-                None => at,
-            };
-            let line = |b: &u8| matches!(b, b'\n' | b'\r');
-            let start = bytes[at..from]
-                .iter()
-                .rposition(line)
-                .map_or(at, |i| at + i + 1);
-            let end = super::scan::line_end(&bytes[from..]).map_or(bytes.len(), |i| from + i);
-            let whole = &text[start..end];
-            let mut pos = 0;
-            self.ready(whole, room);
-            while let Some((a, b)) = self.find(whole, pos, room) {
-                if a == b {
-                    // Nothing was found here, so look one character further on.
-                    pos = whole[b..].chars().next().map_or(NONE, |c| b + c.len_utf8());
-                    if pos == NONE {
-                        break;
-                    }
-                    self.ready(whole, room);
-                    continue;
                 }
-                if !f(start + a, start + b) {
-                    return;
-                }
-                pos = b;
-                self.ready(whole, room);
             }
-            at = end + 1;
+            let end = super::scan::line_end(&bytes[at..]).map_or(bytes.len(), |i| at + i);
+            if !self.line(&text[at..end], at, from.saturating_sub(at), room, f) {
+                return;
+            }
+            at = end + 1 + bytes[end..].starts_with(b"\r\n") as usize;
+            from = 0;
         }
     }
+    /// The same for a single line that starts at `start`.
+    fn line(
+        &self,
+        line: &str,
+        start: usize,
+        mut pos: usize,
+        room: &mut Room,
+        f: &mut dyn FnMut(Found) -> bool,
+    ) -> bool {
+        // Nothing is found right behind a match, only after another character.
+        let mut last = NONE;
+        self.ready(line, room);
+        while let Some((a, b)) = self.find(line, pos, room) {
+            let over = self.across && a == line.len() && line.ends_with(['\r', '\n']);
+            if a == b && over {
+                break;
+            }
+            let found = Found {
+                a: start + a,
+                b: start + b,
+                text: line,
+                start,
+                slots: &room.slots,
+            };
+            if !(a == b && a == last) && !f(found) {
+                return false;
+            }
+            last = b;
+            pos = b;
+            if a == b {
+                match line[b..].chars().next() {
+                    Some(c) => pos += c.len_utf8(),
+                    None => break,
+                }
+            }
+            self.ready(line, room);
+        }
+        !(self.across && room.gave_up)
+    }
     fn ready(&self, line: &str, room: &mut Room) {
+        if self.across {
+            return;
+        }
         room.steps = STEPS;
         if self.simple {
             room.seen.clear();
@@ -696,6 +845,7 @@ impl Pattern {
                     return Some((at, end));
                 }
                 if room.steps == 0 {
+                    room.gave_up = true;
                     return None;
                 }
             }
@@ -726,15 +876,20 @@ impl Pattern {
                         _ => break,
                     },
                     Op::Any => match text.at(at) {
-                        Some((_, next)) => at = next,
-                        None => break,
+                        Some((c, next)) if self.dot || !matches!(c, '\n' | '\r') => at = next,
+                        _ => break,
+                    },
+                    Op::Break => match text.0.as_bytes()[at..] {
+                        [b'\r', b'\n', ..] => at += 2,
+                        [b'\r' | b'\n', ..] => at += 1,
+                        _ => break,
                     },
                     Op::Set(s) => match text.at(at) {
                         Some((c, next)) if s.has(c, self.case) => at = next,
                         _ => break,
                     },
-                    Op::Begin if at == 0 => {}
-                    Op::End if at == text.0.len() => {}
+                    Op::Begin if text.begins(at) => {}
+                    Op::End if text.ends(at) => {}
                     Op::Begin | Op::End => break,
                     Op::Edge(want) => {
                         if text.edge(at) != *want {
@@ -761,8 +916,8 @@ impl Pattern {
                         }
                     }
                     Op::Save(slot) | Op::Mark(slot) => {
-                        // Only patterns that aren't simple ever look at these.
-                        if !self.simple {
+                        // A simple pattern doesn't need these to find a match.
+                        if self.note || !self.simple {
                             room.todo.push(Todo::Back(*slot, room.slots[*slot]));
                             room.slots[*slot] = at;
                         }
@@ -781,7 +936,8 @@ impl Pattern {
                             room.seen[bit / 64] |= 1 << (bit % 64);
                         } else {
                             room.steps = room.steps.saturating_sub(1);
-                            if room.steps == 0 {
+                            if room.steps == 0 || room.todo.len() > WAITING {
+                                room.steps = 0;
                                 room.todo.truncate(base);
                                 return None;
                             }
@@ -801,6 +957,30 @@ impl Pattern {
                         op = *on;
                         continue;
                     }
+                    Op::Behind(want, slot, on) => {
+                        room.slots[*slot] = at;
+                        let mut from = Some(at);
+                        let mut fits = false;
+                        while let (Some(i), false) = (from, fits || room.steps == 0) {
+                            room.steps = room.steps.saturating_sub(1);
+                            fits = self.run(text, op + 1, i, room).is_some();
+                            from = text.0[..i].char_indices().next_back().map(|c| c.0);
+                        }
+                        if room.steps == 0 {
+                            room.todo.truncate(base);
+                            return None;
+                        }
+                        if fits != *want {
+                            break;
+                        }
+                        op = *on;
+                        continue;
+                    }
+                    Op::Until(slot) => {
+                        if room.slots[*slot] != at {
+                            break;
+                        }
+                    }
                     Op::Found => {
                         room.todo.truncate(base);
                         return Some(at);
@@ -812,6 +992,208 @@ impl Pattern {
         None
     }
 }
+/// A text as a pattern that finds just that text.
+pub fn escape(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        match c {
+            '\r' => out += "\\r",
+            '\n' => out += "\\n",
+            '\t' => out += "\\t",
+            c => {
+                if "\\^$.|?*+()[]{}".contains(c) {
+                    out.push('\\')
+                }
+                out.push(c)
+            }
+        }
+    }
+    out
+}
+/// The character that starts with a backslash at the start of `text`, and the length
+/// of what stands for it. None if it only stands for itself.
+fn escaped(text: &str) -> Option<(char, usize)> {
+    let code = |n: usize| {
+        let digits = text.get(2..2 + n)?;
+        let all = digits.bytes().all(|b| b.is_ascii_hexdigit());
+        let c = char::from_u32(u32::from_str_radix(digits, 16).ok()?)?;
+        all.then_some((c, 2 + n))
+    };
+    Some(match text.strip_prefix('\\')?.chars().next()? {
+        'n' => ('\n', 2),
+        'r' => ('\r', 2),
+        't' => ('\t', 2),
+        '0' => ('\0', 2),
+        '\\' => ('\\', 2),
+        'x' => return code(2),
+        'u' => return code(4),
+        _ => return None,
+    })
+}
+/// Text with `\n`, `\t` and the like, as the characters they stand for.
+pub fn unescape(text: &str) -> String {
+    let (mut out, mut rest) = (String::new(), text);
+    while let Some(c) = rest.chars().next() {
+        let (c, n) = escaped(rest).unwrap_or((c, c.len_utf8()));
+        out.push(c);
+        rest = &rest[n..];
+    }
+    out
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Letters {
+    AsIs,
+    Upper,
+    Lower,
+}
+#[derive(Debug, PartialEq)]
+enum Part {
+    Text(String),
+    /// A line break of the kind that the text has.
+    Break,
+    Group(usize),
+    /// From here on, or only for the next letter.
+    Letters(Letters, bool),
+}
+/// What takes the place of a match.
+#[derive(Debug)]
+pub struct Template {
+    parts: Vec<Part>,
+    /// Write it in capitals where the match was.
+    pub capitals: bool,
+}
+impl Template {
+    pub fn text(text: &str) -> Self {
+        let mut new = Self {
+            parts: vec![],
+            capitals: false,
+        };
+        text.chars().for_each(|c| new.push(c));
+        new
+    }
+    fn push(&mut self, c: char) {
+        match (self.parts.last_mut(), c) {
+            (Some(Part::Text(s)), '\n') if s.ends_with('\r') => s.push(c),
+            (_, '\n') => self.parts.push(Part::Break),
+            (Some(Part::Text(s)), c) => s.push(c),
+            (_, c) => self.parts.push(Part::Text(c.into())),
+        }
+    }
+    /// With `$1` or `\1` for groups, and `\U`, `\L`, `\u` and `\l` to change letters up
+    /// to `\E`. `groups` is how many the pattern has.
+    pub fn groups(text: &str, groups: usize) -> Result<Self, String> {
+        let mut new = Self::text("");
+        let mut rest = text;
+        while let Some(c) = rest.chars().next() {
+            let after = &rest[c.len_utf8()..];
+            let next = after.chars().next();
+            let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+            // The number of a group and how long all of this is.
+            let mut group = None;
+            let braces = after.strip_prefix('{').filter(|_| c == '$');
+            if let Some(inside) = braces {
+                let n = digits(inside);
+                if n > 0 && inside[n..].starts_with('}') {
+                    group = Some((&inside[..n], n + 3));
+                }
+            } else if matches!(c, '$' | '\\') {
+                // Two digits only if there are that many groups.
+                let most = digits(after).min(if c == '$' { 2 } else { 1 });
+                let known = |n: &usize| after[..*n].parse().is_ok_and(|g: usize| g <= groups);
+                let n = (1..=most).rev().find(known).unwrap_or(most.min(1));
+                group = (n > 0).then(|| (&after[..n], n + 1));
+            }
+            if let Some((number, n)) = group {
+                match number.parse() {
+                    Ok(g) if g <= groups => new.parts.push(Part::Group(g)),
+                    _ => return Err(format!("The pattern has no group {number}.")),
+                }
+                rest = &rest[n..];
+                continue;
+            }
+            let letters = match next {
+                Some('U') => Some((Letters::Upper, false)),
+                Some('L') => Some((Letters::Lower, false)),
+                Some('E') => Some((Letters::AsIs, false)),
+                Some('u') if escaped(rest).is_none() => Some((Letters::Upper, true)),
+                Some('l') => Some((Letters::Lower, true)),
+                _ => None,
+            };
+            let mut n = 2;
+            match (c, next, letters) {
+                ('\\', _, Some((letters, once))) => new.parts.push(Part::Letters(letters, once)),
+                ('$', Some('&'), _) => new.parts.push(Part::Group(0)),
+                ('$', Some('$'), _) => new.push('$'),
+                _ => {
+                    let (c, len) = escaped(rest).unwrap_or((c, c.len_utf8()));
+                    new.push(c);
+                    n = len;
+                }
+            }
+            rest = &rest[n..];
+        }
+        Ok(new)
+    }
+    /// The text, if it is the same for every match.
+    pub fn fixed(&self) -> Option<&str> {
+        match self.parts.as_slice() {
+            _ if self.capitals => None,
+            [] => Some(""),
+            [Part::Text(s)] => Some(s),
+            _ => None,
+        }
+    }
+    /// Add the text for one match to `out`. `line` is the line break to use.
+    pub fn write(&self, found: &Found, line: &str, out: &mut String) {
+        let start = out.len();
+        let (mut all, mut one) = (Letters::AsIs, Letters::AsIs);
+        for part in &self.parts {
+            let text = match part {
+                Part::Text(s) => s,
+                Part::Break => line,
+                Part::Group(n) => found.group(*n),
+                Part::Letters(letters, true) => {
+                    one = *letters;
+                    continue;
+                }
+                Part::Letters(letters, false) => {
+                    (all, one) = (*letters, Letters::AsIs);
+                    continue;
+                }
+            };
+            let first = text.chars().next().map_or(0, char::len_utf8);
+            let (first, rest) = text.split_at(if one == Letters::AsIs { 0 } else { first });
+            add(first, one, out);
+            add(rest, all, out);
+            if !text.is_empty() {
+                one = Letters::AsIs
+            }
+        }
+        if !self.capitals {
+            return;
+        }
+        let old = found.group(0);
+        let mut letters = old.chars().filter(|c| c.is_lowercase() || c.is_uppercase());
+        let Some(true) = letters.next().map(char::is_uppercase) else {
+            return;
+        };
+        let new = out.split_off(start);
+        let first = new.chars().next().map_or(0, char::len_utf8);
+        // One capital on its own could be either. Most often a word starts with it.
+        let whole =
+            old.chars().filter(|c| c.is_uppercase()).count() > 1 && letters.all(char::is_uppercase);
+        let (first, rest) = new.split_at(if whole { new.len() } else { first });
+        add(first, Letters::Upper, out);
+        out.push_str(rest);
+    }
+}
+fn add(text: &str, letters: Letters, out: &mut String) {
+    match letters {
+        Letters::AsIs => out.push_str(text),
+        Letters::Upper => out.extend(text.chars().flat_map(char::to_uppercase)),
+        Letters::Lower => out.extend(text.chars().flat_map(char::to_lowercase)),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -819,12 +1201,112 @@ mod tests {
 
     fn all(p: &str, case: bool, text: &str) -> Vec<String> {
         let mut out = vec![];
-        let p = Pattern::new(p, case).unwrap();
-        p.each(text, &mut Room::default(), |a, b| {
-            out.push(text[a..b].to_owned());
+        let p = Pattern::new(p, case, false).unwrap();
+        p.each(text, 0, &mut Room::default(), &mut |m| {
+            if m.a < m.b {
+                out.push(text[m.a..m.b].to_owned())
+            }
             true
         });
         out
+    }
+    /// Replace every match, also the empty ones.
+    fn swap(find: &str, dot: bool, with: &str, text: &str) -> String {
+        let mut p = Pattern::new(find, true, dot).unwrap();
+        p.note = true;
+        let with = Template::groups(with, p.groups).unwrap();
+        let (mut out, mut at) = (String::new(), 0);
+        let mut room = Room::default();
+        p.each(text, 0, &mut room, &mut |m| {
+            out += &text[at..m.a];
+            with.write(&m, "\r\n", &mut out);
+            at = m.b;
+            true
+        });
+        assert!(!room.gave_up);
+        out + &text[at..]
+    }
+    #[test]
+    fn across_lines() {
+        let text = "one\r\ntwo\nthree\r\n\r\nfour\r\n";
+        assert_eq!(all(r"\w+\n\w+", true, text), ["one\r\ntwo"]);
+        assert_eq!(all(r"\n\n", true, text), ["\r\n\r\n"]);
+        assert_eq!(all(r"e\r\n", true, text), ["e\r\n", "e\r\n"]);
+        assert_eq!(all(r"^t.*$\R^t", true, text), ["two\nt"]);
+        assert_eq!(all(r"[\n]+", true, "a\r\n\nb"), ["\r\n\n"]);
+        assert_eq!(all(r"o[^\n]*", true, text), ["one", "o", "our"]);
+        assert_eq!(swap("e.*f", true, "-", text), "on-our\r\n");
+        assert_eq!(
+            swap("e.*?t", true, "-", text),
+            "on-wo\nthree\r\n\r\nfour\r\n"
+        );
+        // Old Mac line breaks.
+        assert_eq!(swap(r"\n", false, ",", "a\rb\r"), "a,b,");
+        // Too much work ends on its own.
+        let mut room = Room::default();
+        let p = Pattern::new(r"(x+)+\ny", true, false).unwrap();
+        p.each(&"x".repeat(5000), 0, &mut room, &mut |_| true);
+        assert!(room.gave_up);
+    }
+    #[test]
+    fn looks_behind() {
+        assert_eq!(all(r"(?<=\$)\d+", true, "$12 34 $5\n"), ["12", "5"]);
+        assert_eq!(all(r"(?<!\$|\d)\d+", true, "$12 34 $5\n"), ["34"]);
+        assert_eq!(all(r"(?<=(a|bc)+)x", true, "ax bcax cx\n"), ["x", "x"]);
+        assert_eq!(all(r"\h+(?=b)", true, "a \tb c\n"), [" \t"]);
+    }
+    #[test]
+    fn empty_places() {
+        assert_eq!(swap("^", false, "# ", "a\r\n\r\nb"), "# a\r\n# \r\n# b");
+        assert_eq!(swap("$", false, ";", "a\r\nb\r\n"), "a;\r\nb;\r\n");
+        assert_eq!(swap("$", true, ";", "a\r\nb\r\n"), "a;\r\nb;\r\n");
+        assert_eq!(swap("x*", false, "-", "axxb"), "-a-b-");
+        assert_eq!(swap(r"\b", false, "|", "é ab"), "|é| |ab|");
+    }
+    #[test]
+    fn groups_and_letters() {
+        let swap = |find, with, text| swap(find, false, with, text);
+        assert_eq!(
+            swap(r"(\w+) (\w+)", "$2 \\1", "one two, three four"),
+            "two one, four three"
+        );
+        assert_eq!(swap(r"(a)|(b)", "[$1$2]", "ab"), "[a][b]");
+        assert_eq!(swap(r"(\w)(\w*)", r"\U$1\E$2", "one é"), "One É");
+        assert_eq!(swap(r"\w+", r"\u$&", "one two"), "One Two");
+        assert_eq!(swap(r"\w+", r"\L\u$0!\E_X", "oNE"), "One!_X");
+        assert_eq!(swap("(a)", "$10 ${1}0 $$1 \\\\1", "a"), "a0 a0 $1 \\1");
+        assert_eq!(swap(",", r"\n\t", "a,b"), "a\r\n\tb");
+        assert_eq!(swap("(x+)y|x", "<$1>", "xxy x"), "<xx> <>");
+        assert_eq!(swap("(?:(a)|b)*", "$1", "ab"), "a");
+        assert!(Template::groups("$2", 1).is_err());
+        let mut keep = Template::text("two");
+        keep.capitals = true;
+        for (old, new) in [
+            ("one", "two"),
+            ("One", "Two"),
+            ("ONE", "TWO"),
+            ("I", "Two"),
+            ("1", "two"),
+        ] {
+            let mut out = String::new();
+            keep.write(&Found::new(5, 5 + old.len(), old), "\n", &mut out);
+            assert_eq!(out, new, "{old}");
+        }
+    }
+    #[test]
+    fn typed_characters() {
+        assert_eq!(
+            unescape(r"a\tb\n\x41\u00e9\\n\q\x4"),
+            "a\tb\nA\u{e9}\\n\\q\\x4"
+        );
+        let odd = "a.b*(c)[d]{e}|$^+?\\ \t\r\n";
+        let p = Pattern::new(&escape(odd), true, false).unwrap();
+        let mut hits = vec![];
+        p.each(odd, 0, &mut Room::default(), &mut |m| {
+            hits.push((m.a, m.b));
+            true
+        });
+        assert_eq!(hits, [(0, odd.len())]);
     }
     #[test]
     fn finds_the_usual_things() {
@@ -869,9 +1351,9 @@ mod tests {
             "(?=a)*",
             "\\u12",
         ] {
-            assert!(Pattern::new(p, true).is_err(), "{p}");
+            assert!(Pattern::new(p, true, false).is_err(), "{p}");
         }
-        assert!(Pattern::new(&"(".repeat(5000), true).is_err());
+        assert!(Pattern::new(&"(".repeat(5000), true, false).is_err());
     }
     #[test]
     fn hard_patterns_finish() {
@@ -920,26 +1402,7 @@ mod tests {
             "1", "(?=", "\\W", "\\1", "(?!",
         ];
         unsafe {
-            let dll = std::env::current_dir()
-                .unwrap()
-                .join("vendor/Scintilla.dll");
-            assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
-            let h = CreateWindowExW(
-                0,
-                w("Scintilla").as_ptr(),
-                null(),
-                WS_OVERLAPPEDWINDOW,
-                0,
-                0,
-                100,
-                100,
-                null_mut(),
-                null_mut(),
-                GetModuleHandleW(null()),
-                null(),
-            );
-            let d = Doc::view(h, lang::plain());
-            d.s(2037, 65001, 0);
+            let (_turn, d) = Doc::blank();
             let mut dice = Dice(11);
             let (mut same, mut found) = (0, 0);
             let mut refused = vec![];
@@ -948,7 +1411,7 @@ mod tests {
                     .map(|_| parts[dice.roll(parts.len())])
                     .collect();
                 let case = dice.roll(2) == 0;
-                let Ok(p) = Pattern::new(&q, case) else {
+                let Ok(p) = Pattern::new(&q, case, false) else {
                     continue;
                 };
                 if hollow(&Pattern::parse(&q, case).unwrap().0) {
@@ -981,17 +1444,17 @@ mod tests {
                 found += ours.is_some() as usize;
                 // The shortcuts must not miss anything.
                 let mut each = None;
-                p.each(&text, &mut room, |a, b| {
-                    each = Some((a, b));
+                p.each(&text, 0, &mut room, &mut |m| {
+                    each = Some((m.a, m.b));
                     false
                 });
-                if ours.is_some_and(|v| v.0 < v.1) {
+                if !text.is_empty() {
                     assert_eq!(each, ours, "{q:?} in {text:?}, case {case}");
                 }
             }
             assert!(same > 5000 && found > 2000, "{same} {found}");
             assert!(refused.is_empty(), "{refused:?}");
-            DestroyWindow(h);
+            DestroyWindow(d.h);
         }
     }
 }

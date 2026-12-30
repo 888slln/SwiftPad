@@ -20,6 +20,7 @@ mod outline;
 mod pattern;
 mod plugin;
 mod prefs;
+mod prompt;
 mod replace;
 mod scan;
 mod session;
@@ -69,8 +70,27 @@ fn frombuf(b: &[u16]) -> PathBuf {
 unsafe fn send(h: HWND, m: u32, a: usize, b: isize) -> isize {
     SendMessageW(h, m, a, b)
 }
-fn replaced(n: usize) {
-    prefs::note(format!("{n} replacement{}", if n == 1 { "" } else { "s" }));
+/// "1 file", "2 files" or "3 matches".
+/// Follow the mouse from a click in this window on. True while the button is down.
+unsafe fn dragging(h: HWND, m: u32, a: usize) -> bool {
+    match m {
+        WM_LBUTTONDOWN => {
+            SetCapture(h);
+        }
+        WM_LBUTTONUP => {
+            ReleaseCapture();
+        }
+        _ => {}
+    }
+    m != WM_LBUTTONUP && a & 1 != 0
+}
+fn plural(n: usize, one: &str) -> String {
+    let more = match n {
+        1 => "",
+        _ if one.ends_with("ch") => "es",
+        _ => "s",
+    };
+    format!("{} {one}{more}", group(n))
 }
 unsafe fn title(h: HWND, s: &str) {
     SetWindowTextW(h, w(s).as_ptr());
@@ -114,9 +134,6 @@ unsafe fn side_list(h: HWND, id: usize, row: i32, count: usize) -> HWND {
 }
 /// Height of a row in the folder panel.
 const FILE_ROW: i32 = 22;
-unsafe fn field_margins(h: HWND) {
-    send(h, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
-}
 /// Paint a control again. Without a control, Windows would repaint everything.
 unsafe fn redraw(h: HWND) {
     if !h.is_null() {
@@ -505,24 +522,6 @@ unsafe fn size(h: HWND) -> (i32, i32) {
     GetClientRect(h, &mut a);
     (a.right, a.bottom)
 }
-/// The find bar: id and label. The first two and "1" are text fields.
-const BAR: [(usize, &str); 15] = [
-    (70, ""),
-    (71, ""),
-    (61, "Next"),
-    (62, "Replace"),
-    (63, "Replace all"),
-    (65, "Aa"),
-    (66, ".*"),
-    (67, "×"),
-    (68, "W"),
-    (21, ""),
-    (333, "Count"),
-    (331, "Mark all"),
-    (72, "1"),
-    (74, "1"),
-    (69, "Zeros"),
-];
 /// WM_SYSTIMER, which Windows uses to blink the caret.
 const BLINK: u32 = 0x118;
 /// The timer that stops the caret from blinking.
@@ -584,7 +583,7 @@ unsafe fn lend_soon(h: HWND) {
 /// large file that takes longer, so then only while another window is in use.
 unsafe fn lend(h: HWND) {
     KillTimer(h, LEND);
-    if PACE.get() == 0 && (small() || GetForegroundWindow() != h) {
+    if PACE.get() == 0 && (small() || GetActiveWindow().is_null()) {
         SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
     }
 }
@@ -656,7 +655,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             }
         }
         WM_ERASEBKGND => return 1,
-        WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
+        WM_CTLCOLORLISTBOX | WM_CTLCOLOREDIT => {
             let c = UI.with(|u| chrome::colors(u.borrow().dark));
             let bg = if m == WM_CTLCOLORLISTBOX {
                 c.pane
@@ -674,10 +673,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
                 menus::draw(item)
             } else if item.CtlID == 50 {
                 chrome::row(item)
-            } else if item.CtlID == 73 {
-                chrome::symbol(item)
             } else {
-                chrome::button(item)
+                chrome::symbol(item)
             }
             return 1;
         }
@@ -716,18 +713,6 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         }
         WM_COMMAND => {
             let id = a & 65535;
-            if matches!(id, 65 | 66 | 68 | 69) && a >> 16 == 0 {
-                let check = b as HWND;
-                SetWindowLongPtrW(check, GWLP_USERDATA, (!chrome::checked(check)) as _);
-                InvalidateRect(check, null(), 0);
-                return 0;
-            }
-            if matches!(id, 70..=72 | 74) && matches!(a >> 16, 0x100 | 0x200) {
-                InvalidateRect(h, null(), 0);
-            }
-            if id == 70 && a >> 16 == 0x300 {
-                PostMessageW(h, CMD, 44, 0);
-            }
             if id == 73 && a >> 16 == 1 {
                 PostMessageW(h, CMD, 501, 0);
             }
@@ -756,6 +741,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_SIZE => {
             PostMessageW(h, CMD, 101, 0);
         }
+        WM_MOVE => prompt::follow(h),
         // The window is on a monitor with another scale now.
         WM_DPICHANGED => {
             let dpi = a & 0xffff;
@@ -813,6 +799,38 @@ impl Doc {
             spaced: None,
             title: None,
         }
+    }
+    /// An empty editor for a test, and the turn to use it. The engine expects all of its
+    /// windows on one thread, but every test has its own.
+    #[cfg(test)]
+    unsafe fn blank() -> (
+        std::sync::LockResult<std::sync::MutexGuard<'static, ()>>,
+        Self,
+    ) {
+        static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let turn = TURN.lock();
+        let dll = std::env::current_dir()
+            .unwrap()
+            .join("vendor/Scintilla.dll");
+        assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
+        let h = CreateWindowExW(
+            0,
+            w("Scintilla").as_ptr(),
+            null(),
+            WS_POPUP,
+            0,
+            0,
+            800,
+            600,
+            null_mut(),
+            null_mut(),
+            GetModuleHandleW(null()),
+            null(),
+        );
+        assert!(!h.is_null());
+        let d = Self::view(h, lang::plain());
+        d.s(2037, 65001, 0);
+        (turn, d)
     }
     unsafe fn s(&self, m: u32, a: usize, b: isize) -> isize {
         send(self.h, m, a, b)
@@ -909,8 +927,16 @@ impl Doc {
         self.s(2611, 3, 0);
         self.s(2155, 0, px(6) as _);
         self.s(2084, 1, color(0xb4bacb, 0x4a5068));
-        // Suggestion list: text, background, selected text, selected background.
-        for (i, v) in [(0, c.ink), (1, c.rail), (2, c.ink), (3, c.active)] {
+        // Suggestion list: text, background, selected text, selected background. The
+        // last one is the selection while the popup has the caret.
+        let found = if dark { 0x5d50a8 } else { 0xbfb2ff };
+        for (i, v) in [
+            (0, c.ink),
+            (1, c.rail),
+            (2, c.ink),
+            (3, c.active),
+            (17, found),
+        ] {
             self.s(2753, i, (rgb(v) | 0xff000000) as _);
         }
         // Boxes joined by lines, as in Notepad++.
@@ -1073,8 +1099,7 @@ struct App {
     // Controls that not every window needs are made when they first show up.
     list: std::cell::OnceCell<HWND>,
     landing: std::cell::OnceCell<HWND>,
-    bar: Vec<HWND>,
-    mode: usize,
+    prompt: prompt::Prompt,
     root: Option<PathBuf>,
     rx: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
     panes: Option<(HWND, HWND)>,
@@ -1112,8 +1137,6 @@ impl App {
             let room = wanted && w - side > px(chrome::OUTLINE + 380);
             u.skin.outline = if room { px(chrome::OUTLINE) } else { 0 };
             let w = w - u.skin.outline;
-            u.skin.mode = self.mode;
-            u.skin.inputs = Default::default();
             u.skin.split = self.panes.is_some();
             u.skin.map = if map && w - side > px(420) {
                 px(104)
@@ -1155,8 +1178,7 @@ impl App {
         let listed = right < w && UI.with(|u| u.borrow().skin.about.is_empty());
         ShowWindow(list, if listed { SW_SHOWNA } else { SW_HIDE });
         let w = right;
-        self.layout_bar(side, w, top);
-        let y = top + px(chrome::bar_height(self.mode) + if pair { compare::HEAD } else { 4 });
+        let y = top + px(if pair { compare::HEAD } else { 4 });
         let high = (bottom - y).max(1);
         let half = ((w - strip - side) / 2).max(1);
         let rest = (w - strip - side - half - 1).max(1);
@@ -1183,6 +1205,7 @@ impl App {
             ShowWindow(self.map, if map > 0 { SW_SHOW } else { SW_HIDE });
         }
         self.landing(true);
+        prompt::follow(self.h);
         InvalidateRect(self.h, null(), 0);
     }
     /// The display scale changed, so make everything the right size again.
@@ -1195,12 +1218,7 @@ impl App {
                 send(list, LB_SETITEMHEIGHT, 0, px(row) as _);
             }
         }
-        for (i, &c) in self.bar.iter().enumerate().filter(|c| !c.1.is_null()) {
-            send(c, WM_SETFONT, font, 0);
-            if matches!(i, 0 | 1 | 12 | 13) {
-                field_margins(c);
-            }
-        }
+        self.rescale_prompt(font);
         for d in &self.docs {
             d.rescaled()
         }
@@ -1211,68 +1229,6 @@ impl App {
         self.layout();
         self.refresh();
     }
-    /// Place the find bar: a search row, and a second row when replacing.
-    unsafe fn layout_bar(&self, side: i32, w: i32, top: i32) {
-        const WIDTHS: [i32; 15] = [0, 0, 54, 64, 82, 26, 26, 24, 26, 26, 50, 66, 70, 70, 48];
-        let start = side + px(82);
-        let room = w - start - px(8);
-        let row: &[usize] = match self.mode {
-            10 | 11 if room > px(480) => &[0, 5, 8, 6, 9, 2, 10, 11, 7],
-            10 | 11 if room > px(300) => &[0, 5, 8, 6, 9, 2, 7],
-            10 | 11 => &[0, 5, 8, 6, 2, 7],
-            48 => &[0, 5, 8, 6, 2, 7],
-            12 | 42 | 46 | 502 => &[0, 2, 7],
-            505 => &[0, 5, 8, 2, 7],
-            _ => &[],
-        };
-        let second: &[usize] = match self.mode {
-            11 => &[1, 3, 4],
-            505 => &[1, 4],
-            502 => &[12, 13, 14, 4],
-            _ => &[],
-        };
-        let fixed: i32 = row.iter().map(|&i| px(WIDTHS[i] + 4)).sum();
-        let field = (room - fixed).clamp(px(70), px(340));
-        for (y, row) in [(top + px(5), row), (top + px(33), second)] {
-            let mut x = start;
-            for &i in row {
-                let n = match i {
-                    0 | 1 => field,
-                    // This button only says "Insert" in the column editor.
-                    4 if self.mode == 502 => px(WIDTHS[2]),
-                    _ => px(WIDTHS[i]),
-                };
-                let input = match i {
-                    0 | 1 => Some(i),
-                    12 | 13 => Some(i - 10),
-                    _ => None,
-                };
-                if i == 13 {
-                    // Room for the "step" label.
-                    x += px(32);
-                }
-                if let Some(slot) = input {
-                    UI.with(|v| v.borrow_mut().skin.inputs[slot] = (x, y, n, self.bar[i]));
-                    MoveWindow(
-                        self.bar[i],
-                        x + px(6),
-                        y + px(4),
-                        (n - px(12)).max(1),
-                        px(17),
-                        1,
-                    );
-                } else {
-                    let x = if i == 7 { w - n - px(8) } else { x };
-                    MoveWindow(self.bar[i], x, y, n, px(24), 1);
-                }
-                x += n + px(4);
-            }
-        }
-        for (i, &h) in self.bar.iter().enumerate() {
-            let show = row.contains(&i) || second.contains(&i);
-            ShowWindow(h, if show { SW_SHOW } else { SW_HIDE });
-        }
-    }
     unsafe fn landing(&self, resize: bool) {
         let (width, height) = size(self.h);
         let side = UI.with(|v| chrome::visible_side(&v.borrow(), width));
@@ -1282,7 +1238,6 @@ impl App {
         let visible = self.docs.len() == 1
             && self.d().path.is_none()
             && self.d().get(2006) == 0
-            && self.mode == 0
             && room > high + px(40)
             && width - side - map > n + px(120);
         if visible {
@@ -1327,22 +1282,6 @@ impl App {
             let count = UI.with(|u| u.borrow().skin.symbols.len());
             side_list(self.h, 73, 20, count)
         });
-    }
-    /// The fields and buttons of the find bar.
-    unsafe fn make_bar(&mut self) {
-        if !self.bar[0].is_null() {
-            return;
-        }
-        for (i, (id, label)) in BAR.iter().enumerate() {
-            self.bar[i] = if matches!(i, 0 | 1 | 12 | 13) {
-                let c = child(self.h, "EDIT", label, ES_AUTOHSCROLL as u32, *id);
-                field_margins(c);
-                menus::field(c);
-                c
-            } else {
-                child(self.h, "BUTTON", label, BS_OWNERDRAW as u32, *id)
-            };
-        }
     }
     /// Commands shown as switched on, and commands that cannot run right now.
     unsafe fn states(&self) -> (Vec<usize>, Vec<usize>) {
@@ -1475,12 +1414,7 @@ impl App {
                     d.lang.name.into(),
                     d.enc.label().into(),
                     ["CRLF", "CR", "LF"][d.get(2030).min(2)].into(),
-                    format!(
-                        "{} bytes   {} line{}",
-                        group(bytes),
-                        group(lines),
-                        if lines == 1 { "" } else { "s" }
-                    ),
+                    format!("{} bytes   {}", group(bytes), plural(lines, "line")),
                     caret,
                     format!("{}%", ((base + zoom).max(2) * 100 + base / 2) / base),
                     page,
@@ -1544,11 +1478,13 @@ impl App {
         });
         if fresh {
             d.margin(&prefs::get());
-            d.highlight();
+            d.highlight(!self.searching_here());
+            self.light_up();
             self.sync_map();
         }
         self.sync_outline();
         self.sync_compare();
+        self.sync_prompt();
         let d = self.d();
         if changed {
             redraw(self.file_list());
@@ -2082,7 +2018,7 @@ impl App {
         self.layout();
     }
     unsafe fn filter(&self) {
-        let q = value(self.bar[0]).to_lowercase();
+        let q = self.prompt.typed(0).to_lowercase();
         let count = UI.with(|u| {
             let mut u = u.borrow_mut();
             u.rows = u
@@ -2120,7 +2056,7 @@ impl App {
             self.check_disk(true);
         }
         self.arrivals();
-        if let Some(Ok(res)) = self.rx.as_ref().map(|r| r.try_recv()) {
+        if let Some(Ok(res)) = self.rx.as_ref().map(mpsc::Receiver::try_recv) {
             self.rx = None;
             match res {
                 Ok(v) => {
@@ -2142,15 +2078,14 @@ impl App {
                         );
                         if self.scanning.is_some() {
                             let files = v.iter().filter(|e| !e.line).count();
-                            let s = if files == 1 { "" } else { "s" };
-                            u.folder = format!("{} file{s}   ·   F5 returns", group(files));
+                            u.folder = plural(files, "file") + "   ·   F5 returns";
                             found = Some((files, v.iter().map(|e| e.count).sum()));
                         }
                         u.entries = v;
                         u.rows = (0..n).collect();
                     });
                     send(self.file_list(), LB_SETCOUNT, n, 0);
-                    if self.mode == 42 {
+                    if self.prompt.mode == prompt::FILTER {
                         self.filter()
                     }
                     if let Some((files, matches)) = found {
@@ -2282,106 +2217,14 @@ impl App {
         }
     }
 
-    unsafe fn flags(&self) -> usize {
-        [(6, 0xa00000), (5, 4), (8, 2)]
-            .iter()
-            .filter(|v| chrome::checked(self.bar[v.0]))
-            .map(|v| v.1)
-            .sum()
-    }
-    unsafe fn search(&self, id: usize) {
-        let d = self.d();
-        let q = value(self.bar[0]);
-        if q.is_empty() {
-            return;
-        }
-        if self.mode == 12 {
-            if let Ok(n) = q.parse::<usize>() {
-                d.s(2024, n.saturating_sub(1), 0);
-            }
-            return;
-        }
-        let r = value(self.bar[1]);
-        let regex = chrome::checked(self.bar[6]);
-        let flags = self.flags();
-        d.s(2198, flags, 0);
-        let mut end = d.get(2006);
-        let mut pos = match id {
-            21 | 62 => d.get(2143),
-            63 => 0,
-            _ => d.get(2145),
-        };
-        let mut count = 0;
-        if id == 63 {
-            if !regex && d.page.is_none() && d.get(2140) == 0 {
-                let n = d.replace_all(q.as_bytes(), flags, r.as_bytes());
-                return replaced(n);
-            }
-            d.get(2078);
-        }
-        loop {
-            let mut hit = d.look(q.as_bytes(), flags, pos, if id == 21 { 0 } else { end });
-            if hit.is_none() && id != 63 {
-                // Go on from the other end of the file.
-                let (from, to) = if id == 21 { (end, 0) } else { (0, end) };
-                hit = d.look(q.as_bytes(), flags, from, to);
-            }
-            let Some((start, finish)) = hit else {
-                break;
-            };
-            if id != 63 && (id != 62 || start != d.get(2143) || finish != d.get(2145)) {
-                d.s(2160, start, finish as _);
-                d.get(2169);
-                self.tally(&q, flags, start);
-                return;
-            }
-            if d.page.is_some() || start == finish {
-                break;
-            }
-            let n = d.s(if regex { 2195 } else { 2194 }, r.len(), r.as_ptr() as _);
-            if n < 0 {
-                break;
-            }
-            count += 1;
-            pos = start + n as usize;
-            end = d.get(2006);
-            if id != 63 {
-                d.s(2556, pos, 0);
-                self.search(60);
-                return;
-            }
-        }
-        if id == 63 {
-            d.get(2079);
-            replaced(count);
-        } else {
-            if id != 60 {
-                prefs::note(format!("No match for \u{201c}{q}\u{201d}"));
-            }
-        }
-    }
-    /// Report which match was reached, for documents small enough to count.
-    unsafe fn tally(&self, q: &str, flags: usize, at: usize) {
-        let d = self.d();
-        let len = d.get(2006);
-        if len > 4 * 1024 * 1024 {
-            return;
-        }
-        let (mut n, mut total) = (0, 0);
-        d.matches(q.as_bytes(), flags, 0, len, |a, _| {
-            total += 1;
-            if a <= at {
-                n = total
-            }
-            total < 100_000
-        });
-        prefs::note(format!("Match {} of {}", group(n), group(total)));
-    }
     unsafe fn command(&mut self, id: usize, arg: isize) {
         // Files are being rewritten, so stay open until that is done.
         if id == 8 && self.work.is_some() {
             prefs::note("Still replacing text in files. Try again in a moment.");
             return;
+        }
+        if self.prompt_command(id, arg) {
+            return self.refresh();
         }
         let d = self.d();
         match id {
@@ -2452,11 +2295,6 @@ impl App {
                     self.folder(p)
                 }
             }
-            44 => {
-                if self.mode == 42 {
-                    self.filter()
-                }
-            }
             49 => self.split(),
             51..=53 => self.macro_action(id),
             54 | 55 => self.session(id == 55),
@@ -2484,65 +2322,6 @@ impl App {
                         }
                     }
                 }
-            }
-            10..=12 | 42 | 46 | 48 | 502 | 505 => {
-                if id == 46 && d.page.is_none() {
-                    return;
-                }
-                if self.mode == 42 {
-                    self.command(67, 0);
-                }
-                if matches!(id, 42 | 48 | 505) {
-                    if self.root.is_none() {
-                        self.command(14, 0);
-                        if self.root.is_none() {
-                            return;
-                        }
-                    }
-                    let side = chrome::panel_width();
-                    UI.with(|u| u.borrow_mut().side = side);
-                }
-                self.make_bar();
-                let d = self.d();
-                title(
-                    self.bar[2],
-                    if matches!(id, 48 | 505) {
-                        "Find all"
-                    } else if id == 502 {
-                        "Insert"
-                    } else if id == 42 {
-                        "Open"
-                    } else if id == 46 {
-                        "Page"
-                    } else if id == 12 {
-                        "Go"
-                    } else {
-                        "Next"
-                    },
-                );
-                title(
-                    self.bar[4],
-                    if id == 502 { "Insert" } else { "Replace all" },
-                );
-                if id == 502 {
-                    prefs::note("Select lines first, or fill from the caret down to the last line");
-                } else {
-                    prefs::note("");
-                }
-                if matches!(id, 12 | 42 | 46 | 502) {
-                    title(self.bar[0], "")
-                } else {
-                    let n = d.get(2161);
-                    if n > 1 && n < 4096 {
-                        let mut b = vec![0u8; n];
-                        d.s(2161, 0, b.as_mut_ptr() as _);
-                        title(self.bar[0], &String::from_utf8_lossy(&b[..n - 1]));
-                    }
-                }
-                self.mode = id;
-                self.layout();
-                SetFocus(self.bar[0]);
-                send(self.bar[0], 0xb1, 0, -1);
             }
             13 | 24 | 25 => {
                 prefs::change(|p| {
@@ -2586,14 +2365,13 @@ impl App {
                 }
                 redraw(self.symbol_list());
                 redraw(self.landing.get().copied().unwrap_or(null_mut()));
-                for c in &self.bar {
-                    redraw(*c);
-                }
                 for d in &self.docs {
                     d.theme()
                 }
                 InvalidateRect(self.h, null(), 1);
                 redraw(self.file_list());
+                prompt::frame();
+                redraw(prompt::window());
             }
             45 => {
                 if d.page.is_some() {
@@ -2649,41 +2427,6 @@ impl App {
                             "Couldn't read the file",
                             &e.to_string(),
                         ),
-                    }
-                }
-            }
-            20 | 21 | 61..=63 => {
-                if self.mode == 505 && id > 60 {
-                    self.survey(id == 63);
-                    return;
-                }
-                if self.mode == 502 {
-                    if id > 60 {
-                        self.column(id == 63)
-                    }
-                    return;
-                }
-                if self.mode == 48 && id > 60 {
-                    self.scan();
-                    return;
-                }
-                if self.mode == 46 {
-                    if let Ok(n) = value(self.bar[0]).parse::<isize>() {
-                        self.command(47, n);
-                        self.command(67, 0)
-                    }
-                    return;
-                }
-                if self.mode == 42 {
-                    self.command(50, 0);
-                    return;
-                }
-                if value(self.bar[0]).is_empty() {
-                    self.command(10, 0)
-                } else {
-                    self.search(id);
-                    if self.mode == 12 {
-                        self.command(67, 0)
                     }
                 }
             }
@@ -2765,23 +2508,14 @@ impl App {
                     Some((p, hit))
                 });
                 if let Some((p, hit)) = p {
-                    if self.mode == 42 {
-                        self.command(67, 0);
+                    if self.prompt.mode == prompt::FILTER {
+                        self.close_prompt();
                     }
                     self.open(Some(p.clone()), false);
                     if let Some(hit) = hit {
                         self.reveal(&p, hit)
                     }
                 }
-            }
-            67 => {
-                if self.mode == 42 {
-                    title(self.bar[0], "");
-                    self.filter();
-                }
-                self.mode = 0;
-                self.layout();
-                SetFocus(self.d().h);
             }
             100 => self.select(arg as usize - 1),
             101 => self.layout(),
@@ -2802,8 +2536,10 @@ impl App {
         }
         let focus = GetFocus();
         let editing = focus == self.d().h;
-        if ctrl && k == 65 && self.bar.contains(&focus) {
-            send(focus, 0xb1, 0, -1);
+        if let Some(cmd) = self.prompt_key(k, ctrl, shift, alt) {
+            if cmd != 0 {
+                self.command(cmd, 0)
+            }
             return true;
         }
         let cmd = if ctrl {
@@ -2892,30 +2628,8 @@ impl App {
                     }
                 }
                 27 if editing && self.d().excuse() != (0, 0) => return true,
-                27 if self.mode != 0 => 67,
+                27 if self.prompt.mode != 0 => 67,
                 13 if !focus.is_null() && focus == self.file_list() => 50,
-                13 if self.mode != 0 && self.bar.contains(&focus) => {
-                    if shift && matches!(self.mode, 10 | 11) {
-                        21
-                    } else if self.mode == 502 && focus != self.bar[0] {
-                        63
-                    } else {
-                        61
-                    }
-                }
-                9 if matches!(self.mode, 11 | 502 | 505) && self.bar.contains(&focus) => {
-                    let order: &[usize] = if self.mode == 502 {
-                        &[0, 12, 13]
-                    } else {
-                        &[0, 1]
-                    };
-                    let n = order.len();
-                    let at = order.iter().position(|&i| self.bar[i] == focus);
-                    let next = at.map_or(0, |i| (i + if shift { n - 1 } else { 1 }) % n);
-                    SetFocus(self.bar[order[next]]);
-                    send(self.bar[order[next]], 0xb1, 0, -1);
-                    return true;
-                }
                 _ => 0,
             }
         };
@@ -3061,8 +2775,7 @@ fn main() {
             i: 0,
             list: Default::default(),
             landing: Default::default(),
-            bar: vec![null_mut(); BAR.len()],
-            mode: 0,
+            prompt: prompt::Prompt::new(),
             root: None,
             rx: None,
             panes: None,
@@ -3129,6 +2842,7 @@ fn main() {
                         lend_soon(h);
                     }
                 }
+                WM_TIMER if msg.wParam == prompt::TIMER && msg.hwnd == h => a.count_on(),
                 WM_TIMER if msg.wParam == LEND && msg.hwnd == h => lend(h),
                 WM_TIMER if msg.wParam == REST && msg.hwnd == h => rest(h),
                 WM_KEYDOWN | WM_SYSKEYDOWN if a.key(msg.wParam) => {}

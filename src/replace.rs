@@ -1,8 +1,9 @@
 //! Replace in files. Nothing is written until the user has seen the matches and
 //! agreed, every original is copied first, and the last run can be undone.
 use super::*;
-use find::{Finder, Hit, Lines, Query, Stop};
-use prefs::note;
+use find::{Finder, Hit, Lines, Query};
+use pattern::{Room, Template};
+use prompt::say;
 use std::{
     fs, io as stdio,
     sync::{
@@ -17,7 +18,9 @@ const BIG: u64 = 8 * 1024 * 1024;
 pub struct Plan {
     query: Query,
     finder: Arc<Finder>,
-    with: String,
+    with: Template,
+    /// The replacement as it was typed.
+    typed: String,
     missed: Arc<AtomicUsize>,
 }
 pub struct Change {
@@ -32,24 +35,26 @@ pub struct Report {
     failed: Vec<String>,
 }
 
-/// Byte ranges of every match, from left to right without overlap.
-fn matches(text: &str, finder: &Finder) -> Vec<(usize, usize)> {
-    let mut out = vec![];
-    finder.each(text, &mut Default::default(), |a, b| {
-        out.push((a, b));
+/// The text with every match replaced, and how many there were.
+fn replaced(text: &str, finder: &Finder, with: &Template) -> stdio::Result<(String, usize)> {
+    let line = match scan::line_end(text.as_bytes()).map(|i| &text[i..]) {
+        Some(end) if end.starts_with("\r\n") => "\r\n",
+        Some(end) if end.starts_with('\r') => "\r",
+        _ => "\n",
+    };
+    let (mut out, mut at, mut n) = (String::with_capacity(text.len()), 0, 0);
+    let mut room = Room::default();
+    finder.each(text, 0, &mut room, &mut |m| {
+        out += &text[at..m.a];
+        with.write(&m, line, &mut out);
+        at = m.b;
+        n += 1;
         true
     });
-    out
-}
-fn replaced(text: &str, found: &[(usize, usize)], with: &str) -> String {
-    let mut out = String::with_capacity(text.len() + found.len() * with.len());
-    let mut at = 0;
-    for &(a, b) in found {
-        out += &text[at..a];
-        out += with;
-        at = b
+    if room.gave_up {
+        return Err(stdio::Error::other("This pattern takes too long here"));
     }
-    out + &text[at..]
+    Ok((out + &text[at..], n))
 }
 /// Text files only. `Ok(None)` means binary, which is left alone.
 fn read(path: &Path) -> stdio::Result<Option<Data>> {
@@ -79,8 +84,18 @@ pub fn survey(
             }
         };
         let text = std::str::from_utf8(&data.bytes).ok()?;
-        let found = matches(text, finder);
-        let &(a, b) = found.first()?;
+        let (mut first, mut count) = (None, 0);
+        let mut room = Room::default();
+        finder.each(text, 0, &mut room, &mut |m| {
+            first.get_or_insert((m.a, m.b));
+            count += 1;
+            true
+        });
+        if room.gave_up {
+            missed.fetch_add(1, Ordering::Relaxed);
+            return None;
+        }
+        let (a, b) = first?;
         let (line, start) = Lines::default().reach(text, a);
         let hit = Hit {
             at: 0,
@@ -90,7 +105,7 @@ pub fn survey(
         };
         Some(vec![Entry {
             found: Some(Box::new((hit, (0, 0)))),
-            count: found.len(),
+            count,
             ..Default::default()
         }])
     })
@@ -98,27 +113,26 @@ pub fn survey(
 fn change(
     path: &Path,
     finder: &Finder,
-    with: &str,
+    with: &Template,
     spare: &Path,
 ) -> stdio::Result<Option<(usize, SystemTime)>> {
     let Some(data) = read(path)? else {
         return Ok(None);
     };
     let text = std::str::from_utf8(&data.bytes).map_err(stdio::Error::other)?;
-    let found = matches(text, finder);
-    if found.is_empty() {
+    let (out, n) = replaced(text, finder, with)?;
+    if n == 0 {
         return Ok(None);
     }
-    let out = replaced(text, &found, with);
     fs::copy(path, spare)?;
     let meta = fs::metadata(path)?;
     if meta.modified()? != data.stamp || meta.len() != data.len {
         return Err(stdio::Error::other("Another program is changing this file"));
     }
     save(path, out.as_bytes(), data.enc)?;
-    Ok(Some((found.len(), fs::metadata(path)?.modified()?)))
+    Ok(Some((n, fs::metadata(path)?.modified()?)))
 }
-fn apply(files: &[PathBuf], finder: &Finder, with: &str, store: &Path) -> Report {
+fn apply(files: &[PathBuf], finder: &Finder, with: &Template, store: &Path) -> Report {
     let mut r = Report::default();
     if let Err(e) = fs::create_dir_all(store) {
         r.failed
@@ -173,10 +187,15 @@ pub fn tidy() {
         }
     }
 }
-fn plural(n: usize, one: &str) -> String {
-    format!("{} {one}{}", group(n), if n == 1 { "" } else { "s" })
+/// What a replacement does, for a question about it.
+pub fn change_text(find: &str, with: &str) -> String {
+    if with.is_empty() {
+        format!("\u{201c}{find}\u{201d} will be deleted.")
+    } else {
+        format!("\u{201c}{find}\u{201d} becomes \u{201c}{with}\u{201d}.")
+    }
 }
-fn sample(items: &[String]) -> String {
+pub fn sample(items: &[String]) -> String {
     let mut s = items.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
     if items.len() > 8 {
         s += &format!("\n…and {} more", items.len() - 8)
@@ -184,48 +203,29 @@ fn sample(items: &[String]) -> String {
     s
 }
 impl App {
-    /// List every file with a match. With `write`, ask to replace them after.
-    pub unsafe fn survey(&mut self, write: bool) {
+    /// List every file with a match, to ask about replacing them after that.
+    pub unsafe fn survey(&mut self) {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let query = self.query();
-        if query.find.is_empty() {
-            note("Type the text to find first");
-            return;
-        }
-        let with = value(self.bar[1]);
-        if write && with == query.find {
-            note("Both texts are the same");
-            return;
-        }
-        // Only a regular expression can be wrong.
-        let Ok(finder) = Finder::new(&query) else {
+        let Some((query, finder, with)) = self.wanted(true) else {
             return;
         };
-        let finder = Arc::new(finder);
-        self.cancel_scan();
-        let stop = Stop::default();
-        self.scanning = Some(stop.clone());
-        let missed = Arc::new(AtomicUsize::new(0));
-        self.missed = missed.clone();
-        if write {
-            self.plan = Some(Plan {
-                query,
-                finder: finder.clone(),
-                with,
-                missed: missed.clone(),
-            });
+        let typed = self.prompt.typed(1);
+        if typed == query.find && !query.regex && !with.capitals {
+            say("Both texts are the same");
+            return;
         }
-        let (tx, rx) = mpsc::channel();
-        self.rx = Some(rx);
-        let hwnd = self.h as usize;
-        std::thread::spawn(move || {
-            if tx.send(survey(&root, &finder, &stop, &missed)).is_ok() {
-                PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
-            }
+        let finder = Arc::new(finder);
+        let shared = finder.clone();
+        self.in_background(move |stop, missed| survey(&root, &shared, stop, missed));
+        self.plan = Some(Plan {
+            query,
+            finder,
+            with,
+            typed,
+            missed: self.missed.clone(),
         });
-        self.searching();
     }
     /// The search finished. Show what would change and ask.
     pub unsafe fn confirm_replace(&mut self) {
@@ -247,7 +247,7 @@ impl App {
             }
         });
         if files.is_empty() {
-            note(if skipped.is_empty() {
+            say(if skipped.is_empty() {
                 "No matches found"
             } else {
                 "Save the open files first"
@@ -257,17 +257,10 @@ impl App {
         let root = self.root.clone().unwrap_or_default();
         let head = format!(
             "Replace {} in {}?",
-            plural(total, "match").replace("matchs", "matches"),
+            plural(total, "match"),
             plural(files.len(), "file")
         );
-        let change = if plan.with.is_empty() {
-            format!("\u{201c}{}\u{201d} will be deleted.", plan.query.find)
-        } else {
-            format!(
-                "\u{201c}{}\u{201d} becomes \u{201c}{}\u{201d}.",
-                plan.query.find, plan.with
-            )
-        };
+        let change = change_text(&plan.query.find, &plan.typed);
         let mut text = format!(
             "{change}{}\n\n{}\nSubfolders are included. You can undo this from the Search menu until you close SwiftPad.",
             if plan.query.case {
@@ -291,7 +284,7 @@ impl App {
             );
         }
         if !sheet::confirm(self.h, Tone::Warn, &head, &text, "Replace all", "Cancel") {
-            note("Nothing was changed");
+            say("Nothing was changed");
             return;
         }
         let store = store_root().join(format!(
@@ -303,7 +296,7 @@ impl App {
         ));
         let (tx, rx) = mpsc::channel();
         self.work = Some(rx);
-        note("Replacing…");
+        say("Replacing…");
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
             let report = apply(&files, &plan.finder, &plan.with, &store);
@@ -313,15 +306,15 @@ impl App {
         });
     }
     pub unsafe fn finish_replace(&mut self) {
-        let Some(Ok(r)) = self.work.as_ref().map(|w| w.try_recv()) else {
+        let Some(Ok(r)) = self.work.as_ref().map(mpsc::Receiver::try_recv) else {
             return;
         };
         self.work = None;
         let paths: Vec<_> = r.changes.iter().map(|c| c.path.clone()).collect();
         self.reload_changed(&paths);
-        note(format!(
+        say(format!(
             "Replaced {} in {}",
-            plural(r.matches, "match").replace("matchs", "matches"),
+            plural(r.matches, "match"),
             plural(r.changes.len(), "file")
         ));
         if !r.changes.is_empty() {
@@ -358,7 +351,7 @@ impl App {
             .and_then(|c| c.copy.parent().map(Path::to_owned));
         let (done, kept) = restore(std::mem::take(&mut self.undo));
         self.reload_changed(&done);
-        note(format!("Restored {}", plural(done.len(), "file")));
+        say(format!("Restored {}", plural(done.len(), "file")));
         if kept.is_empty() {
             if let Some(dir) = dir {
                 let _ = fs::remove_dir_all(dir);
@@ -395,9 +388,18 @@ mod tests {
             find: find.into(),
             case,
             word,
-            regex: false,
+            replace: true,
+            ..Default::default()
         };
         Finder::new(&query).unwrap()
+    }
+    fn matches(text: &str, finder: &Finder) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        finder.each(text, 0, &mut Room::default(), &mut |m| {
+            out.push((m.a, m.b));
+            true
+        });
+        out
     }
     #[test]
     fn matching() {
@@ -408,8 +410,42 @@ mod tests {
         assert_eq!(matches("aaaa", &query("aa", true, false)), [(0, 2), (2, 4)]);
         assert_eq!(matches("ÉTÉ été", &query("été", false, false)).len(), 2);
         assert_eq!(matches("x", &query("", true, false)), []);
-        let f = matches("a-b-a", &query("a", true, false));
-        assert_eq!(replaced("a-b-a", &f, "xyz"), "xyz-b-xyz");
+    }
+    #[test]
+    fn replacing() {
+        let change_all = |text: &str, find: &str, with: &str, regex: bool, escapes: bool| {
+            let query = Query {
+                find: find.into(),
+                case: true,
+                regex,
+                escapes,
+                replace: true,
+                ..Default::default()
+            };
+            let finder = Finder::new(&query).unwrap();
+            let with = query.template(&finder, with).unwrap();
+            replaced(text, &finder, &with).unwrap().0
+        };
+        assert_eq!(change_all("a-b-a", "a", "xyz", false, false), "xyz-b-xyz");
+        assert_eq!(change_all("a\\n", "\\n", "$1", false, false), "a$1");
+        assert_eq!(change_all("a\r\nb\r\n", "\\n", ",", false, true), "a,b,");
+        assert_eq!(
+            change_all("a;b\r\n", ";", "\\n\\t", false, true),
+            "a\r\n\tb\r\n"
+        );
+        let pairs = "one=1\ntwo=2\n";
+        assert_eq!(
+            change_all(pairs, r"(\w+)=(\d)", "$2: \\1", true, false),
+            "1: one\n2: two\n"
+        );
+        assert_eq!(
+            change_all(pairs, "^", "- ", true, false),
+            "- one=1\n- two=2\n"
+        );
+        assert_eq!(
+            change_all("a\r\n\r\n\r\nb", r"\n+", r"\n", true, false),
+            "a\r\nb"
+        );
     }
     #[test]
     fn folder_replace_and_undo() {
@@ -450,7 +486,7 @@ mod tests {
         assert_eq!(ansi.hit(), Some(hit));
         let mut paths: Vec<_> = hits.into_iter().map(|e| e.path).collect();
         paths.push(root.join("missing.txt"));
-        let r = apply(&paths, &q, "new", &root.join("copies"));
+        let r = apply(&paths, &q, &Template::text("new"), &root.join("copies"));
         assert_eq!((r.matches, r.changes.len(), r.failed.len()), (5, 4, 1));
         let get = |n: &str| fs::read(root.join(n)).unwrap();
         assert_eq!(get("a.txt"), b"new one\r\nnew two\n");
@@ -475,7 +511,7 @@ mod tests {
         let r = apply(
             &[root.join("sub/ansi.txt")],
             &q,
-            "\u{1f600}",
+            &Template::text("\u{1f600}"),
             &root.join("copies"),
         );
         assert_eq!((r.changes.len(), r.failed.len()), (0, 1));

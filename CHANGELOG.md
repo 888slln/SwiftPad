@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Find and replace is now a popup that you can drag anywhere, with all options written out. It stays open while you work and moves aside when it would cover a match.
+- Matches light up as you type, with a live count such as 3 of 12.
+- See what a match will become before you replace it.
+- Replace only in the selection or in all open tabs, and keep capitals as they were.
+- Select all matches to type in every place at once, or bookmark their lines.
+- Up brings back earlier searches and replacements.
+- `\n` and `\t` can stand for line breaks and tabs without regular expressions.
+- Regular expressions are the same everywhere. They can match across lines, and Replace in files has them too.
+- Go to line, Filter files and the column editor use the same popup.
+- Scrolling with many marked or highlighted matches on the screen is about five times faster.
+- Smaller fixes in regular expressions, such as replacing `^` or `$` on every line.
+
 ## 0.7.0
 
 - Compare two files side by side with F8. The same lines stay next to each other, changed words are marked, and F7 goes to the next difference. Tools > Compare with the saved version shows what you've changed since you last saved.

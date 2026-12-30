@@ -3,7 +3,7 @@
 use super::*;
 use diff::Diff;
 use prefs::note;
-use std::cell::Cell;
+use std::{cell::Cell, ops::Range};
 
 /// Larger files would take too long to compare again while typing.
 const MOST: usize = 64 * 1024 * 1024;
@@ -320,8 +320,7 @@ unsafe extern "system" fn strip(h: HWND, m: u32, a: usize, b: isize, _: usize, _
         return hook::next(h, m, a, b);
     };
     match m {
-        WM_NCHITTEST => return 1,
-        WM_ERASEBKGND => return 1,
+        WM_NCHITTEST | WM_ERASEBKGND => return 1,
         WM_PAINT => {
             let mut ps = zeroed();
             let target = BeginPaint(h, &mut ps);
@@ -338,12 +337,7 @@ unsafe extern "system" fn strip(h: HWND, m: u32, a: usize, b: isize, _: usize, _
             return 0;
         }
         WM_LBUTTONDOWN | WM_MOUSEMOVE | WM_LBUTTONUP => {
-            if m == WM_LBUTTONDOWN {
-                SetCapture(h);
-            }
-            if m == WM_LBUTTONUP {
-                ReleaseCapture();
-            } else if a & 1 != 0 {
+            if dragging(h, m, a) {
                 let y = (b >> 16) as i16 as i64;
                 let rows = link.rows.max(visible(&link)) as i64;
                 let at = y * rows / size(h).1.max(1) as i64;
@@ -554,7 +548,7 @@ impl App {
                     .spots
                     .iter()
                     .map(|s| {
-                        let kind = match s.lines.each_ref().map(|l| l.is_empty()) {
+                        let kind = match s.lines.each_ref().map(Range::is_empty) {
                             [_, true] => 1,
                             [true, _] => 2,
                             _ => 0,
@@ -686,7 +680,7 @@ impl App {
             _ if c.ends => "Only line endings differ".into(),
             _ if n == 0 => "No differences".into(),
             Some(i) => format!("{} of {}", group(i + 1), group(n)),
-            None => format!("{} difference{}", group(n), if n == 1 { "" } else { "s" }),
+            None => plural(n, "difference"),
         };
         let names = c.h.map(|h| {
             self.doc(h).map_or_else(Default::default, |d| {
@@ -702,7 +696,7 @@ impl App {
             changed
         });
         if changed {
-            let top = px(chrome::TOP + chrome::bar_height(self.mode));
+            let top = px(chrome::TOP);
             let r = RECT {
                 left: 0,
                 top,

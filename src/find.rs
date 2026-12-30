@@ -1,7 +1,7 @@
 //! Find in files. Several files are searched at once, a piece at a time, so the size
 //! of a file doesn't matter.
 use super::*;
-use pattern::{Pattern, Room};
+use pattern::{Found, Pattern, Room, Template};
 use scan::Needle;
 use std::{
     borrow::Cow,
@@ -26,12 +26,32 @@ const OVERLAP: usize = 4096;
 const LINES: usize = 100;
 const ROWS: usize = 20_000;
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Query {
     pub find: String,
     pub case: bool,
     pub word: bool,
     pub regex: bool,
+    /// `\n`, `\t` and the like stand for a character in ordinary text too.
+    pub escapes: bool,
+    /// A dot in a regular expression also fits a line break.
+    pub dot: bool,
+    /// Matches are going to be replaced. Then empty ones such as `^` count as well.
+    pub replace: bool,
+}
+impl Query {
+    /// What takes the place of a match, if `with` was typed for it.
+    pub fn template(&self, finder: &Finder, with: &str) -> Result<Template, String> {
+        if self.regex {
+            let groups = finder.pattern.as_ref().map_or(0, |p| p.groups);
+            return Template::groups(with, groups);
+        }
+        Ok(if self.escapes {
+            Template::text(&pattern::unescape(with))
+        } else {
+            Template::text(with)
+        })
+    }
 }
 /// Looks for the same text again and again.
 pub struct Finder {
@@ -54,10 +74,20 @@ fn whole(text: &str, a: usize, b: usize) -> bool {
 impl Finder {
     /// The error says what is wrong with a regular expression.
     pub fn new(query: &Query) -> Result<Self, String> {
-        let q = query.clone();
+        let mut q = query.clone();
         let (mut needle, mut pattern) = (None, None);
+        if q.escapes && !q.regex {
+            q.find = pattern::unescape(&q.find);
+            if q.find.contains(['\r', '\n']) {
+                // A pattern finds every kind of line break.
+                q.find = pattern::escape(&q.find);
+                q.regex = true;
+            }
+        }
         if q.regex {
-            pattern = Some(Pattern::new(&q.find, q.case)?);
+            let mut p = Pattern::new(&q.find, q.case, q.dot)?;
+            p.note = q.replace && p.groups > 0;
+            pattern = Some(p);
         } else {
             needle = Needle::new(q.find.as_bytes(), q.case, q.word);
         }
@@ -67,22 +97,36 @@ impl Finder {
             pattern,
         })
     }
+    /// Whether matches can go over the end of a line.
+    pub fn across(&self) -> bool {
+        self.pattern.as_ref().is_some_and(|p| p.across)
+    }
+    /// The text to look for and the editor's search flags. None for a pattern.
+    pub fn plain(&self) -> Option<(&[u8], usize)> {
+        let q = &self.query;
+        let flags = q.case as usize * 4 + q.word as usize * 2;
+        self.pattern.is_none().then_some((q.find.as_bytes(), flags))
+    }
     /// Visit every match from left to right without overlap, until `f` returns false.
-    /// `text` has to start and end at the edge of a line.
-    pub fn each(&self, text: &str, room: &mut Room, mut f: impl FnMut(usize, usize) -> bool) {
+    /// `text` has to start and end at the edge of a line. Only a pattern can start
+    /// anywhere else than at 0.
+    pub fn each(&self, text: &str, from: usize, room: &mut Room, f: &mut dyn FnMut(Found) -> bool) {
+        let q = &self.query;
         if let Some(p) = &self.pattern {
-            p.each(text, room, |a, b| {
-                self.query.word && !whole(text, a, b) || f(a, b)
+            p.each(text, from, room, &mut |m| {
+                m.a == m.b && !q.replace || q.word && !whole(text, m.a, m.b) || f(m)
             });
-        } else if let Some(n) = &self.needle {
-            let f = RefCell::new(f);
+            return;
+        }
+        let f = RefCell::new(|a, b| f(Found::new(a, b, &text[a..b])));
+        if let Some(n) = &self.needle {
             n.each(
                 text.as_bytes(),
                 |a| f.borrow_mut()(a, a + n.len()),
                 |x, y| self.letters(&text[x..y], |a, b| f.borrow_mut()(x + a, x + b)),
             );
         } else {
-            self.letters(text, f);
+            self.letters(text, |a, b| f.borrow_mut()(a, b));
         }
     }
     /// The same letter by letter, for any language. False when `f` returned false.
@@ -230,8 +274,10 @@ fn between(b: &[u8], mut at: usize, enc: Encoding) -> usize {
     at
 }
 /// Read a text file piece by piece. False for a binary file or when it was stopped.
+/// With `large`, the pieces are as large as they can be.
 fn pieces(
     f: &mut impl Read,
+    large: bool,
     buf: &mut Vec<u8>,
     stop: &AtomicBool,
     mut visit: impl FnMut(&Piece),
@@ -272,7 +318,12 @@ fn pieces(
         }
         let enc = enc.unwrap_or(Encoding::Utf8);
         let data = &buf[..have];
-        let (end, until) = match cut(data, enc) {
+        let place = if large && have < LONGEST {
+            None
+        } else {
+            cut(data, enc)
+        };
+        let (end, until) = match place {
             _ if last => (have, have),
             Some(n) => (n, n),
             None if have < buf.len() => continue,
@@ -350,13 +401,13 @@ fn look(
     let mut rows = vec![Entry::default()];
     let mut line = 0;
     let Kit { buf, room } = kit;
-    let text = pieces(f, buf, stop, |piece| {
+    let text = pieces(f, finder.across(), buf, stop, |piece| {
         let mut lines = Lines {
             line,
             ..Default::default()
         };
         let text = piece.text;
-        finder.each(text, room, |a, b| {
+        finder.each(text, 0, room, &mut |Found { a, b, .. }| {
             if a >= piece.until && !piece.last {
                 return false;
             }
@@ -383,7 +434,7 @@ fn look(
                 rows[0].found = Some(Box::new((hit, (0, 0))));
             } else if rows
                 .last()
-                .and_then(|r| r.hit())
+                .and_then(Entry::hit)
                 .is_some_and(|h| h.line == line)
             {
                 return true;
@@ -518,31 +569,20 @@ impl App {
         }
         self.plan = None;
     }
-    /// What the find bar says.
-    pub unsafe fn query(&self) -> Query {
-        Query {
-            find: value(self.bar[0]),
-            case: chrome::checked(self.bar[5]),
-            word: chrome::checked(self.bar[8]),
-            regex: self.mode != 505 && chrome::checked(self.bar[6]),
-        }
-    }
     pub unsafe fn scan(&mut self) {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let query = self.query();
-        if query.find.is_empty() {
-            prefs::note("Type the text to find first");
+        let Some((_, finder, _)) = self.wanted(false) else {
             return;
-        }
-        let finder = match Finder::new(&query) {
-            Ok(f) => f,
-            Err(e) => {
-                prefs::note(e);
-                return;
-            }
         };
+        self.in_background(move |stop, missed| run(&root, &finder, stop, missed))
+    }
+    /// Search the folder while the window stays usable. `tick` gets the result.
+    pub unsafe fn in_background(
+        &mut self,
+        work: impl FnOnce(&AtomicBool, &AtomicUsize) -> io::Result<Vec<Entry>> + Send + 'static,
+    ) {
         self.cancel_scan();
         let stop = Stop::default();
         self.scanning = Some(stop.clone());
@@ -552,13 +592,10 @@ impl App {
         self.rx = Some(rx);
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
-            if tx.send(run(&root, &finder, &stop, &missed)).is_ok() {
+            if tx.send(work(&stop, &missed)).is_ok() {
                 PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
             }
         });
-        self.searching();
-    }
-    pub unsafe fn searching(&mut self) {
         send(self.file_list(), LB_SETCOUNT, 0, 0);
         UI.with(|u| {
             let mut u = u.borrow_mut();
@@ -570,22 +607,15 @@ impl App {
     }
     /// Say how much a finished search found. The files are listed in the panel.
     pub unsafe fn found(&self, files: usize, matches: usize) {
-        let s = |n| if n == 1 { "" } else { "s" };
-        let es = if matches == 1 { "" } else { "es" };
         let missed = self.missed.load(Ordering::Relaxed);
-        let mut text = format!(
-            "{} match{es} in {} file{}",
-            group(matches),
-            group(files),
-            s(files)
-        );
+        let mut text = format!("{} in {}", plural(matches, "match"), plural(files, "file"));
         if files == 0 {
             text = "No matches in this folder".into();
         }
         if missed > 0 {
-            text += &format!(". {} item{} couldn't be read", group(missed), s(missed));
+            text += &format!(". {} couldn't be read", plural(missed, "item"));
         }
-        prefs::note(text);
+        prompt::say(text);
     }
     /// Go to a match in the file that was just opened.
     pub unsafe fn reveal(&mut self, p: &Path, hit: Hit) {
@@ -731,8 +761,13 @@ mod tests {
                 text += ["one two", "", "é one", "ONE", "x"][dice.roll(5)];
                 text += ["\n", "\r\n", "\n", " "][dice.roll(4)];
             }
+            let across = Query {
+                regex: true,
+                ..query("(two|é one)\\n+x")
+            };
             for q in [
                 query("one"),
+                across,
                 Query {
                     case: false,
                     word: true,
@@ -745,16 +780,21 @@ mod tests {
             ] {
                 let finder = Finder::new(&q).unwrap();
                 let (mut want, mut lines) = (vec![], Lines::default());
-                finder.each(&text, &mut Room::default(), |a, b| {
-                    let (line, start) = lines.reach(&text, a);
-                    want.push(Hit {
-                        at: a as u64,
-                        line,
-                        col: a - start,
-                        len: b - a,
-                    });
-                    true
-                });
+                finder.each(
+                    &text,
+                    0,
+                    &mut Room::default(),
+                    &mut |Found { a, b, .. }| {
+                        let (line, start) = lines.reach(&text, a);
+                        want.push(Hit {
+                            at: a as u64,
+                            line,
+                            col: a - start,
+                            len: b - a,
+                        });
+                        true
+                    },
+                );
                 let part = 1 + dice.roll(if text.len() > 9999 { 90_000 } else { 30 });
                 let r = rows(text.as_bytes(), part, &q).unwrap_or_default();
                 assert_eq!(r.first().map_or(0, |r| r.count), want.len());

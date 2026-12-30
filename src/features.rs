@@ -56,6 +56,7 @@ pub unsafe fn notify(h: HWND, p: isize) {
         // Text was inserted or deleted.
         2008 if n.kind & 3 != 0 => {
             outline::edited();
+            prompt::edited();
             tidy::changed(n.h);
             compare::edited(n.h);
             session::edited(n.h, n.kind & 1 != 0, n.position as _, n.length as _)
@@ -157,12 +158,9 @@ impl App {
     pub unsafe fn session(&mut self, restore: bool) {
         let file = prefs::folder().join("session.txt");
         if restore {
-            let data = match fs::read_to_string(&file) {
-                Ok(s) => s,
-                Err(_) => {
-                    prefs::note("No saved session yet");
-                    return;
-                }
+            let Ok(data) = fs::read_to_string(&file) else {
+                prefs::note("No saved session yet");
+                return;
             };
             let mut active = None;
             for line in data.lines() {

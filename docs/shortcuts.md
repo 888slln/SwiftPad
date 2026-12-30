@@ -42,13 +42,30 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Ctrl+H | Replace |
 | F3, Shift+F3 | Next or previous match |
 | Ctrl+F3 | Find the selected word |
-| Ctrl+Shift+F | Find in files |
-| Ctrl+Shift+H | Replace in files |
+| Ctrl+Shift+F, Ctrl+Shift+H | Find or replace in files |
 | Ctrl+P | Filter the folder by file name |
 | Ctrl+G | Go to a line |
 | Ctrl+B | Go to the matching bracket |
 | Ctrl+F2 | Toggle a bookmark |
 | F2, Shift+F2 | Next or previous bookmark |
+
+### In the find popup
+
+| Keys | Action |
+|---|---|
+| Enter, Shift+Enter | Next or previous match |
+| Enter in the Replace field | Replace this match and go to the next |
+| Ctrl+Enter | Replace all |
+| Alt+Enter | Select all matches |
+| Up, Down | Earlier texts |
+| Tab | Go to the other field |
+| Alt+C | Match case |
+| Alt+W | Whole words |
+| Alt+R | Regular expression |
+| Alt+X | Use \n and \t |
+| Alt+I | Only in selection |
+| Alt+K | Keep capitals |
+| Esc | Close |
 
 ## Comparing files
 

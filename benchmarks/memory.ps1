@@ -92,7 +92,6 @@ switch($Case){
  }
 }
 $sizes=@($files|ForEach-Object{(Get-Item $_).Length})
-function Get-Editor {[Probe]::Children($h,'Scintilla')[0]}
 # Wait until the program has stopped working.
 function Wait-Quiet {
  $calm=0;foreach($i in 1..240){

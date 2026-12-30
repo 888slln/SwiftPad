@@ -28,7 +28,6 @@ const CLOSE: usize = 200_000;
 #[derive(Default)]
 pub struct Skin {
     pub panel: i32,
-    pub inputs: [(i32, i32, i32, HWND); 4],
     pub redraw: bool,
     pub small: HFONT,
     pub strong: HFONT,
@@ -45,7 +44,6 @@ pub struct Skin {
     pub logo: HICON,
     pub big: HICON,
     pub path: String,
-    pub mode: usize,
     pub split: bool,
     /// The bar above two compared files, and the width of their overview.
     pub compare: Option<compare::Caption>,
@@ -991,54 +989,11 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
             );
         }
         if let Some(v) = &s.compare {
-            caption(dc, u, v, (side, y + p(bar_height(s.mode)), mid, width));
+            caption(dc, u, v, (side, y, mid, width));
         }
     }
     if s.map > 0 {
         rect(dc, width - s.map - p(1), y, width - s.map, bottom, c.line);
-    }
-    if s.mode != 0 {
-        let end = y + p(bar_height(s.mode));
-        rect(dc, side, y, width, end, c.pane);
-        rect(dc, side, end - p(1), width, end, c.line);
-        for (i, (x, y, n, h)) in s.inputs.into_iter().enumerate() {
-            if h.is_null() {
-                continue;
-            }
-            let focus = GetFocus() == h;
-            round(
-                dc,
-                x,
-                y,
-                x + n,
-                y + p(24),
-                p(4),
-                c.rail,
-                if focus { c.accent } else { c.line },
-            );
-            let name = match (s.mode, i) {
-                (11 | 505, 1) => "Replace",
-                (502, 0) => "Insert text",
-                (502, 2) => "Numbers",
-                (502, _) => "step",
-                (10 | 11, _) => "Find",
-                (12, _) => "Go to line",
-                (46, _) => "Go to page",
-                (42, _) => "Filter files",
-                _ => "In files",
-            };
-            text(
-                dc,
-                u.font,
-                name,
-                if i == 3 { x - p(28) } else { side + p(10) },
-                y,
-                if i == 3 { x } else { side + p(82) },
-                y + p(24),
-                c.sub,
-                false,
-            );
-        }
     }
     footer(dc, u, width, h);
 }
@@ -1073,13 +1028,6 @@ unsafe fn caption(dc: HDC, u: &Ui, v: &compare::Caption, at: (i32, i32, i32, i32
         text(dc, s.strong, name, x, y, to, end, c.ink, false);
         let x = x + extent(dc, s.strong, name) + p(8);
         text(dc, s.small, folder, x, y, to, end, c.sub, false);
-    }
-}
-pub fn bar_height(mode: usize) -> i32 {
-    match mode {
-        0 => 0,
-        11 | 502 | 505 => 63,
-        _ => 35,
     }
 }
 unsafe fn footer(dc: HDC, u: &Ui, width: i32, h: i32) {
@@ -1305,41 +1253,6 @@ pub unsafe fn symbol(item: &DRAWITEMSTRUCT) {
         );
     })
 }
-pub unsafe fn checked(h: HWND) -> bool {
-    GetWindowLongPtrW(h, GWLP_USERDATA) != 0
-}
-pub unsafe fn button(item: &DRAWITEMSTRUCT) {
-    let h = item.hwndItem;
-    let dc = item.hDC;
-    let (width, height) = size(h);
-    let name = value(h);
-    UI.with(|v| {
-        let u = v.borrow();
-        let c = colors(u.dark);
-        let toggle = matches!(item.CtlID, 65 | 66 | 68 | 69);
-        let flat = toggle || item.CtlID == 67;
-        let on = toggle && checked(h);
-        let (bg, edge, ink) = if item.itemState & 1 != 0 {
-            (c.hover, c.hover, c.ink)
-        } else if item.CtlID == 61 {
-            (c.purple, c.purple, 0xffffff)
-        } else if on {
-            (c.active, c.accent, c.accent)
-        } else if flat {
-            (c.pane, c.pane, c.sub)
-        } else {
-            (c.rail, c.line, c.ink)
-        };
-        rect(dc, 0, 0, width, height, c.pane);
-        round(dc, 0, 0, width, height, px(4), bg, edge);
-        SetBkMode(dc, TRANSPARENT as _);
-        match item.CtlID {
-            67 => glyph(dc, u.skin.mini, 0xe711, width / 2, height / 2, ink),
-            21 => glyph(dc, u.skin.mini, 0xe70e, width / 2, height / 2, ink),
-            _ => text(dc, u.font, &name, 0, 0, width, height - px(1), ink, true),
-        }
-    });
-}
 pub unsafe fn track(h: HWND) {
     let mut m = TRACKMOUSEEVENT {
         cbSize: size_of::<TRACKMOUSEEVENT>() as _,
@@ -1358,7 +1271,7 @@ pub unsafe fn move_to(h: HWND, id: usize) {
         InvalidateRect(h, null(), 0);
     }
 }
-unsafe fn hide_tip() {
+pub unsafe fn hide_tip() {
     if !TIP.get().is_null() {
         ShowWindow(TIP.get(), SW_HIDE);
     }
@@ -1369,10 +1282,15 @@ pub unsafe fn tip(h: HWND) {
     let (Some(r), 0, 0) = (bounds(id), PRESS.get(), OPEN.get()) else {
         return;
     };
-    let (label, f) = UI.with(|u| (hint(&u.borrow(), id), u.borrow().skin.small));
+    let label = UI.with(|u| hint(&u.borrow(), id));
+    show_tip(h, &label, r)
+}
+/// Show a tooltip for this part of a window.
+pub unsafe fn show_tip(h: HWND, label: &str, r: RECT) {
     if label.is_empty() {
         return;
     }
+    let f = UI.with(|u| u.borrow().skin.small);
     if TIP.get().is_null() {
         let class = w("SwiftPadTip");
         let mut wc: WNDCLASSW = zeroed();
@@ -1396,7 +1314,7 @@ pub unsafe fn tip(h: HWND) {
         ));
     }
     let dc = GetDC(null_mut());
-    let width = extent(dc, f, &label) + px(16);
+    let width = extent(dc, f, label) + px(16);
     ReleaseDC(null_mut(), dc);
     let height = px(22);
     let (_, bottom) = size(h);
@@ -1413,7 +1331,7 @@ pub unsafe fn tip(h: HWND) {
     GetClientRect(h, &mut frame);
     pt.x = pt.x.min(frame.right - width - px(4)).max(px(4));
     ClientToScreen(h, &mut pt);
-    title(TIP.get(), &label);
+    title(TIP.get(), label);
     sheet::soften(TIP.get(), true);
     SetWindowPos(
         TIP.get(),

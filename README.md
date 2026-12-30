@@ -43,11 +43,17 @@ Press Alt+C, then type some text or let SwiftPad count for you.
 
 <p align="center"><img src="docs/images/column-editor.gif" alt="The column editor numbering the lines of a CSV file"></p>
 
+### See a replacement before you make it
+
+Matches light up while you type, and SwiftPad shows what the next one will become. Replace in the selection, the file or every open tab, keep capitals as they were, or select all matches and type in all of them at once.
+
+<p align="center"><img src="docs/images/find-and-replace.png" alt="The find and replace popup turning dates around with a regular expression"></p>
+
 ### Replace across a whole folder, safely
 
-See every matching file and its count before anything changes. SwiftPad keeps encodings and line endings, copies the originals first, and can put everything back with one command.
+See every matching line before anything changes. SwiftPad keeps encodings and line endings, copies the originals first, and can put everything back with one command.
 
-<p align="center"><img src="docs/images/replace-in-files.png" alt="Replace in files listing matching files in the light theme"></p>
+<p align="center"><img src="docs/images/replace-in-files.png" alt="Replace in files listing the matching lines in the light theme"></p>
 
 ### See what changed between two files
 
@@ -61,7 +67,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 |---|---|
 | **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
-| **Finding** | Find with regular expressions in a file or a whole folder, replace, count and mark all, filter files by name |
+| **Finding** | Find and replace with regular expressions in a file, all open tabs or a whole folder, mark or select all matches, earlier searches, filter files by name |
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
@@ -149,7 +155,7 @@ See [building and testing](docs/building.md) for more.
 
 ## Privacy
 
-SwiftPad has no telemetry, accounts or update checks. Settings, sessions and remembered tabs stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins are separate software and may behave differently.
+SwiftPad has no telemetry, accounts or update checks. Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins are separate software and may behave differently.
 
 ## License
 

@@ -1,19 +1,51 @@
 //! Text commands: line operations, comments, marks, completion and typing aids.
 use super::*;
+use find::{Finder, Query};
 use lang::{Lang, Role};
+use pattern::{Found, Room, Template};
 use prefs::note;
 use scan::Needle;
 use std::collections::{BTreeSet, HashSet};
 
 const SMALL: usize = 8 * 1024 * 1024;
 const MARKED: usize = 8;
-const REGEX: usize = 0xa00000;
+/// The part that a search in the selection stays in.
+const SCOPE: usize = 11;
+/// Everything that the popup found.
+const FOUND: usize = 12;
 /// More replacements than this are grouped, together with the text between them.
 const MANY: usize = 10_000;
 const NEAR: usize = 4096;
 const PIECE: usize = 1024 * 1024;
 const SAME: usize = 9;
 
+/// What the search for the next match came to.
+#[derive(Debug, PartialEq)]
+pub enum Next {
+    None,
+    Hit(usize, usize),
+    TooLong,
+}
+/// One text for all matches, or all of their texts and where each ends.
+enum With<'a> {
+    Same(&'a [u8]),
+    Each(&'a [u8], &'a [usize]),
+}
+impl With<'_> {
+    /// How long the texts of the first `n` matches are.
+    fn before(&self, n: usize) -> usize {
+        match self {
+            With::Same(s) => s.len() * n,
+            With::Each(_, ends) => n.checked_sub(1).map_or(0, |i| ends[i]),
+        }
+    }
+    fn get(&self, i: usize) -> &[u8] {
+        match self {
+            With::Same(s) => s,
+            With::Each(all, _) => &all[self.before(i)..self.before(i + 1)],
+        }
+    }
+}
 fn split_lines(s: &str) -> Vec<&str> {
     let mut out = vec![];
     let mut start = 0;
@@ -163,10 +195,6 @@ pub fn indent_style(text: &[u8]) -> Option<bool> {
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
 }
-/// The editor reads a regular expression up to a zero, whatever length it's told.
-fn ended(q: &[u8]) -> Vec<u8> {
-    [q, &[0]].concat()
-}
 impl Doc {
     pub unsafe fn slice(&self, a: usize, b: usize) -> Vec<u8> {
         if b <= a {
@@ -232,7 +260,7 @@ impl Doc {
             self.s(2160, start, (start + out.len()) as _);
         }
     }
-    unsafe fn word(&self) -> Option<(usize, usize)> {
+    pub unsafe fn word(&self) -> Option<(usize, usize)> {
         let (a, b) = self.range();
         if a != b {
             return Some((a, b));
@@ -241,31 +269,163 @@ impl Doc {
         let y = self.s(2267, a, 1) as usize;
         (x < y).then_some((x, y))
     }
-    /// The next match between two positions, or the previous one if `to` comes first.
-    pub unsafe fn look(
+    /// Visit the matches between two positions until `f` returns false. `f` must not
+    /// change the text. False if a pattern took too long.
+    pub unsafe fn each(
         &self,
-        q: &[u8],
-        flags: usize,
+        q: &Finder,
         from: usize,
         to: usize,
-    ) -> Option<(usize, usize)> {
+        f: &mut dyn FnMut(Found) -> bool,
+    ) -> bool {
+        if let Some((text, flags)) = q.plain() {
+            self.matches(text, flags, from, to, |a, b| f(Found::new(a, b, "")));
+            return true;
+        }
+        let mut room = Room::default();
+        let len = self.get(2006);
+        let to = to.min(len);
+        // An empty match at the start of the line after this part isn't in it.
+        let next_line = to > from && self.line_start(to) == to;
+        let mut at = if q.across() { 0 } else { self.line_start(from) };
+        let mut go = true;
+        while at < to && go {
+            // Whole lines, about as many as fit in one piece.
+            let mut end = len;
+            if !q.across() {
+                let line = self.s(2166, (at + PIECE).min(to), 0) as usize;
+                let next = self.s(2167, line + 1, 0);
+                if next > 0 {
+                    end = next as usize
+                }
+            }
+            let bytes = self.view_of(at, end);
+            let mut visit = |text: &str, start: usize| {
+                q.each(text, from.saturating_sub(start), &mut room, &mut |m| {
+                    let m = m.moved(start);
+                    let outside = m.b > to || next_line && m.a == to;
+                    go = m.a <= to && (outside || f(m));
+                    go
+                });
+            };
+            match std::str::from_utf8(bytes) {
+                Ok(text) => visit(text, at),
+                Err(_) => {
+                    let mut start = at;
+                    for part in bytes.utf8_chunks() {
+                        if start + part.valid().len() >= from {
+                            visit(part.valid(), start)
+                        }
+                        start += part.valid().len() + part.invalid().len();
+                    }
+                }
+            }
+            if room.gave_up {
+                return false;
+            }
+            at = end;
+        }
+        true
+    }
+    /// The first match from `from` to `to`, or the last one when it goes back. An empty
+    /// match at `seen` was found before.
+    pub unsafe fn next(
+        &self,
+        q: &Finder,
+        from: usize,
+        to: usize,
+        back: bool,
+        seen: Option<usize>,
+    ) -> Next {
         let mut hit = None;
-        if from <= to && flags & REGEX == 0 {
-            self.matches(q, flags, from, to, |a, b| {
-                hit = Some((a, b));
-                false
+        let (mut low, mut high) = if back { (to, from) } else { (from, to) };
+        loop {
+            if back && !q.across() {
+                low = self.line_start(high.saturating_sub(PIECE)).max(to)
+            }
+            let done = self.each(q, low, high, &mut |m| {
+                if m.a == m.b && Some(m.a) == seen {
+                    return true;
+                }
+                hit = Some((m.a, m.b));
+                back
             });
-        } else {
-            let q = ended(q);
-            self.s(2198, flags, 0);
-            self.s(2686, from, to as _);
-            let a = self.s(2197, q.len() - 1, q.as_ptr() as _);
-            hit = (a >= 0).then(|| (a as usize, self.get(2193)));
+            if !done {
+                return Next::TooLong;
+            }
+            if hit.is_some() || !back || low == to {
+                return hit.map_or(Next::None, |(a, b)| Next::Hit(a, b));
+            }
+            high = low;
         }
-        if let Some((a, b)) = hit {
-            self.s(2686, a, b as _);
+    }
+    unsafe fn line_start(&self, at: usize) -> usize {
+        self.s(2167, self.s(2166, at, 0) as usize, 0) as usize
+    }
+    /// The text between two positions, until something changes it.
+    unsafe fn view_of(&self, a: usize, b: usize) -> &[u8] {
+        let p = self.s(2643, a, (b - a) as _) as *const u8;
+        if p.is_null() || a >= b {
+            return &[];
         }
-        hit
+        std::slice::from_raw_parts(p, b - a)
+    }
+    /// The parts that a search in the selection stays in.
+    pub unsafe fn scope(&self) -> Vec<(usize, usize)> {
+        let len = self.get(2006);
+        let (mut out, mut at) = (vec![], 0);
+        while at < len {
+            let end = (self.s(2509, SCOPE, at as _).max(0) as usize).min(len);
+            if self.s(2507, SCOPE, at as _) != 0 {
+                out.push((at, end.max(at + 1)))
+            }
+            if end <= at {
+                break;
+            }
+            at = end
+        }
+        out
+    }
+    pub unsafe fn set_scope(&self, parts: &[(usize, usize)]) {
+        self.s(2500, SCOPE, 0);
+        self.s(2505, 0, self.get(2006) as _);
+        for &(a, b) in parts {
+            self.s(2504, a, (b - a) as _);
+        }
+    }
+    /// The line break that this text has.
+    pub unsafe fn line_end(&self) -> &'static str {
+        ["\r\n", "\r", "\n"][self.get(2030).min(2)]
+    }
+    /// The new text for the match at these positions. None if there isn't one.
+    pub unsafe fn new_text(
+        &self,
+        q: &Finder,
+        with: &Template,
+        at: (usize, usize),
+    ) -> Option<String> {
+        let (a, b) = at;
+        let mut out = None;
+        // A line break after it can be part of what the pattern looks at.
+        self.each(q, a, self.get(2006), &mut |m| {
+            if (m.a, m.b) == (a, b) {
+                let mut s = String::new();
+                self.write(with, m, &mut s);
+                out = Some(s);
+            }
+            false
+        });
+        out
+    }
+    unsafe fn write(&self, with: &Template, m: Found, out: &mut String) {
+        // The plain search doesn't come with the text it found.
+        let old = self.view_of(m.a, m.b);
+        match std::str::from_utf8(old) {
+            Ok(old) if with.capitals && m.is_plain() => {
+                with.write(&Found::new(m.a, m.b, old), self.line_end(), out)
+            }
+            _ => with.write(&m, self.line_end(), out),
+        }
     }
     /// Visit matches of `q` between two positions until `f` returns false. `f` must
     /// not change the text.
@@ -349,12 +509,11 @@ impl Doc {
         to: usize,
         mut f: impl FnMut(usize, usize) -> bool,
     ) {
-        let q = ended(q);
         self.s(2198, flags, 0);
         let mut pos = from;
         while pos < to {
             self.s(2686, pos, to as _);
-            let a = self.s(2197, q.len() - 1, q.as_ptr() as _);
+            let a = self.s(2197, q.len(), q.as_ptr() as _);
             if a < 0 {
                 break;
             }
@@ -366,38 +525,73 @@ impl Doc {
             pos = b;
         }
     }
-    /// Replace every match as one step to undo.
-    pub unsafe fn replace_all(&self, q: &[u8], flags: usize, with: &[u8]) -> usize {
+    /// Replace every match in these parts as one step to undo. None if a pattern took
+    /// too long, and then nothing changed.
+    pub unsafe fn replace_all(
+        &self,
+        q: &Finder,
+        with: &Template,
+        parts: &[(usize, usize)],
+    ) -> Option<usize> {
         let mut hits = vec![];
-        self.matches(q, flags, 0, self.get(2006), |a, b| {
-            hits.push((a as u32, b as u32));
-            true
-        });
-        self.swap(&hits, with);
-        hits.len()
+        let fixed = with.fixed();
+        let (mut text, mut ends) = (String::new(), vec![]);
+        for &(from, to) in parts {
+            let done = self.each(q, from, to, &mut |m| {
+                hits.push((m.a as u32, m.b as u32));
+                if fixed.is_none() {
+                    self.write(with, m, &mut text);
+                    ends.push(text.len());
+                }
+                true
+            });
+            if !done {
+                return None;
+            }
+        }
+        self.swap(
+            &hits,
+            match fixed {
+                Some(s) => With::Same(s.as_bytes()),
+                None => With::Each(text.as_bytes(), &ends),
+            },
+        );
+        Some(hits.len())
     }
-    /// Replace all of `hits`, which are in order and don't overlap. The replacement
-    /// must not add or remove lines.
-    unsafe fn swap(&self, hits: &[(u32, u32)], with: &[u8]) {
+    /// Replace all of `hits`, which are in order and don't overlap.
+    unsafe fn swap(&self, hits: &[(u32, u32)], with: With) {
         // One at a time keeps everything around them, but the editor does a lot of work
         // for each. When there are very many, rewrite the text around them as well.
         let many = hits.len() > MANY;
-        let grow = |n: usize| n as isize * with.len() as isize;
+        let grow = |n: usize| with.before(n) as isize;
+        let length =
+            |hits: &[(u32, u32)]| -> usize { hits.iter().map(|h| (h.1 - h.0) as usize).sum() };
+        // Positions mostly come in order, so go on from the one before.
+        let past = std::cell::Cell::new((0, 0));
         let moved = |p: usize| {
             // Where a position ends up: after the replacement if it was inside of one.
             let n = hits.partition_point(|h| (h.0 as usize) < p);
-            let gone: usize = hits[..n].iter().map(|h| (h.1 - h.0) as usize).sum();
+            let (from, gone) = if past.get().0 <= n {
+                past.get()
+            } else {
+                (0, 0)
+            };
+            let gone = gone + length(&hits[from..n]);
+            past.set((n, gone));
             let inside = n > 0 && hits[n - 1].1 as usize > p;
             let p = if inside { hits[n - 1].1 as usize } else { p };
             (p as isize - gone as isize + grow(n)) as usize
         };
+        let scope: Vec<_> = self
+            .scope()
+            .iter()
+            .map(|s| (moved(s.0), moved(s.1)))
+            .collect();
         let keep = many.then(|| {
-            (
-                moved(self.get(2009)),
-                moved(self.get(2008)),
-                self.get(2152),
-                self.bookmarks(),
-            )
+            let marks = self.bookmarks().into_iter();
+            let marks: Vec<_> = marks.map(|l| moved(self.get_at(2167, l))).collect();
+            let (anchor, caret) = (moved(self.get(2009)), moved(self.get(2008)));
+            (anchor, caret, self.get(2152), marks)
         });
         self.get(2078);
         let mut out = vec![];
@@ -412,33 +606,45 @@ impl Doc {
             }
             let at = |p: usize| (p as isize + shift) as usize;
             if j == i + 1 {
-                self.put_bytes(at(a), at(b), with);
+                self.put_bytes(at(a), at(b), with.get(i));
             } else {
                 out.clear();
-                let p = self.s(2643, at(a), (b - a) as _) as *const u8;
-                let old = std::slice::from_raw_parts(p, b - a);
+                let old = self.view_of(at(a), at(b));
                 let mut from = 0;
-                for h in &hits[i..j] {
+                for (h, k) in hits[i..j].iter().zip(i..) {
                     out.extend_from_slice(&old[from..h.0 as usize - a]);
-                    out.extend_from_slice(with);
+                    out.extend_from_slice(with.get(k));
                     from = h.1 as usize - a;
                 }
                 self.put_bytes(at(a), at(b), &out);
             }
-            let gone: usize = hits[i..j].iter().map(|h| (h.1 - h.0) as usize).sum();
-            shift += grow(j - i) - gone as isize;
+            shift += grow(j) - grow(i) - length(&hits[i..j]) as isize;
             i = j;
         }
         if let Some((anchor, caret, top, marks)) = keep {
             self.s(2045, 0, 0);
-            for l in marks {
-                self.s(2043, l, 0);
+            for p in marks {
+                self.s(2043, self.get_at(2166, p), 0);
             }
             self.s(2026, anchor, 0);
             self.s(2141, caret, 0);
             self.s(2613, top, 0);
         }
+        if !scope.is_empty() {
+            self.set_scope(&scope);
+        }
         self.get(2079);
+    }
+    /// Replace one match. `keep` leaves the new text in the part being searched.
+    pub unsafe fn replace_in(&self, a: usize, b: usize, new: &str, keep: bool) {
+        self.put(a, b, new);
+        if keep {
+            self.s(2500, SCOPE, 0);
+            self.s(2504, a, new.len() as _);
+        }
+    }
+    unsafe fn get_at(&self, m: u32, a: usize) -> usize {
+        self.s(m, a, 0) as usize
     }
     unsafe fn bookmarks(&self) -> Vec<usize> {
         let mut out = vec![];
@@ -467,7 +673,7 @@ impl Doc {
             }
         }
         if hits.len() > MANY {
-            self.swap(&hits, with)
+            self.swap(&hits, With::Same(with))
         } else {
             self.s(2029, kind, 0);
         }
@@ -506,8 +712,35 @@ impl Doc {
         self.s(2613, top, 0);
         true
     }
-    /// Light up the matching brace and other copies of the selected word.
-    pub unsafe fn highlight(&self) {
+    /// The lines on the screen, as far as they are worth searching.
+    unsafe fn in_view(&self) -> (usize, usize) {
+        let top = self.get(2152);
+        let first = self.get_at(2221, top);
+        let last = self.get_at(2221, top + self.get(2370) + 1);
+        let from = self.s(2167, first, 0).max(0) as usize;
+        let to = self.s(2136, last, 0).max(0) as usize;
+        (from, to.min(from + 256 * 1024))
+    }
+    /// Colour what the popup found on the screen, or nothing.
+    pub unsafe fn light_up(&self, q: Option<&Finder>) {
+        self.s(2500, FOUND, 0);
+        self.s(2505, 0, self.get(2006) as _);
+        let Some(q) = q else { return };
+        let (from, to) = self.in_view();
+        let (a, b) = self.range();
+        let scope = self.scope();
+        self.each(q, from, to, &mut |m| {
+            let inside = scope.is_empty() || scope.iter().any(|s| s.0 <= m.a && m.b <= s.1);
+            // The selection has its own colour.
+            if inside && (m.a, m.b) != (a, b) {
+                self.s(2500, FOUND, 0);
+                self.s(2504, m.a, (m.b - m.a) as _);
+            }
+            true
+        });
+    }
+    /// Light up the matching brace and, if wanted, other copies of the selected word.
+    pub unsafe fn highlight(&self, copies: bool) {
         let len = self.get(2006);
         let caret = self.get(2008);
         let mut brace = None;
@@ -532,15 +765,10 @@ impl Doc {
                 self.s(2351, usize::MAX, -1);
             }
         }
-        let top = self.get(2152);
-        let first = self.s(2221, top, 0) as usize;
-        let last = self.s(2221, top + self.get(2370) + 1, 0) as usize;
-        let from = self.s(2167, first, 0).max(0) as usize;
-        let to = (self.s(2136, last, 0).max(0) as usize).min(from + 256 * 1024);
         self.s(2500, SAME, 0);
         self.s(2505, 0, len as _);
         let (a, b) = self.range();
-        if b <= a || b - a > 200 || self.get(2570) != 1 {
+        if !copies || b <= a || b - a > 200 || self.get(2570) != 1 {
             return;
         }
         let text = self.slice(a, b);
@@ -548,6 +776,7 @@ impl Doc {
             return;
         }
         // Match case and whole word, like a double-click in Notepad++.
+        let (from, to) = self.in_view();
         self.matches(&text, 6, from, to, |x, y| {
             if x != a {
                 self.s(2504, x, (y - x) as _);
@@ -564,11 +793,13 @@ pub unsafe fn indicators(d: &Doc, dark: bool) {
     for (i, color, alpha) in [
         (MARKED, if dark { 0xe0a53a } else { 0xf2b632 }, 90),
         (SAME, c.accent, 55),
+        (FOUND, if dark { 0xe0a53a } else { 0xf2a900 }, 55),
+        (SCOPE, c.accent, 24),
     ] {
         d.s(2080, i, 7);
         d.s(2082, i, rgb(color) as _);
         d.s(2523, i, alpha);
-        d.s(2558, i, 120);
+        d.s(2558, i, if i == SCOPE { 0 } else { 120 });
         d.s(2510, i, 1);
     }
 }
@@ -689,16 +920,17 @@ impl App {
                 if id == 332 {
                     return;
                 }
-                let (q, flags) = if self.mode == 10 || self.mode == 11 {
-                    (value(self.bar[0]).into_bytes(), self.flags())
-                } else if let Some((a, b)) = d.word() {
-                    (d.slice(a, b), 4)
-                } else {
-                    return;
-                };
-                if q.is_empty() {
-                    return;
+                // What the popup looks for, or the word at the caret.
+                let mut q = self.searched();
+                if let (None, Some((a, b))) = (&q, d.word()) {
+                    let query = Query {
+                        find: String::from_utf8_lossy(&d.slice(a, b)).into(),
+                        case: true,
+                        ..Default::default()
+                    };
+                    q = Finder::new(&query).ok();
                 }
+                let Some(q) = q else { return };
                 let mut n = 0;
                 // Calling the editor directly is quicker than sending a message to it.
                 type Call = unsafe extern "C" fn(isize, u32, usize, isize) -> isize;
@@ -706,15 +938,17 @@ impl App {
                 let (Some(call), editor) = (call, d.s(2185, 0, 0)) else {
                     return;
                 };
-                d.matches(&q, flags, 0, d.get(2006), |a, b| {
-                    if id == 331 {
-                        call(editor, 2504, a, (b - a) as _);
-                    }
-                    n += 1;
-                    true
-                });
+                for (from, to) in self.parts() {
+                    d.each(&q, from, to, &mut |m| {
+                        if id == 331 {
+                            call(editor, 2504, m.a, (m.b - m.a) as _);
+                        }
+                        n += 1;
+                        true
+                    });
+                }
                 let verb = if id == 331 { " marked" } else { "" };
-                note(format!("{n} match{}{verb}", if n == 1 { "" } else { "es" }));
+                note(plural(n, "match") + verb);
             }
             334 | 335 => {
                 let caret = d.get(2008);
@@ -732,15 +966,7 @@ impl App {
                 }
                 note("The caret is not next to a matching bracket");
             }
-            336 | 337 => {
-                if let Some((a, b)) = d.word() {
-                    d.s(2160, a, b as _);
-                    let q = String::from_utf8_lossy(&d.slice(a, b)).into_owned();
-                    self.make_bar();
-                    title(self.bar[0], &q);
-                    self.search(if id == 336 { 20 } else { 21 });
-                }
-            }
+            336 | 337 => self.find_word(id == 337),
             338 => {
                 d.get(2690);
                 d.s(2198, 4, 0);
@@ -878,7 +1104,7 @@ pub unsafe fn complete(h: HWND, lang: &Lang, least: usize) {
     };
     const REACH: usize = 200 * 1024;
     let stem = read(start, pos).to_vec();
-    if stem.first().is_none_or(|c| c.is_ascii_digit()) {
+    if stem.first().is_none_or(u8::is_ascii_digit) {
         return;
     }
     let mut found: BTreeSet<Vec<u8>> = BTreeSet::new();
@@ -1035,34 +1261,10 @@ mod tests {
 mod fast {
     use super::*;
 
-    unsafe fn blank() -> Doc {
-        let dll = std::env::current_dir()
-            .unwrap()
-            .join("vendor/Scintilla.dll");
-        assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
-        let h = CreateWindowExW(
-            0,
-            w("Scintilla").as_ptr(),
-            null(),
-            WS_POPUP,
-            0,
-            0,
-            800,
-            600,
-            null_mut(),
-            null_mut(),
-            GetModuleHandleW(null()),
-            null(),
-        );
-        assert!(!h.is_null());
-        let d = Doc::view(h, lang::plain());
-        d.s(2037, 65001, 0);
-        d
-    }
     #[test]
     fn same_matches() {
         unsafe {
-            let doc = blank();
+            let (_turn, doc) = Doc::blank();
             let mut dice = scan::Dice(99);
             let mut some = 0;
             for round in 0..4000 {
@@ -1096,8 +1298,19 @@ mod fast {
                         true
                     });
                     assert_eq!(fast, slow, "{q:?} {flags} {from}..{to} in {text:?}");
-                    let first = doc.look(q.as_bytes(), flags, from, to);
-                    assert_eq!(first, slow.first().copied());
+                    let query = Query {
+                        find: q.clone(),
+                        case: flags & 4 != 0,
+                        word: flags & 2 != 0,
+                        ..Default::default()
+                    };
+                    let finder = Finder::new(&query).unwrap();
+                    let next = |a, b, back| match doc.next(&finder, a, b, back, None) {
+                        Next::Hit(a, b) => Some((a, b)),
+                        _ => None,
+                    };
+                    assert_eq!(next(from, to, false), slow.first().copied());
+                    assert_eq!(next(to, from, true), slow.last().copied());
                     some += slow.len();
                 }
             }
@@ -1108,14 +1321,19 @@ mod fast {
     #[test]
     fn many_replacements() {
         unsafe {
-            let doc = blank();
+            let (_turn, doc) = Doc::blank();
             let line = "one two\r\nThree é two\ntwo\rfour\n";
             let text = line.repeat(6000);
             doc.s(2001, text.len(), text.as_ptr() as _);
             doc.get(2175);
-            for l in [3, 7000, 23_000] {
-                doc.s(2043, l, 0);
-            }
+            // A large replacement keeps bookmarks, but undoing it doesn't.
+            let mark = || {
+                doc.s(2045, 0, 0);
+                for l in [3, 7000, 23_000] {
+                    doc.s(2043, l, 0);
+                }
+            };
+            mark();
             let caret = 5000 * line.len() + line.find("four").unwrap();
             let read = || String::from_utf8(doc.slice(0, doc.get(2006))).unwrap();
             let next = |s: &str| {
@@ -1123,7 +1341,20 @@ mod fast {
                 doc.slice(at, at + s.len()) == s.as_bytes()
             };
             doc.s(2025, caret, 0);
-            assert_eq!(doc.replace_all(b"TWO", 0, b"number 2"), 18_000);
+            let query = |find: &str, regex| Query {
+                find: find.into(),
+                regex,
+                replace: true,
+                ..Default::default()
+            };
+            let all = |find: &str, with: &str, regex, parts: &[(usize, usize)]| {
+                let query = query(find, regex);
+                let finder = Finder::new(&query).unwrap();
+                let with = query.template(&finder, with).unwrap();
+                doc.replace_all(&finder, &with, parts)
+            };
+            let every = [(0, text.len())];
+            assert_eq!(all("TWO", "number 2", false, &every), Some(18_000));
             assert_eq!(read(), text.replace("two", "number 2"));
             assert_eq!(doc.bookmarks(), [3, 7000, 23_000]);
             assert!(next("four"));
@@ -1139,6 +1370,27 @@ mod fast {
                 doc.get(2176);
                 assert_eq!(read(), text);
             }
+            // A pattern with groups, everywhere and in one part.
+            mark();
+            assert_eq!(all("(t)w(o)", "$2-\\U$1", true, &every), Some(18_000));
+            assert_eq!(read(), text.replace("two", "o-T"));
+            assert_eq!(doc.bookmarks(), [3, 7000, 23_000]);
+            doc.get(2176);
+            let part = (line.len() * 2, line.len() * 4);
+            doc.set_scope(&[part]);
+            assert_eq!(all("^", "> ", true, &doc.scope()), Some(8));
+            assert_eq!(doc.scope(), [(part.0, part.1 + 16)]);
+            assert!(read()[part.0..].starts_with("> one two\r\n> Three"));
+            doc.set_scope(&[]);
+            assert!(doc.scope().is_empty());
+            doc.get(2176);
+            assert_eq!(read(), text);
+            // Line breaks go, and the bookmarks stay with their text.
+            mark();
+            assert_eq!(all(r"one two\n", "", true, &every), Some(6000));
+            assert_eq!(doc.bookmarks(), [2, 5250, 17_250]);
+            doc.get(2176);
+            assert_eq!(read(), text);
             // Capitals for a large plain selection.
             let plain = "Some Words 12\n".repeat(100_000);
             doc.get(2004);

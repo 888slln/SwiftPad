@@ -19,7 +19,7 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` runs seventeen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
+`tests/run.ps1` runs eighteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
@@ -37,8 +37,9 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 | `src/chrome.rs` | Everything drawn around the editor |
 | `src/edit.rs`, `src/column.rs` | Text commands and the column editor |
 | `src/scan.rs` | Fast text search |
+| `src/prompt.rs` | The popup for find, replace, go to line and the like |
 | `src/find.rs`, `src/replace.rs` | Folder search and replace |
-| `src/pattern.rs` | Regular expressions for folders |
+| `src/pattern.rs` | Regular expressions |
 | `src/compare.rs`, `src/diff.rs` | Two files side by side, and what differs between them |
 | `src/tidy.rs` | JSON and XML |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
@@ -63,6 +64,7 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 - Hidden tabs keep no drawing data.
 - C++ objects share the memory pool of the main program.
 - Drag and drop gets ready just after the window opens, not before.
+- The coloured boxes behind matches are drawn about five times faster.
 - Notes between lines can fill the whole row with a colour and have any number of rows. Comparing files uses that.
 
 `tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.

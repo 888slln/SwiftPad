@@ -4,8 +4,7 @@ use std::{fs, time::Instant};
 
 pub fn folder() -> PathBuf {
     let p = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
+        .map_or_else(std::env::temp_dir, PathBuf::from)
         .join("SwiftPad");
     let _ = fs::create_dir_all(&p);
     p

@@ -1,9 +1,4 @@
 . "$PSScriptRoot\probe.ps1"
-function Assert-Editor($ok,$description){if(!$ok){throw $description};"PASS $description"}
-function Send-Action($id){
- [void][Probe]::PostMessage($h,273,$id,0)
- Start-Sleep -Milliseconds 130
-}
 $testRoot=Join-Path $work 'search'
 [void][IO.Directory]::CreateDirectory("$testRoot\deep")
 [IO.File]::WriteAllText("$testRoot\deep\needle.txt","here is a swiftpad hit")
@@ -14,32 +9,32 @@ try{
  Start-Sleep -Milliseconds 750
  $h=[Probe]::Opened($p.Id)
  $e=[Probe]::Children($h,'Scintilla')[0]
- Send-Action 51
+ Send-Command 51
  [void][Probe]::PostMessage($e,258,90,1)
  Start-Sleep -Milliseconds 100
- Send-Action 51
+ Send-Command 51
  Assert-Editor ([Probe]::S($e,2006) -eq 4) "typing while recording"
- Send-Action 52
+ Send-Command 52
  Assert-Editor ([Probe]::S($e,2006) -eq 5) 'macro playback'
- Send-Action 53
+ Send-Command 53
  Assert-Editor ([Probe]::S($e,2006) -eq 15) 'repeat macro ten times'
- Send-Action 2176
+ Send-Command 2176
  Assert-Editor ([Probe]::S($e,2006) -eq 5) 'single undo group'
- Save-File $path {Send-Action 4}
+ Save-File $path {Send-Command 4}
  Assert-Editor ([IO.File]::ReadAllText($path) -eq 'ZZABC') 'save from Scintilla buffer'
- Send-Action 48
- [void][Probe]::SetWindowText([Probe]::Children($h,'Edit')[0],'swiftpad hit')
- Send-Action 61
+ Send-Command 48
+ [void][Probe]::SetWindowText(@(Get-Fields)[0],'swiftpad hit')
+ Send-Command 61
  Start-Sleep -Milliseconds 250
  $list=[Probe]::Children($h,"ListBox")[0]
  Assert-Editor ([Probe]::S($list,395) -eq 2) "recursive search"
  [void][Probe]::S($list,390,0)
- Send-Action 131122
+ [void][Probe]::PostMessage($h,273,131122,0);Start-Sleep -Milliseconds 200
  $e=[Probe]::Children($h,'Scintilla')[0]
  Assert-Editor ([Probe]::S($e,2143) -eq 10 -and [Probe]::S($e,2145) -eq 22) 'open and select match'
- Send-Action 49
+ Send-Command 49
  Assert-Editor ([Probe]::Children($h,'Scintilla').Count -eq 2) 'split tabs'
- Send-Action 49
+ Send-Command 49
  Assert-Editor ([Probe]::Children($h,'Scintilla').Count -eq 1) 'unsplit'
  Assert-Editor ([Probe]::PostMessage([Probe]::Window($p.Id),16,0,0) -and $p.WaitForExit(10000)) 'clean exit'
 }finally{if(!$p.HasExited){$p.Kill()}}
@@ -54,12 +49,12 @@ try{
  Start-Sleep -Milliseconds 650
  $h=[Probe]::Opened($p.Id)
  $e=[Probe]::Children($h,'Scintilla')[0]
- Send-Action 40
- Send-Action 45
+ Send-Command 40
+ Send-Command 45
  Assert-Editor ([Probe]::S($e,2140) -eq 0) "unlock UTF-8 page"
  [void][Probe]::PostMessage($e,258,90,1)
  Start-Sleep -Milliseconds 130
- Save-File $path {Send-Action 4}
+ Save-File $path {Send-Command 4}
  $f=[IO.File]::OpenRead($path)
  $f.Position=129MB-1
  $b=[byte[]]::new(11)

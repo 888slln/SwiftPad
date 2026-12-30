@@ -324,6 +324,7 @@ pub fn toggle(on: bool) {
     if on {
         claim(1..100);
     } else {
+        prompt::forget();
         STORE.with(|s| s.borrow_mut().wipe())
     }
 }
@@ -551,7 +552,7 @@ impl Store {
                 }
             }
         }
-        let edits = EDITED.with(|v| v.take());
+        let edits = EDITED.take();
         let unsure = UNSURE.replace(false);
         for t in &mut self.texts {
             t.fresh &= !edits.iter().any(|e| e.0 == t.h);
@@ -865,7 +866,7 @@ impl App {
     }
     /// Open files that another SwiftPad.exe was started with.
     pub unsafe fn arrivals(&mut self) {
-        for files in QUEUE.with(|q| q.take()) {
+        for files in QUEUE.take() {
             if IsIconic(self.h) != 0 {
                 ShowWindow(self.h, SW_RESTORE);
             }
@@ -899,7 +900,7 @@ impl App {
         let mut drives = Drives::default();
         let mut gone = 0;
         let mut active = None;
-        let (tabs, root) = self.list(&dir);
+        let (tabs, root) = Self::list(&dir);
         let top = tabs.iter().filter_map(|t| t.text).max().unwrap_or(0);
         STORE.with(|s| s.borrow_mut().next = top + 1);
         for t in tabs {
@@ -949,16 +950,12 @@ impl App {
         self.i = 0;
         self.select(active.unwrap_or(0));
         if gone > 0 {
-            let s = if gone == 1 {
-                " is no longer there"
-            } else {
-                "s are no longer there"
-            };
-            prefs::note(format!("{gone} file{s}"))
+            let verb = if gone == 1 { "is" } else { "are" };
+            prefs::note(format!("{} {verb} no longer there", plural(gone, "file")))
         }
     }
     /// Read a list of tabs. If it's damaged, every stored text becomes a tab.
-    fn list(&self, dir: &Path) -> (Vec<Tab>, Option<PathBuf>) {
+    fn list(dir: &Path) -> (Vec<Tab>, Option<PathBuf>) {
         let list = fs::read_to_string(dir.join("tabs.txt")).unwrap_or_default();
         if list.lines().next() == Some(HEAD) {
             let root = list.lines().find_map(|l| l.strip_prefix("folder\t"));
@@ -1043,7 +1040,7 @@ impl App {
             let name = p.file_name().unwrap_or_default().to_string_lossy();
             if name.starts_with("tabs-") && p.is_dir() {
                 let Some(lock) = lock(&p) else { continue };
-                for t in self.list(&p).0 {
+                for t in Self::list(&p).0 {
                     if t.text.is_some() || t.path.as_ref().is_some_and(|p| Path::new(p).is_file()) {
                         self.bring(&p, &t);
                     }

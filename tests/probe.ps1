@@ -8,10 +8,12 @@ $work=Join-Path $env:TEMP 'SwiftPad-bench-01a2c184'
 [void][IO.Directory]::CreateDirectory($work)
 # Keep test windows away from the real settings, session and recent files.
 $env:LOCALAPPDATA=Join-Path $work "profile-$PID"
+# Windows uses process numbers again, so an earlier test can have left something here.
+Remove-Item -LiteralPath $env:LOCALAPPDATA -Recurse -Force -ErrorAction Ignore
 [void][IO.Directory]::CreateDirectory("$env:LOCALAPPDATA\SwiftPad")
 # Tests start and stop many windows, so tabs must not carry over between them.
 # session.ps1 has its own settings and checks that they do.
-if(!(Test-Path "$env:LOCALAPPDATA\SwiftPad\settings.txt")){[IO.File]::WriteAllText("$env:LOCALAPPDATA\SwiftPad\settings.txt",'remember=off')}
+[IO.File]::WriteAllText("$env:LOCALAPPDATA\SwiftPad\settings.txt",'remember=off')
 # Save, then wait for the file on disk to change. Only its date is read while
 # waiting, because an open file could get in the way of the save.
 function Save-File($path,[scriptblock]$save){
@@ -24,8 +26,10 @@ function Save-File($path,[scriptblock]$save){
  Start-Sleep -Milliseconds 300
 }
 function Assert-Editor($ok,$description){if(!$ok){throw "FAILED $description"};"PASS $description"}
+# Wait a moment, and longer if the program with the window $h is still busy.
+function Wait-App($ms){Start-Sleep -Milliseconds $ms;if($h){[Probe]::Settle($h)}}
 # Run a command of the program in $p, whose window is $h.
-function Send-Command($id,$wait=200,$value=0){[void][Probe]::PostMessage($h,0x8001,$id,$value);Start-Sleep -Milliseconds $wait}
+function Send-Command($id,$wait=200,$value=0){[void][Probe]::PostMessage($h,0x8001,$id,$value);Wait-App $wait}
 function Send-Key($w,$key){[void][Probe]::PostMessage($w,256,$key,1)}
 function Get-Editor{[Probe]::Children($h,'Scintilla')[0]}
 # The text fields of the popup for find, replace and the like.

@@ -9,7 +9,7 @@ function Open-Editor([string[]]$a){
  $script:p=[Diagnostics.Process]::Start($i);$script:h=[Probe]::Opened($p.Id)
  $script:e=[Probe]::Children($h,'Scintilla')[0]
  foreach($n in 1..100){if([Probe]::S($e,2006) -ge $text.Length){break};Start-Sleep -Milliseconds 50}
- Start-Sleep -Milliseconds 300
+ Wait-App 300
 }
 # Type here and in the copy that the result is compared with.
 function Add-Text($at,$s){
@@ -33,15 +33,15 @@ try{
  Open-Editor $file
  Add-Text 400000 'first'
  Assert-Editor (Wait-For {(Get-Copies txt).Count -eq 1}) 'the whole text is stored once'
- Start-Sleep -Milliseconds 500;$before=[Io]::Written($p.Handle)
+ Wait-App 500;$before=[Io]::Written($p.Handle)
  Add-Text 10 'near the top ';Remove-Text 200000 900;Add-Text ($text.Length-3) 'near the end'
  Assert-Editor (Wait-For {(Get-Copies edit).Count -eq 1}) 'then only the changes are'
- Add-Text 500000 'more';Start-Sleep -Milliseconds 2800
+ Add-Text 500000 'more';Wait-App 2800
  $n=[Io]::Written($p.Handle)-$before
  Assert-Editor ($n -lt 20000) "that takes $n bytes instead of $($text.Length)"
  Stop-Editor;Open-Editor
  Assert-Editor ([Probe]::S($e,2006) -eq $text.Length) 'changes survive a crash'
- Add-Text 300000 'after coming back ';Remove-Text 5 30;Start-Sleep -Milliseconds 2800;Stop-Editor;Open-Editor
+ Add-Text 300000 'after coming back ';Remove-Text 5 30;Wait-App 2800;Stop-Editor;Open-Editor
  Assert-Saved 'and more changes after that, down to the last letter'
  Assert-Editor (Wait-For {!(Get-Copies txt) -and !(Get-Copies edit)}) 'saving removes the copies'
  # A change to all of it needs a new copy.
@@ -54,13 +54,13 @@ try{
  # Another program can change the text without SwiftPad being told what.
  Add-Text 20 'a';[void](Wait-For {(Get-Copies txt).Count -eq 1});Add-Text 30 'b'
  [void][Probe]::S($e,2645,40,5);$text=$text.Remove(40,5);[void][Probe]::S($e,2645,900,300);$text=$text.Remove(900,300)
- Start-Sleep -Milliseconds 2800;Stop-Editor;Open-Editor;Assert-Saved 'changes made by another program are noticed'
+ Wait-App 2800;Stop-Editor;Open-Editor;Assert-Saved 'changes made by another program are noticed'
  # A damaged file with changes leaves the copy usable.
  Add-Text 50 'kept ';[void](Wait-For {(Get-Copies txt).Count -eq 1});$kept=$text;Add-Text 60 'lost ';[void](Wait-For {(Get-Copies edit).Count -eq 1});Stop-Editor
  $f=(Get-Copies edit)[0].FullName;[IO.File]::WriteAllBytes($f,[IO.File]::ReadAllBytes($f)[0..20]);$text=$kept
  Open-Editor;Assert-Saved 'a damaged file with changes does no harm'
  # Saving again without a change leaves the disk alone.
- $before=[Io]::Written($p.Handle);$time=[IO.File]::GetLastWriteTimeUtc($file);Send-Command 4;Start-Sleep -Milliseconds 400
+ $before=[Io]::Written($p.Handle);$time=[IO.File]::GetLastWriteTimeUtc($file);Send-Command 4;Wait-App 400
  Assert-Editor ([Io]::Written($p.Handle) -eq $before -and [IO.File]::GetLastWriteTimeUtc($file) -eq $time) 'saving without changes writes nothing'
  [void][Probe]::PostMessage($h,16,0,0);Assert-Editor ($p.WaitForExit(8000)) 'the window closes by itself'
 }finally{Stop-Editor}

@@ -3,7 +3,7 @@ $path="$work\edit.txt"
 [IO.File]::WriteAllText($path,"alpha beta")
 $p=Start-Process $swift -ArgumentList ('"'+$path+'" src') -PassThru
 try{
- Start-Sleep -Milliseconds 600
+ Wait-App 600
  $h=[Probe]::Opened($p.Id)
  $e=[Probe]::Children($h,'Scintilla')[0]
  Assert-Editor ([Probe]::S($e,2006) -eq 10) "file opened"
@@ -28,7 +28,7 @@ try{
  Send-Command 67
  Send-Command 42
  [void][Probe]::SetWindowText(@(Get-Fields)[0],"io.rs")
- Start-Sleep -Milliseconds 180
+ Wait-App 180
  $list=[Probe]::Children($h,"ListBox")[0]
  Assert-Editor ([Probe]::S($list,395) -eq 1) "filter folder"
  Send-Command 61
@@ -36,7 +36,7 @@ try{
  foreach($i in 1..40){if([Probe]::S([Probe]::Children($h,"Scintilla")[0],2006) -eq $size){break};Start-Sleep -Milliseconds 50}
  Assert-Editor ([Probe]::S([Probe]::Children($h,"Scintilla")[0],2006) -eq $size) "open filtered file"
  Send-Command 43
- Start-Sleep -Milliseconds 150
+ Wait-App 150
  Assert-Editor ([Probe]::S($list,395) -eq ((Get-ChildItem src).Count+1)) "refresh directory"
  Assert-Editor ([Probe]::PostMessage([Probe]::Window($p.Id),16,0,0) -and $p.WaitForExit(10000)) 'clean exit'
 }finally{if(!$p.HasExited){$p.Kill()}}
@@ -49,7 +49,7 @@ $f=[IO.File]::Create($path);$f.SetLength(129MB+19);$f.Dispose()
 $before=(Get-Item $path).LastWriteTimeUtc
 $p=Start-Process $swift -ArgumentList ('"'+$path+'"') -PassThru
 try{
- Start-Sleep -Milliseconds 550
+ Wait-App 550
  $h=[Probe]::Opened($p.Id);$e=[Probe]::Children($h,'Scintilla')[0]
  Assert-Editor ([Probe]::S($e,2140) -eq 1 -and [Probe]::S($e,2006) -eq 1MB) "read-only initial page"
  Send-Command 40

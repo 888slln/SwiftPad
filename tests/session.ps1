@@ -7,11 +7,11 @@ function Open-Editor([string[]]$a,[switch]$Quick){
  $i=[Diagnostics.ProcessStartInfo]::new($swift);$i.UseShellExecute=$false;$i.Environment['LOCALAPPDATA']=$home1
  foreach($x in $a){$i.ArgumentList.Add($x)}
  $script:p=[Diagnostics.Process]::Start($i);if($Quick){return}
- $script:h=[Probe]::Opened($p.Id);Start-Sleep -Milliseconds 400
+ $script:h=[Probe]::Opened($p.Id);Wait-App 400
 }
 function Get-Shown {[Probe]::Children($h,'Scintilla')[0]}
 function Get-Text($e){$n=[Probe]::S($e,2006);$b=[byte[]]@(for($i=0;$i -lt $n;$i++){[Probe]::S($e,2007,$i) -band 255});[Text.Encoding]::UTF8.GetString($b)}
-function Send-Keys($s){$e=Get-Shown;foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($e,258,[int]$c,1)};Start-Sleep -Milliseconds 250}
+function Send-Keys($s){$e=Get-Shown;foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($e,258,[int]$c,1)};Wait-App 250}
 function Close-Editor {[void][Probe]::PostMessage($h,16,0,0);if(!$p.WaitForExit(8000)){throw 'The window did not close by itself'}}
 function Get-All {@([Win]::Tabs($h)|ForEach-Object{Get-Text $_})}
 $a="$home1\files\a.txt";$b="$home1\files\b.txt";$c="$home1\files\c.txt"
@@ -20,7 +20,7 @@ try{
  # Closing: a clean file, an edited file and a tab that was never saved.
  Open-Editor $a,$b
  Send-Keys 'X';Send-Command 1;Send-Keys 'never saved';Send-Command 100 250 1
- [void][Probe]::S((Get-Shown),2160,2,7);[void][Win]::MoveWindow($h,140,120,900,640,$true);Start-Sleep -Milliseconds 200
+ [void][Probe]::S((Get-Shown),2160,2,7);[void][Win]::MoveWindow($h,140,120,900,640,$true);Wait-App 200
  $spot="$([Probe]::Box($h))";Close-Editor
  Assert-Editor ([IO.File]::ReadAllText($b) -eq 'second') 'closing leaves the files alone and asks nothing'
  Open-Editor
@@ -29,7 +29,7 @@ try{
  $e=Get-Shown;Assert-Editor ((Get-Text $e) -like 'one*' -and [Probe]::S($e,2009) -eq 2 -and [Probe]::S($e,2008) -eq 7) 'the same tab and selection come back'
  Assert-Editor ("$([Probe]::Box($h))" -eq $spot) 'the window comes back in the same place'
  # A crash, a few seconds after typing.
- Send-Command 100 250 2;Send-Keys 'Y';Start-Sleep -Milliseconds 3200;Stop-Editor
+ Send-Command 100 250 2;Send-Keys 'Y';Wait-App 3200;Stop-Editor
  Open-Editor
  Assert-Editor ((Get-All) -contains 'XYsecond' -and (Get-All).Count -eq 3) 'unsaved text survives a crash'
  # Windows restarts: the program is asked, told, and then ended.
@@ -39,14 +39,14 @@ try{
  Open-Editor
  Assert-Editor ((Get-All) -contains 'never savedZ') 'text typed just before a restart survives'
  # Saving and closing a tab clean up after themselves.
- Send-Command 100 250 2;Send-Command 4;Start-Sleep -Milliseconds 300
+ Send-Command 100 250 2;Send-Command 4;Wait-App 300
  Assert-Editor ([IO.File]::ReadAllText($b) -eq 'XYsecond') 'restored text saves to its own file'
  Close-Editor
  Assert-Editor (@(Get-ChildItem $state -Filter '*.txt'|Where-Object Name -match '^\d').Count -eq 1) 'copies of saved text are removed'
  # Opening files while SwiftPad runs adds tabs to the same window.
  Open-Editor;$first=$p;$window=$h
  Open-Editor $c -Quick;Assert-Editor ($p.WaitForExit(6000)) 'a second start hands its file over'
- $p=$first;$h=$window;Start-Sleep -Milliseconds 500
+ $p=$first;$h=$window;Wait-App 500
  Assert-Editor ((Get-Text (Get-Shown)) -eq 'third' -and (Get-All).Count -eq 4) 'the file opens in the window that was there'
  Close-Editor
  # Several files opened at once in File Explorer start several copies.
@@ -67,17 +67,20 @@ try{
  Assert-Editor ((Get-Text (Get-Shown)) -eq 'mine third' -and [IO.File]::ReadAllText($c) -eq 'theirs') 'both versions are kept when a file changed meanwhile'
  Stop-Editor
  # An extra window that crashed is picked up by the main one.
- Open-Editor '--new';Send-Keys 'extra window';Start-Sleep -Milliseconds 3200;Stop-Editor
+ Open-Editor '--new';Send-Keys 'extra window';Wait-App 3200;Stop-Editor
  Open-Editor;Assert-Editor ((Get-All) -contains 'extra window') 'text from a crashed extra window is rescued'
- Start-Sleep -Milliseconds 3000;Assert-Editor (!(Test-Path "$home1\SwiftPad\tabs-2")) 'its folder is cleaned up, even with a question open'
+ Wait-App 3000;Assert-Editor (!(Test-Path "$home1\SwiftPad\tabs-2")) 'its folder is cleaned up, even with a question open'
  # Answer the question about the file that another program changed.
  $box=[Probe]::Popup($p.Id,'SwiftPadPopup');Assert-Editor ($box -ne 0) 'a file that changed meanwhile is pointed out'
- [void][Probe]::PostMessage($box,256,27,1);Start-Sleep -Milliseconds 400
+ [void][Probe]::PostMessage($box,256,27,1);Wait-App 400
  # A maximised window, and backups from SwiftPad 0.6.
- [void][Win]::ShowWindow($h,3);Start-Sleep -Milliseconds 300;Close-Editor
+ [void][Win]::ShowWindow($h,3);Wait-App 300;Close-Editor
  [IO.File]::WriteAllText("$home1\SwiftPad\1-2-3.recovery",'old backup')
  Open-Editor;Assert-Editor ([Win]::IsZoomed($h)) 'a maximised window comes back maximised'
  Assert-Editor ((Get-All) -contains 'old backup') 'backups from version 0.6 are opened'
+ # The folder panel comes back unless it was closed.
+ Close-Editor;Open-Editor "$home1\files";Close-Editor;Open-Editor;Assert-Editor (@([Probe]::Children($h,'ListBox')).Count -eq 1) 'the folder comes back'
+ Send-Command 14;Close-Editor;Open-Editor;Assert-Editor (@([Probe]::Children($h,'ListBox')).Count -eq 0) 'a closed folder panel stays closed'
  # Off means nothing is kept.
  [IO.File]::WriteAllText("$home1\SwiftPad\searches.txt","find`tone`n")
  Send-Command 388;Assert-Editor (!(Test-Path $state)) 'switching it off deletes the copies'

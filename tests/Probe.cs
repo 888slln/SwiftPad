@@ -10,6 +10,7 @@ public class Probe {
  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h,CB f,IntPtr p);
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder b,int n);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,IntPtr l);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool PostMessage(IntPtr h,int m,IntPtr w,IntPtr l);
@@ -21,7 +22,26 @@ public class Probe {
  public static string Class(IntPtr h){var b=new StringBuilder(128);GetClassName(h,b,128);return b.ToString();}
  public static IntPtr Window(int pid){IntPtr found=IntPtr.Zero;EnumWindows((h,p)=>{int id;GetWindowThreadProcessId(h,out id);if(id==pid&&IsWindowVisible(h)&&(Class(h)=="SwiftPadWindow"||Class(h)=="Notepad++"||Class(h)=="Notepad")){found=h;return false;}return true;},IntPtr.Zero);return found;}
  // Wait for a program's window, so slow or busy computers don't fail a test.
- public static IntPtr Opened(int pid){var w=Stopwatch.StartNew();bool late=false;while(w.ElapsedMilliseconds<20000){IntPtr h=Window(pid);if(h!=IntPtr.Zero){S(h,0);if(late){Thread.Sleep(400);S(h,0);}return h;}late=true;Thread.Sleep(20);}throw new Exception("The window did not open");}
+ public static IntPtr Opened(int pid){var w=Stopwatch.StartNew();bool late=false;while(w.ElapsedMilliseconds<20000){IntPtr h=Window(pid);if(h!=IntPtr.Zero){if(late)Thread.Sleep(400);Settle(h);return h;}late=true;Thread.Sleep(20);}throw new Exception("The window did not open");}
+ // Wait until the program has done everything it was asked, up to 10 seconds. A number that only
+ // matters for printing goes last in its queue, and then none of its threads may have work left.
+ static int mark;
+ public static void Settle(IntPtr h){
+  int id;if(GetWindowThreadProcessId(h,out id)==0)return;
+  var w=Stopwatch.StartNew();
+  foreach(var e in Children(h,"Scintilla")){
+   int n=++mark%9+1;PostMessage(e,2146,(IntPtr)n,IntPtr.Zero);
+   while(S(e,2147)!=n&&IsWindow(e)&&w.ElapsedMilliseconds<10000)Thread.Sleep(5);
+   break;
+  }
+  while(w.ElapsedMilliseconds<10000){
+   bool busy=false;
+   try{using(var p=Process.GetProcessById(id))foreach(ProcessThread t in p.Threads)busy|=t.ThreadState!=System.Diagnostics.ThreadState.Wait&&t.ThreadState!=System.Diagnostics.ThreadState.Terminated;}
+   catch(ArgumentException){return;}catch(InvalidOperationException){return;}
+   if(!busy)return;
+   Thread.Sleep(5);
+  }
+ }
  public static IntPtr[] Children(IntPtr h,string name){var l=new List<IntPtr>();EnumChildWindows(h,(c,p)=>{if(IsWindowVisible(c)&&(name==""||Class(c)==name))l.Add(c);return true;},IntPtr.Zero);return l.ToArray();}
  public static double[] Run(string exe,string args,long bytes,int files){
  bool swift=exe.EndsWith("SwiftPad.exe"),classic=exe.EndsWith("classic-notepad.exe");var sw=Stopwatch.StartNew();

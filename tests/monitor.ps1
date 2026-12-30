@@ -28,10 +28,10 @@ if($steps[1] -lt $steps[0] -or $steps[1] -gt $steps[2]){$steps[1]=0}
 if(!$env:CI -or $steps[2] -le $steps[1]){exit 0}
 $p=Start-Process $swift -ArgumentList 'src/io.rs' -PassThru
 try{
- Start-Sleep -Milliseconds 700;$h=[Probe]::Opened($p.Id);$e=[Probe]::Children($h,'Scintilla')[0]
+ Wait-App 700;$h=[Probe]::Opened($p.Id);$e=[Probe]::Children($h,'Scintilla')[0]
  function Get-Look{$a=[Monitor]::Box($h);$b=[Monitor]::Box($e)
   [pscustomobject]@{Dpi=[Monitor]::GetDpiForWindow($h);Line=[Probe]::S($e,2279);Top=$b[1]-$a[1];Wide=$a[2]-$a[0]}}
- function Set-Step($n){$old=[Monitor]::GetDpiForWindow($h);"set: $([Monitor]::Set($n))";foreach($i in 1..50){Start-Sleep -Milliseconds 100;if([Monitor]::GetDpiForWindow($h) -ne $old){break}};Start-Sleep -Milliseconds 700}
+ function Set-Step($n){$old=[Monitor]::GetDpiForWindow($h);"set: $([Monitor]::Set($n))";foreach($i in 1..50){Start-Sleep -Milliseconds 100;if([Monitor]::GetDpiForWindow($h) -ne $old){break}};Wait-App 700}
  $one=Get-Look;"$one"
  Set-Step ([math]::Min($steps[2],$steps[1]+2));$two=Get-Look;"$two"
  $by=$two.Dpi/$one.Dpi

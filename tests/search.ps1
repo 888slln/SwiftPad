@@ -18,7 +18,7 @@ $text="first line`r`n  Zebra été`r`nzebras and a zebra`r`n"
 [IO.File]::WriteAllText("$dir\.git\config",$text)
 $p=Start-Process $swift -ArgumentList "`"$dir`"" -PassThru
 try{
- Start-Sleep -Milliseconds 700;$h=[Probe]::Opened($p.Id);Send-Command 48
+ Wait-App 700;$h=[Probe]::Opened($p.Id);Send-Command 48
  Assert-Editor (Search-Folder 'ZEBRA' 15) 'five encodings, two lines each, no binary file or version control'
  Send-Command 65;Assert-Editor (Search-Folder 'Zebra' 10) 'match case'
  Send-Command 65;Send-Command 68;Assert-Editor ((Search-Folder 'zebras' 10) -and (Search-Folder 'zebr' 0)) 'whole words'
@@ -27,7 +27,7 @@ try{
  Send-Command 66;[void](Search-Folder 'ÉTÉ' 10)
  $list=[Probe]::Children($h,'ListBox')[0]
  foreach($row in 1,3,5,7,9){
-  [void][Probe]::S($list,0x186,$row);Send-Command 50;Start-Sleep -Milliseconds 100
+  [void][Probe]::S($list,0x186,$row);Send-Command 50;Wait-App 100
   $e=[Probe]::Children($h,'Scintilla')[0];$from=[Probe]::S($e,2143);$to=[Probe]::S($e,2145)
   Assert-Editor ([Probe]::S($e,2166,$from) -eq 1 -and $to-$from -eq 5 -and $from-[Probe]::S($e,2167,1) -eq 8) "row $row goes to the match"
  }

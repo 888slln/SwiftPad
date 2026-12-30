@@ -5,7 +5,7 @@ function Get-Text($path){Save-File $path {Send-Command 4};[IO.File]::ReadAllText
 function Open-File($name,$text){
  $script:path="$work\$name";[IO.File]::WriteAllText($path,$text)
  $script:p=Start-Process $swift -ArgumentList "`"$path`"" -PassThru
- Start-Sleep -Milliseconds 600;$script:h=[Probe]::Opened($p.Id);$script:e=[Probe]::Children($h,'Scintilla')[0]
+ Wait-App 600;$script:h=[Probe]::Opened($p.Id);$script:e=[Probe]::Children($h,'Scintilla')[0]
 }
 function Close-Editor{[void][Probe]::PostMessage($h,16,0,0);Assert-Editor ($p.WaitForExit(10000)) 'clean exit'}
 try{
@@ -14,7 +14,7 @@ try{
  Assert-Editor ([Probe]::S($e,2166,[Probe]::S($e,2008)) -eq 1 -and [Probe]::S($e,2546,1) -eq 1) 'the message is under the line with the mistake'
  Send-Command 511
  Assert-Editor ([Probe]::S($e,2006) -eq 26) 'nothing changes while there is a mistake'
- [void][Probe]::PostMessage($e,258,44,1);Start-Sleep -Milliseconds 200
+ [void][Probe]::PostMessage($e,258,44,1);Wait-App 200
  Assert-Editor ([Probe]::S($e,2546,1) -eq 0) 'the message goes with the next change'
  Send-Command 511
  $tidy="{`r`n    `"b`": 1.50,`r`n    `"a`": [`r`n        1,`r`n        2,`r`n        3`r`n    ]`r`n}`r`n"

@@ -4,19 +4,19 @@ Add-Type 'using System;using System.Runtime.InteropServices;public class Edge{[D
 function Get-One($class,$i=0){[Probe]::Children($h,$class)[$i]}
 $p=Start-Process $swift -ArgumentList 'src src/find.rs' -PassThru
 try{
- Start-Sleep -Milliseconds 700
+ Wait-App 700
  $h=[Probe]::Opened($p.Id);$e=Get-One 'Scintilla'
  $gap=[Edge]::Box($h)[0]-[Edge]::Box($e)[0]
  # The size loop of Windows, as when an edge is held with the mouse.
- [void][Probe]::PostMessage($h,0x112,0xF000,0);Start-Sleep -Milliseconds 200
+ [void][Probe]::PostMessage($h,0x112,0xF000,0);Wait-App 200
  $box=[Edge]::Box($h)
- [void][Edge]::SetWindowPos($h,0,0,0,$box[0]-120,$box[1]-60,0x16);Start-Sleep -Milliseconds 250
+ [void][Edge]::SetWindowPos($h,0,0,0,$box[0]-120,$box[1]-60,0x16);Wait-App 250
  $inside=[Edge]::Box($h)[0]-[Edge]::Box($e)[0]
- [void][Probe]::PostMessage($h,256,27,1);Start-Sleep -Milliseconds 200
+ [void][Probe]::PostMessage($h,256,27,1);Wait-App 200
  Assert-Editor ($inside -eq $gap) 'the editor follows while an edge is dragged'
  Assert-Editor ([Edge]::Aware($h) -eq 2) 'Windows never has to stretch the window'
  # What Windows sends when the window reaches a monitor with another scale.
- function Set-Scale($dpi){[void][Probe]::PostMessage($h,0x8001,110,$dpi);Start-Sleep -Milliseconds 400}
+ function Set-Scale($dpi){[void][Probe]::PostMessage($h,0x8001,110,$dpi);Wait-App 400}
  function Get-Look {
   $list=Get-One 'ListBox';$w=[Edge]::Box($h);$e2=[Edge]::Box($e);$l=[Edge]::Box($list)
   [pscustomobject]@{Row=[Probe]::S($list,0x1A1);Panel=$l[0];Top=$e2[3]-$w[3];Mark=[Probe]::S($e,2243,1);Fold=[Probe]::S($e,2243,2)}

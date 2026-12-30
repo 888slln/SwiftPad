@@ -7,11 +7,11 @@ function Press-Point([int]$x,[int]$y,[int]$to=0){
  [void][Probe]::PostMessage($h,513,1,$at)
  if($to){$at=[int]($to*$u)+65536*[int]($y*$u);[void][Probe]::PostMessage($h,512,1,$at)}
  [void][Probe]::PostMessage($h,514,0,$at)
- Start-Sleep -Milliseconds 220
+ Wait-App 220
 }
 $p=Start-Process $swift -ArgumentList "src src/io.rs src/find.rs" -PassThru
 try{
- Start-Sleep -Milliseconds 700
+ Wait-App 700
  $h=[Probe]::Opened($p.Id)
  $w=(Frame-Width $h)*96/[Frame]::GetDpiForWindow($h)
  Press-Point 230 75
@@ -24,7 +24,7 @@ try{
  Press-Point 206 256 315
  Assert-Editor ((Frame-Width $list) -gt $before) 'drag explorer divider'
  $wide=Frame-Width $list
- [void][Probe]::PostMessage($list,513,1,0x140014);[void][Probe]::PostMessage($list,514,0,0x140014);Start-Sleep -Milliseconds 200
+ [void][Probe]::PostMessage($list,513,1,0x140014);[void][Probe]::PostMessage($list,514,0,0x140014);Wait-App 200
  Assert-Editor ([Frame]::Focus($h) -eq [long]$list) 'folder panel takes the keyboard'
  Press-Point 297 75
  Assert-Editor (![Frame]::IsWindowVisible($list)) 'close button hides the folder panel'
@@ -50,12 +50,12 @@ try{
 }finally{if(!$p.HasExited){$p.Kill()}}
 $p=Start-Process $swift -PassThru
 try{
- Start-Sleep -Milliseconds 650
+ Wait-App 650
  $h=[Probe]::Opened($p.Id)
  Assert-Editor ([Probe]::Children($h,'SwiftPadWelcome').Count -eq 1) 'welcome shortcuts'
  $e=[Probe]::Children($h,'Scintilla')[0]
  [void][Probe]::PostMessage($e,258,65,1)
- Start-Sleep -Milliseconds 180
+ Wait-App 180
  Assert-Editor ([Probe]::Children($h,'SwiftPadWelcome').Count -eq 0 -and [Probe]::S($e,2006) -eq 1) 'typing dismisses welcome immediately'
  [void][Probe]::S($e,2176)
  [void][Probe]::PostMessage([Probe]::Window($p.Id),16,0,0)

@@ -1,13 +1,13 @@
 param([ValidateSet('all','edit','files','menu','keys','outline','column','replace')][string]$Part='all')
 . "$PSScriptRoot\probe.ps1"
 Add-Type 'using System;using System.Runtime.InteropServices;public class Win{[DllImport("user32.dll")]public static extern int GetMenuItemCount(IntPtr m);[DllImport("user32.dll")]public static extern int GetWindowLong(IntPtr h,int i);}'
-function Send-Text($s){foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($script:e,258,[int]$c,1)};Start-Sleep -Milliseconds 180}
+function Send-Text($s){foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($script:e,258,[int]$c,1)};Wait-App 180}
 function Get-Text {
  $n=[Probe]::S($script:e,2006);-join(0..($n-1)|ForEach-Object{[char]([Probe]::S($script:e,2007,$_) -band 255)})
 }
 function Start-Editor($files){
  $script:p=Start-Process $swift -ArgumentList $files -PassThru
- Start-Sleep -Milliseconds 700
+ Wait-App 700
  $script:h=[Probe]::Opened($p.Id);$script:e=Get-Editor
 }
 $n="`n"
@@ -35,7 +35,7 @@ if($Part -in 'all','edit'){
  try{
   Send-Command 325;Assert-Editor ((Get-Text).StartsWith('// fn a() {')) 'comment a line'
   Send-Command 325;Assert-Editor ((Get-Text).StartsWith('fn a() {')) 'uncomment a line'
-  [void][Probe]::S($e,2025,8);[void][Probe]::PostMessage($e,256,13,1);Start-Sleep -Milliseconds 200
+  [void][Probe]::S($e,2025,8);[void][Probe]::PostMessage($e,256,13,1);Wait-App 200
   Assert-Editor ((Get-Text).StartsWith("fn a() {$n    $n    let")) 'auto-indent after an opening bracket'
   Send-Text 'vel';Assert-Editor ([Probe]::S($e,2102) -ne 0) 'suggestions open after three letters'
   [void][Probe]::S($e,2104);Assert-Editor ((Get-Text).StartsWith("fn a() {$n    velocity$n")) 'suggestion inserted'
@@ -51,7 +51,7 @@ if($Part -in 'all','files'){
  $other="$work\tail-$PID.txt";[IO.File]::WriteAllText($other,"one$n")
  Start-Editor "`"$path`" `"$other`""
  try{
-  Send-Command 375;[IO.File]::AppendAllText($other,"two$n");Start-Sleep -Milliseconds 1500
+  Send-Command 375;[IO.File]::AppendAllText($other,"two$n");Wait-App 1500
   Assert-Editor ((Get-Text) -eq "one${n}two$n") 'follow file changes'
   Assert-Editor ([Probe]::S($e,2008) -eq 8) 'following stays at the end'
   Send-Command 375
@@ -77,22 +77,22 @@ if($Part -in 'all','menu'){
  try{
   function Get-Menu {$m=[Probe]::Popup($p.Id,'#32768');if($m -eq 0){0}else{[Win]::GetMenuItemCount([IntPtr][Probe]::S($m,0x1e1))}}
   $at=47+65536*14
-  [void][Probe]::PostMessage($h,513,1,$at);Start-Sleep -Milliseconds 400
+  [void][Probe]::PostMessage($h,513,1,$at);Wait-App 400
   $file=Get-Menu;Assert-Editor ($file -gt 15) 'File menu opens on press'
-  [void][Probe]::PostMessage($h,256,0x27,0);Start-Sleep -Milliseconds 400
+  [void][Probe]::PostMessage($h,256,0x27,0);Wait-App 400
   $edit=Get-Menu;Assert-Editor ($edit -gt 5 -and $edit -ne $file) 'Right arrow moves to the Edit menu'
-  [void][Probe]::PostMessage($h,256,0x25,0);Start-Sleep -Milliseconds 400
+  [void][Probe]::PostMessage($h,256,0x25,0);Wait-App 400
   Assert-Editor ((Get-Menu) -eq $file) 'Left arrow moves back'
-  [void][Probe]::PostMessage($h,256,0x1b,0);Start-Sleep -Milliseconds 300
+  [void][Probe]::PostMessage($h,256,0x1b,0);Wait-App 300
   Assert-Editor ((Get-Menu) -eq 0) 'Escape closes the menu'
-  [void][Probe]::PostMessage($h,517,0,250+65536*75);Start-Sleep -Milliseconds 400
+  [void][Probe]::PostMessage($h,517,0,250+65536*75);Wait-App 400
   Assert-Editor ((Get-Menu) -eq 14) 'tab shortcut menu'
-  [void][Probe]::PostMessage($h,256,0x1b,0);Start-Sleep -Milliseconds 300
+  [void][Probe]::PostMessage($h,256,0x1b,0);Wait-App 300
   $size=(Get-Item src/io.rs).Length
   Assert-Editor ([Probe]::S((Get-Editor),2006) -eq $size) 'right-click selects the tab'
-  [void][Probe]::PostMessage($h,513,1,240+65536*75);Start-Sleep -Milliseconds 150
-  [void][Probe]::PostMessage($h,512,1,375+65536*75);Start-Sleep -Milliseconds 250
-  [void][Probe]::PostMessage($h,514,0,375+65536*75);Start-Sleep -Milliseconds 200
+  [void][Probe]::PostMessage($h,513,1,240+65536*75);Wait-App 150
+  [void][Probe]::PostMessage($h,512,1,375+65536*75);Wait-App 250
+  [void][Probe]::PostMessage($h,514,0,375+65536*75);Wait-App 200
   Send-Command 9 250
   Assert-Editor ([Probe]::S((Get-Editor),2006) -eq (Get-Item src/find.rs).Length) 'dragged tab is now last'
  }finally{Stop-Editor}
@@ -120,9 +120,9 @@ if($Part -in 'all','keys'){
   $e=Get-Editor;Assert-Editor ((Get-Text).StartsWith('ALPHA')) 'Ctrl+W then Ctrl+Shift+T reopens the tab'
  }finally{Stop-Editor}
 }
-function Set-Field($i,$s){$b=@(Get-Fields)[$i];[void][Probe]::S($b,177,0,-1);foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($b,258,[int]$c,1)};Start-Sleep -Milliseconds 150}
+function Set-Field($i,$s){$b=@(Get-Fields)[$i];[void][Probe]::S($b,177,0,-1);foreach($c in $s.ToCharArray()){[void][Probe]::PostMessage($b,258,[int]$c,1)};Wait-App 150}
 function Get-Dialog {foreach($i in 1..40){$w=[Probe]::Popup($p.Id,'SwiftPadPopup');if($w -ne 0){return $w};Start-Sleep -Milliseconds 100};throw 'FAILED no dialog appeared'}
-function Send-Answer($id){[void][Probe]::PostMessage((Get-Dialog),273,$id,0);Start-Sleep -Milliseconds 700}
+function Send-Answer($id){[void][Probe]::PostMessage((Get-Dialog),273,$id,0);Wait-App 700}
 if($Part -in 'all','outline'){
  $path="$work\list-$PID.rs"
  [IO.File]::WriteAllText($path,"struct A;${n}fn one() {$n}$n"+("// note$n"*80)+"fn two() {$n}$n")
@@ -135,7 +135,7 @@ if($Part -in 'all','outline'){
   Assert-Editor ([Probe]::S($list,392) -eq 0) 'marks where the caret is'
   [void][Probe]::S($list,390,2);Send-Command 501 300
   Assert-Editor ([Probe]::S($e,2166,[Probe]::S($e,2008)) -eq 83) 'click goes to the function'
-  [void][Probe]::S($e,2025,0);Send-Text "fn zero() {}$n";Start-Sleep -Milliseconds 800
+  [void][Probe]::S($e,2025,0);Send-Text "fn zero() {}$n";Wait-App 800
   Assert-Editor ([Probe]::S($list,395) -eq 4) 'list follows typing'
   Send-Command 413 700
   Assert-Editor (@([Probe]::Children($h,'ListBox')).Count -eq $before) 'explains languages without functions'
@@ -182,7 +182,7 @@ if($Part -in 'all','replace'){
  }
  Start-Editor "`"$dir`" `"$dir\busy.txt`" `"$dir\open.txt`""
  try{
-  Send-Command 100;[void][Probe]::PostMessage($h,0x8001,100,1);Start-Sleep -Milliseconds 300
+  Send-Command 100;[void][Probe]::PostMessage($h,0x8001,100,1);Wait-App 300
   $e=Get-Editor;Send-Text 'mine ';Assert-Editor ((Get-Text).StartsWith('mine old')) 'one file has unsaved changes'
   Send-Command 505;Set-Field 0 'old';Set-Field 1 'new'
   Send-Command 61 900;$list=@([Probe]::Children($h,'ListBox'))[0]
@@ -195,7 +195,7 @@ if($Part -in 'all','replace'){
   Assert-Soon {(Read-Bytes 'sub\latin.txt') -eq '99,97,102,233,32,110,101,119'} 'keeps the encoding in subfolders'
   Assert-Editor ((Read-File 'busy.txt') -eq "old$n") 'leaves files with unsaved changes alone'
   Assert-Editor ((Get-Text).StartsWith('mine old')) 'unsaved text is still there'
-  [void][Probe]::PostMessage($h,0x8001,100,2);Start-Sleep -Milliseconds 300;$e=Get-Editor
+  [void][Probe]::PostMessage($h,0x8001,100,2);Wait-App 300;$e=Get-Editor
   Assert-Soon {(Get-Text) -eq "new and new$n"} 'open tab shows the new text'
   Send-Command 508 500;Send-Answer 6
   Assert-Soon {(Read-File 'open.txt') -eq "old and old$n"} 'undo restores the file'

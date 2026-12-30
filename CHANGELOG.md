@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The folder panel stays closed after a restart if you closed it.
+- A slow or busy disk no longer holds up replacing.
+
 ## 0.8.1
 
 - The folder panel has a button to close it. The folder button in the toolbar opens it again.

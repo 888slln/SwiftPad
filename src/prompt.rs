@@ -75,6 +75,8 @@ thread_local! {
     static LOOK: RefCell<Look> = RefCell::default();
     static HOT: Cell<usize> = const { Cell::new(0) };
     static PRESS: Cell<usize> = const { Cell::new(0) };
+    /// Writes the earlier texts down.
+    static SAVING: Cell<Option<std::thread::JoinHandle<()>>> = const { Cell::new(None) };
 }
 pub fn edited() {
     EDITS.set(EDITS.get().wrapping_add(1));
@@ -92,8 +94,9 @@ pub struct Prompt {
     /// Where typing starts to search, and the match that was found last.
     anchor: usize,
     hit: Option<(usize, usize)>,
-    /// Earlier texts, newest first.
+    /// Earlier texts, newest first, and whether they still have to be written down.
     earlier: [Vec<String>; 2],
+    unsaved: bool,
     count: Count,
 }
 /// All matches in the tab, counted a part at a time.
@@ -214,8 +217,15 @@ fn short(text: &str) -> String {
     }
     s
 }
+/// Wait until the earlier texts are written down.
+pub fn stored() {
+    if let Some(t) = SAVING.take() {
+        let _ = t.join();
+    }
+}
 /// Delete the earlier texts that were written down.
 pub fn forget() {
+    stored();
     let _ = fs::remove_file(prefs::folder().join("searches.txt"));
 }
 pub fn window() -> HWND {
@@ -595,18 +605,24 @@ impl Prompt {
         list.retain(|t| t != text);
         list.insert(0, text.into());
         list.truncate(KEPT);
-        self.store()
+        self.unsaved = true
     }
-    /// Earlier texts are only written down if tabs are remembered as well.
-    fn store(&self) {
-        if prefs::get().remember {
-            let all = self.earlier.iter().zip(["find", "replace"]);
-            let lines = all.flat_map(|(v, name)| v.iter().map(move |t| format!("{name}\t{t}\n")));
-            let _ = fs::write(
-                prefs::folder().join("searches.txt"),
-                lines.collect::<String>(),
-            );
+    /// Earlier texts are only written down if tabs are remembered as well. The window
+    /// doesn't wait for it, because a disk can be slow.
+    fn store(&mut self) {
+        if !take(&mut self.unsaved) || !prefs::get().remember {
+            return;
         }
+        let all = self.earlier.iter().zip(["find", "replace"]);
+        let lines = all.flat_map(|(v, name)| v.iter().map(move |t| format!("{name}\t{t}\n")));
+        let text = lines.collect::<String>();
+        let before = SAVING.take();
+        let write = move || {
+            before.map(std::thread::JoinHandle::join);
+            let _ = fs::write(prefs::folder().join("searches.txt"), text);
+        };
+        let thread = std::thread::Builder::new().stack_size(64 << 10);
+        SAVING.set(thread.spawn(write).ok())
     }
 }
 impl App {
@@ -1227,6 +1243,11 @@ impl App {
     }
     /// Commands of the popup. False for any other.
     pub unsafe fn prompt_command(&mut self, id: usize, arg: isize) -> bool {
+        let known = self.obey(id, arg);
+        self.prompt.store();
+        known
+    }
+    unsafe fn obey(&mut self, id: usize, arg: isize) -> bool {
         let mode = self.prompt.mode;
         match id {
             FIND | REPLACE | LINE | FILTER | PAGES | FILES | COLUMN | IN_FILES => {

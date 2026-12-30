@@ -579,7 +579,8 @@ impl Store {
             list += &self.window;
             list.push('\n');
         }
-        if let Some(p) = app.root.as_ref().and_then(|p| p.to_str()) {
+        let root = app.root.as_ref().filter(|_| chrome::panel_open());
+        if let Some(p) = root.and_then(|p| p.to_str()) {
             list += &format!("folder\t{p}\n");
         }
         let mut key = list.clone();

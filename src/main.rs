@@ -2866,5 +2866,6 @@ fn main() {
                 }
             }
         }
+        prompt::stored()
     }
 }

@@ -61,7 +61,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 |---|---|
 | **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
-| **Finding** | Find and replace with regular expressions, in one file or a whole folder. Count and mark all, filter files by name |
+| **Finding** | Find with regular expressions in a file or a whole folder, replace, count and mark all, filter files by name |
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |

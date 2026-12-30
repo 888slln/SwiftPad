@@ -15,7 +15,8 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 - [JSON and XML](#json-and-xml)
 - [Large files](#large-files)
 - [Remembered tabs](#remembered-tabs)
-- [Sessions, macros and plugins](#sessions-macros-and-plugins)
+- [Sessions and macros](#sessions-and-macros)
+- [Plugins](#plugins)
 - [Limits and safety](#limits-and-safety)
 
 ## The window
@@ -124,11 +125,26 @@ SwiftPad picks up where you left off. When you open it again, your tabs are back
 
 Remembered text isn't a replacement for saving. Save anything important to a file.
 
-## Sessions, macros and plugins
+## Sessions and macros
 
 - **Sessions:** File > Save session keeps the folder, the open files and your place in each one. Restore session opens them again. Unsaved text isn't included.
 - **Macros:** Ctrl+Shift+R starts and stops recording, and Ctrl+Shift+P plays the macro. Macro > Play ten times counts as one undo step. SwiftPad keeps one macro until you close it. Changing tabs stops the recording. Menus and dialogs aren't recorded.
-- **Plugins:** SwiftPad can run a few simple 64-bit Notepad++ plugins that work on the selected text, such as ASCII to HEX in NppConverter. Load one from the Plugins menu each time you start SwiftPad. Plugins with panels or their own windows aren't supported. A plugin can do anything your account can, so load only ones you trust.
+
+## Plugins
+
+SwiftPad runs plugins made for the 64-bit version of Notepad++. Download one from its author, then choose Plugins > Add plugin and pick the `.zip` or `.dll` file. It's ready right away, and SwiftPad loads it from then on.
+
+- **Commands:** each plugin has its own menu under Plugins. Its keyboard shortcuts and toolbar buttons work too. If SwiftPad already uses a shortcut, SwiftPad keeps it.
+- **Panels:** drag the edge to resize a panel. Right-click its heading to move it to another side or into its own window, or double-click the heading to switch. Open panels come back the next time.
+- **Turning one off:** choose Turn off or remove at the end of the plugin's menu.
+- **Updating:** add the newer version the same way, then open SwiftPad again.
+- **Files:** Plugins > Open plugins folder shows where they are. Each plugin has a folder with the same name as its `.dll` file, and `Config` holds their settings.
+
+If a plugin crashes, SwiftPad turns it off until the next start and keeps running. A plugin that closes SwiftPad while loading stays off until you turn it on again.
+
+Not every plugin works. The ones most likely to have trouble draw on top of the text or change Notepad++'s own windows. 32-bit plugins don't work.
+
+A plugin can do anything your account can, so add only ones you trust.
 
 ## Limits and safety
 

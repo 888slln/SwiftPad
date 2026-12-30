@@ -4,7 +4,10 @@ use super::*;
 use windows_sys::{
     core::{BOOL, GUID, HRESULT, PCSTR, PCWSTR},
     Win32::{
-        Graphics::{Gdi::DEVMODEW, Printing::PRINTER_HANDLE},
+        Graphics::{
+            Gdi::{DEVMODEW, HDC},
+            Printing::PRINTER_HANDLE,
+        },
         Security::Cryptography::BCRYPT_ALG_HANDLE,
         System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32},
         UI::HiDpi::DPI_AWARENESS_CONTEXT,
@@ -55,5 +58,6 @@ late! {
     "shell32.dll": fn DragFinish(drop: HDROP) -> (), ();
     "shell32.dll": fn SHChangeNotify(event: i32, flags: u32, a: *const core::ffi::c_void, b: *const core::ffi::c_void) -> (), ();
     "shell32.dll": fn ShellExecuteW(h: HWND, verb: PCWSTR, file: PCWSTR, args: PCWSTR, dir: PCWSTR, show: i32) -> HINSTANCE, null_mut();
+    "msimg32.dll": fn TransparentBlt(dc: HDC, x: i32, y: i32, w: i32, h: i32, from: HDC, a: i32, b: i32, c: i32, d: i32, clear: u32) -> BOOL, 0;
     "dwmapi.dll": fn DwmSetWindowAttribute(h: HWND, what: u32, value: *const core::ffi::c_void, n: u32) -> HRESULT, FAILED;
 }

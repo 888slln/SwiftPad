@@ -136,29 +136,36 @@ unsafe fn later(h: HWND, ms: u32) {
 pub fn attach(app: *mut App) {
     APP.set(app)
 }
+pub fn app() -> *mut App {
+    APP.get()
+}
 /// The timer went off while a dialog was open.
 pub unsafe fn soon() {
-    if let Some(app) = APP.get().as_mut() {
-        app.remember_soon()
+    meanwhile(|a| a.remember_soon());
+}
+/// Use the app while Windows or a plugin runs a message loop of its own.
+unsafe fn meanwhile<T>(f: impl FnOnce(&mut App) -> T) -> Option<T> {
+    if plugin::busy() {
+        APP.get().as_mut().map(f)
+    } else {
+        plugin::with(f)
     }
 }
 /// The window got another size or scale while Windows runs its own message loop, as
 /// it does while an edge is dragged or a popup is open. `dpi` is 0 for only a size.
 pub unsafe fn resized(dpi: isize) {
-    match APP.get().as_mut() {
-        Some(app) if dpi != 0 => app.command(110, dpi),
-        Some(app) => app.layout(),
-        None => {}
-    }
+    meanwhile(|a| match dpi {
+        0 => a.layout(),
+        _ => a.command(110, dpi),
+    });
 }
 /// Windows is shutting down or signing out. This can arrive inside a dialog, so
 /// it goes straight to the app instead of through the message loop. False means
 /// unsaved text would be lost.
 pub unsafe fn ending() -> bool {
-    let Some(app) = APP.get().as_mut() else {
-        return true;
-    };
-    enabled() && app.remember(true).is_ok() || !app.docs.iter().any(|d| d.dirty())
+    let safe =
+        |a: &mut App| enabled() && a.remember(true).is_ok() || !a.docs.iter().any(|d| d.dirty());
+    meanwhile(safe).unwrap_or(true)
 }
 
 fn lock(dir: &Path) -> Option<fs::File> {
@@ -780,12 +787,8 @@ impl Store {
 
 impl Doc {
     unsafe fn tab(&self) -> Tab {
-        let mut marks = vec![];
-        let mut line = self.s(2047, 0, 1);
-        while line >= 0 && marks.len() < 1000 {
-            marks.push(line as usize);
-            line = self.s(2047, line as usize + 1, 1);
-        }
+        let mut marks = self.bookmarks();
+        marks.truncate(1000);
         Tab {
             active: false,
             caret: self.get(2008),
@@ -1019,7 +1022,7 @@ impl App {
             d.theme();
         }
         for &line in &t.marks {
-            d.s(2043, line, 0);
+            d.s(2043, line, edit::BOOKMARK as _);
         }
         let end = d.get(2006);
         d.s(2160, t.anchor.min(end), t.caret.min(end) as _);

@@ -2,12 +2,19 @@
 use super::*;
 use std::{fs, time::Instant};
 
+/// Where they are. The folder may not be there yet, so write to it with `write`.
 pub fn folder() -> PathBuf {
-    let p = std::env::var_os("LOCALAPPDATA")
+    std::env::var_os("LOCALAPPDATA")
         .map_or_else(std::env::temp_dir, PathBuf::from)
-        .join("SwiftPad");
-    let _ = fs::create_dir_all(&p);
-    p
+        .join("SwiftPad")
+}
+/// Write one of the small files, and make the folder if it isn't there.
+pub fn write(name: &str, text: &str) {
+    let file = folder().join(name);
+    if fs::write(&file, text).is_err() {
+        let _ = fs::create_dir_all(folder());
+        let _ = fs::write(file, text);
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
@@ -106,7 +113,7 @@ pub fn change(f: impl FnOnce(&mut Prefs)) {
         f(p);
         p.clone()
     });
-    let _ = fs::write(folder().join("settings.txt"), p.write());
+    write("settings.txt", &p.write());
 }
 /// Show a short message in the status bar instead of interrupting with a dialog.
 pub fn note(s: impl Into<String>) {
@@ -129,7 +136,7 @@ pub fn load_recent() -> Vec<PathBuf> {
 }
 pub unsafe fn set_recent(v: Vec<PathBuf>) {
     let text: String = v.iter().map(|p| format!("{}\n", p.display())).collect();
-    let _ = fs::write(folder().join("recent.txt"), text);
+    write("recent.txt", &text);
     show_recent(v);
 }
 pub unsafe fn add_recent(p: &Path) {

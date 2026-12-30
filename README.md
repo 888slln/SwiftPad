@@ -72,6 +72,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
 | **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
+| **Plugins** | Runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
 | **Look** | Dark and light themes, sharp text on every monitor, document map, full screen, zoom, printing |
 
@@ -134,7 +135,7 @@ All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Ful
 
 Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
 
-- A plugin library. SwiftPad can run a few simple Notepad++ plugins, but most won't work.
+- A built-in plugin library. SwiftPad runs plugins made for 64-bit Notepad++, but you download them yourself, and [some may not work](docs/guide.md#plugins).
 - Saved macros, a shortcut editor and custom languages.
 - Project workspaces.
 - Text encodings other than UTF-8, UTF-16 and your PC's ANSI code page.
@@ -155,7 +156,7 @@ See [building and testing](docs/building.md) for more.
 
 ## Privacy
 
-SwiftPad has no telemetry, accounts or update checks. Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins are separate software and may behave differently.
+SwiftPad has no telemetry, accounts or update checks. Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Plugins are separate software and may behave differently.
 
 ## License
 

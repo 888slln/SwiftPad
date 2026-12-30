@@ -40,6 +40,13 @@ pub unsafe fn add(h: HWND, hook: Hook, id: usize, data: usize) {
         SetWindowLongPtrW(h, GWLP_WNDPROC, entry as *const () as isize);
     }
 }
+/// How many messages are being handled, to go back to with `unwind` after a crash.
+pub fn depth() -> usize {
+    ACTIVE.with(|v| v.borrow().len())
+}
+pub fn unwind(depth: usize) {
+    ACTIVE.with(|v| v.borrow_mut().truncate(depth))
+}
 /// Pass a message on to the next hook, or to the control itself.
 pub unsafe fn next(h: HWND, m: u32, a: usize, b: isize) -> isize {
     let left = ACTIVE.with(|v| {

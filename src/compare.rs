@@ -696,7 +696,7 @@ impl App {
             changed
         });
         if changed {
-            let top = px(chrome::TOP);
+            let top = px(chrome::TOP) + UI.with(|u| u.borrow().skin.dock[2]);
             let r = RECT {
                 left: 0,
                 top,

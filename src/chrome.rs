@@ -64,6 +64,19 @@ pub struct Skin {
     /// Commands that currently have no effect.
     pub off: Vec<usize>,
     pub note: String,
+    /// What plugins put in the status bar, until another tab shows.
+    pub said: Vec<(usize, String)>,
+    /// Buttons of plugins.
+    pub extra: Vec<Extra>,
+    /// Room that plugins' panels take: left, right, above and below the text.
+    pub dock: [i32; 4],
+}
+/// A toolbar button of a plugin.
+pub struct Extra {
+    pub id: usize,
+    pub icon: HICON,
+    pub dark: HICON,
+    pub bitmap: HBITMAP,
 }
 /// Indexes into `Skin::stats`.
 pub enum Stat {
@@ -128,7 +141,7 @@ pub fn settings() -> PathBuf {
     prefs::folder().join("appearance")
 }
 pub fn remember(dark: bool) {
-    let _ = std::fs::write(settings(), if dark { "dark" } else { "light" });
+    prefs::write("appearance", if dark { "dark" } else { "light" });
 }
 pub unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
     CreateFontW(
@@ -554,13 +567,15 @@ fn hint(u: &Ui, id: usize) -> String {
         EOL => "Line endings",
         LANGUAGE => "Language",
         LARGE => "Large file options",
+        _ if plugin::owns(id) => return plugin::label(id),
         _ if id >= CLOSE => "Close  (Ctrl+W)",
         _ if id >= SELECT => u.skin.paths.get(id - SELECT).map_or("", |s| s.as_str()),
         _ => "",
     };
     s.into()
 }
-unsafe fn tool(dc: HDC, u: &Ui, id: usize, icon: u32, x: i32) {
+/// The background and colour of a toolbar button.
+unsafe fn button(dc: HDC, u: &Ui, id: usize, x: i32) -> u32 {
     let c = colors(u.dark);
     let r = x + px(26);
     area(id, x, px(BAR), r, px(STRIP - 1));
@@ -575,7 +590,7 @@ unsafe fn tool(dc: HDC, u: &Ui, id: usize, icon: u32, x: i32) {
         };
         round(dc, x, px(BAR + 3), r, px(BAR + 27), px(4), fill, fill);
     }
-    let color = if off {
+    if off {
         blend(c.bg, c.sub, 95)
     } else if id == 51 && on {
         0xf26074
@@ -585,8 +600,70 @@ unsafe fn tool(dc: HDC, u: &Ui, id: usize, icon: u32, x: i32) {
         c.ink
     } else {
         blend(c.sub, c.ink, 90)
+    }
+}
+unsafe fn tool(dc: HDC, u: &Ui, id: usize, icon: u32, x: i32) {
+    let color = button(dc, u, id, x);
+    glyph(dc, u.skin.glyph, icon, x + px(13), px(BAR + 15), color);
+}
+/// A button with a picture that a plugin brought.
+unsafe fn picture(dc: HDC, u: &Ui, e: &Extra, x: i32) {
+    button(dc, u, e.id, x);
+    let (x, y, n) = (x + px(5), px(BAR + 7), px(16));
+    let icon = match (e.icon.is_null(), e.dark.is_null()) {
+        (_, false) if u.dark => e.dark,
+        (true, _) => e.dark,
+        _ => e.icon,
     };
-    glyph(dc, u.skin.glyph, icon, (x + r) / 2, px(BAR + 15), color);
+    if !icon.is_null() {
+        DrawIconEx(dc, x, y, icon, n, n, 0, null_mut(), DI_NORMAL);
+        return;
+    }
+    let mut info: BITMAP = zeroed();
+    let size = size_of_val(&info) as i32;
+    if GetObjectW(e.bitmap, size, (&raw mut info).cast()) == 0 {
+        return;
+    }
+    let from = CreateCompatibleDC(dc);
+    let old = SelectObject(from, e.bitmap);
+    // The corner has the colour that stands for nothing.
+    let (width, height) = (info.bmWidth, info.bmHeight.abs());
+    let clear = GetPixel(from, 0, 0);
+    late::TransparentBlt(dc, x, y, n, n, from, 0, 0, width, height, clear);
+    SelectObject(from, old);
+    DeleteDC(from);
+}
+pub unsafe fn add_tool(e: Extra) {
+    UI.with(|u| {
+        let mut u = u.borrow_mut();
+        u.skin.extra.retain(|v| v.id != e.id);
+        u.skin.extra.push(e);
+        u.skin.redraw = true;
+        u.status.clear();
+    })
+}
+/// Show a text of a plugin in this part of the status bar.
+pub unsafe fn say(h: HWND, part: Stat, text: String) {
+    UI.with(|u| {
+        let s = &mut u.borrow_mut().skin;
+        let part = part as usize;
+        if part < s.stats.len() {
+            s.stats[part] = text.clone();
+        }
+        // SwiftPad keeps the caret and the size up to date.
+        if !matches!(part, 3 | 4) {
+            s.said.retain(|v| v.0 != part);
+            s.said.push((part, text));
+        }
+    });
+    let (right, bottom) = size(h);
+    let r = RECT {
+        left: 0,
+        top: bottom - px(FOOT),
+        right,
+        bottom,
+    };
+    InvalidateRect(h, &r, 0);
 }
 pub fn blend(a: u32, b: u32, t: u32) -> u32 {
     let mut c = 0;
@@ -703,6 +780,17 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
             tool(dc, u, id, ic, x);
             x += p(26);
         }
+    }
+    for (i, e) in s.extra.iter().enumerate() {
+        if x + p(26 + 9) > limit {
+            break;
+        }
+        if i == 0 {
+            rect(dc, x + p(4), p(BAR + 7), x + p(5), p(BAR + 23), c.line);
+            x += p(9);
+        }
+        picture(dc, u, e, x);
+        x += p(26);
     }
     let (y, b) = (p(BAR), p(STRIP - 1));
     if u.paged {
@@ -983,6 +1071,10 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
             );
         }
     }
+    footer(dc, u, width, h);
+    // The panels of plugins draw themselves.
+    let (side, width) = (side + s.dock[0], width - s.dock[1]);
+    let (y, bottom) = (y + s.dock[2], bottom - s.dock[3]);
     rect(dc, side, y, width, bottom, c.sheet);
     if s.split {
         let mid = side + ((width - s.strip - side) / 2).max(1);
@@ -1004,7 +1096,6 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
     if s.map > 0 {
         rect(dc, width - s.map - p(1), y, width - s.map, bottom, c.line);
     }
-    footer(dc, u, width, h);
 }
 /// Both file names, the number of differences and the buttons to go through them.
 unsafe fn caption(dc: HDC, u: &Ui, v: &compare::Caption, at: (i32, i32, i32, i32)) {

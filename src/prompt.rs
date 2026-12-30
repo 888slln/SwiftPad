@@ -279,8 +279,11 @@ pub unsafe fn follow(main: HWND) {
     GetWindowRect(main, &mut r);
     GetWindowRect(h, &mut own);
     let (width, height) = (own.right - own.left, own.bottom - own.top);
-    let map = UI.with(|u| u.borrow().skin.map);
-    let (right, top) = spot.unwrap_or((map + px(28), px(chrome::TOP + 10)));
+    let (map, dock) = UI.with(|u| {
+        let s = &u.borrow().skin;
+        (s.map + s.dock[1], s.dock[2])
+    });
+    let (right, top) = spot.unwrap_or((map + px(28), dock + px(chrome::TOP + 10)));
     let (x, y) = (r.right - right - width, r.top + top);
     // It may be on another monitor than the main window.
     let area = screen(&RECT {
@@ -619,7 +622,7 @@ impl Prompt {
         let before = SAVING.take();
         let write = move || {
             before.map(std::thread::JoinHandle::join);
-            let _ = fs::write(prefs::folder().join("searches.txt"), text);
+            prefs::write("searches.txt", &text);
         };
         let thread = std::thread::Builder::new().stack_size(64 << 10);
         SAVING.set(thread.spawn(write).ok())
@@ -1214,7 +1217,7 @@ impl App {
         self.every(&mut |d, a, _| {
             let line = d.s(2166, a, 0) as usize;
             if line != last {
-                d.s(2043, line, 0);
+                d.s(2043, line, edit::BOOKMARK as _);
                 (last, lines) = (line, lines + 1);
             }
             true

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- SwiftPad now runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts. Plugins > Add plugin takes the `.zip` or `.dll` file.
+- Plugins load by themselves when SwiftPad opens. You can turn each one off or remove it from its menu.
+- A plugin that crashes is turned off, and SwiftPad keeps running.
+
 ## 0.8.2
 
 - The folder panel stays closed after a restart if you closed it.

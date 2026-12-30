@@ -177,9 +177,21 @@ fn main() {
     ]
     .map(|(k, v)| format!("VALUE \"{k}\", \"{v}\"\n"))
     .concat();
+    // Plugins expect the modern look of Windows. SwiftPad itself doesn't need it, so
+    // this only counts while a plugin runs.
+    let look = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+<dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
+</assembly>
+"#;
+    fs::write(dir.join("plugins.manifest"), look).unwrap();
+    let extra = if setup {
+        ""
+    } else {
+        "2 24 \"plugins.manifest\"\n"
+    };
     let number = version.replace('.', ",") + ",0";
     let rc = format!(
-        "1 ICON \"app.ico\"\n2 ICON \"text.ico\"\n1 VERSIONINFO\nFILEVERSION {number}\nPRODUCTVERSION {number}\n\
+        "1 ICON \"app.ico\"\n2 ICON \"text.ico\"\n{extra}1 VERSIONINFO\nFILEVERSION {number}\nPRODUCTVERSION {number}\n\
          FILEOS 0x40004\nFILETYPE 1\nBEGIN\nBLOCK \"StringFileInfo\"\nBEGIN\n\
          BLOCK \"040904B0\"\nBEGIN\n{details}END\nEND\n\
          BLOCK \"VarFileInfo\"\nBEGIN\nVALUE \"Translation\", 0x409, 1200\nEND\nEND\n"

@@ -19,7 +19,7 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` runs eighteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
+`tests/run.ps1` runs nineteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
@@ -27,7 +27,9 @@ cargo test
 
 The test for the setup program isn't part of these, because installing changes your registry. `.\tests\run.ps1 'setup.ps1'` only opens it and cancels. Adding `-Full` installs SwiftPad and removes it again, so use a spare PC or a virtual machine for that. `.\tests\monitor.ps1` changes the scale of the display, but only on a build server.
 
-Three unit tests are skipped by default. Two need the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
+The plugin tests build a small plugin from `tests/plugin` and load that.
+
+Two unit tests are skipped by default because they need the Microsoft Print to PDF printer.
 
 ## Project layout
 
@@ -47,7 +49,9 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
 | `src/view.rs`, `src/prefs.rs` | Document map, printing and settings |
 | `src/session.rs`, `src/changes.rs` | Remembered tabs, unsaved text and the shared window |
-| `src/features.rs`, `src/plugin.rs` | Macros, saved sessions and plugins |
+| `src/features.rs` | Macros and saved sessions |
+| `src/plugin.rs`, `src/answer.rs` | Loading plugins, and answering what they ask |
+| `src/dock.rs`, `src/dark.rs` | Panels of plugins, and the dark theme for their windows |
 | `src/install.rs`, `src/shell.rs` | Setup, removal, Open with and file icons |
 | `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |
 | `tests/` | GUI tests |

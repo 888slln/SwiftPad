@@ -8,6 +8,10 @@ use scan::Needle;
 use std::collections::{BTreeSet, HashSet};
 
 const SMALL: usize = 8 * 1024 * 1024;
+/// The marker for bookmarks, and the bit it has in the markers of a line. Notepad++
+/// uses this one too, so plugins leave it alone.
+pub const BOOKMARK: usize = 20;
+pub const BOOKMARKS: isize = 1 << BOOKMARK;
 const MARKED: usize = 8;
 /// The part that a search in the selection stays in.
 const SCOPE: usize = 11;
@@ -622,9 +626,9 @@ impl Doc {
             i = j;
         }
         if let Some((anchor, caret, top, marks)) = keep {
-            self.s(2045, 0, 0);
+            self.s(2045, BOOKMARK, 0);
             for p in marks {
-                self.s(2043, self.get_at(2166, p), 0);
+                self.s(2043, self.get_at(2166, p), BOOKMARK as _);
             }
             self.s(2026, anchor, 0);
             self.s(2141, caret, 0);
@@ -646,12 +650,12 @@ impl Doc {
     unsafe fn get_at(&self, m: u32, a: usize) -> usize {
         self.s(m, a, 0) as usize
     }
-    unsafe fn bookmarks(&self) -> Vec<usize> {
+    pub unsafe fn bookmarks(&self) -> Vec<usize> {
         let mut out = vec![];
-        let mut line = self.s(2047, 0, 1);
+        let mut line = self.s(2047, 0, BOOKMARKS);
         while line >= 0 {
             out.push(line as usize);
-            line = self.s(2047, line as usize + 1, 1);
+            line = self.s(2047, line as usize + 1, BOOKMARKS);
         }
         out
     }
@@ -855,7 +859,7 @@ impl App {
                 } else if !d.fixed() {
                     d.get(2078);
                     for &l in rows.iter().rev() {
-                        d.s(2044, l, 0);
+                        d.s(2044, l, BOOKMARK as _);
                         let start = d.s(2167, l, 0) as usize;
                         let (start, end) = if l + 1 < d.get(2154) {
                             (start, d.s(2167, l + 1, 0) as usize)
@@ -871,17 +875,17 @@ impl App {
                 }
             }
             323 => {
-                d.s(2045, 0, 0);
+                d.s(2045, BOOKMARK, 0);
             }
             324 => {
                 let line = d.s(2166, d.get(2008), 0);
                 let mut l = if line > 0 {
-                    d.s(2048, line as usize - 1, 1)
+                    d.s(2048, line as usize - 1, BOOKMARKS)
                 } else {
                     -1
                 };
                 if l < 0 {
-                    l = d.s(2048, d.get(2154), 1)
+                    l = d.s(2048, d.get(2154), BOOKMARKS)
                 }
                 if l >= 0 {
                     d.s(2024, l as _, 0);
@@ -1328,9 +1332,9 @@ mod fast {
             doc.get(2175);
             // A large replacement keeps bookmarks, but undoing it doesn't.
             let mark = || {
-                doc.s(2045, 0, 0);
+                doc.s(2045, BOOKMARK, 0);
                 for l in [3, 7000, 23_000] {
-                    doc.s(2043, l, 0);
+                    doc.s(2043, l, BOOKMARK as _);
                 }
             };
             mark();

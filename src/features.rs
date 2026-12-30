@@ -1,29 +1,31 @@
 use super::*;
 use std::fs;
 
+/// What an editor reports, as Scintilla lays it out.
 #[repr(C)]
-struct Notice {
-    h: HWND,
-    id: usize,
-    code: u32,
-    position: isize,
-    ch: i32,
-    mods: i32,
-    kind: i32,
-    text: *const u8,
-    length: isize,
-    lines: isize,
-    msg: u32,
-    a: usize,
-    b: isize,
-    line: isize,
-    levels: [i32; 2],
-    margin: i32,
-    list: i32,
-    at: [i32; 2],
-    token: i32,
-    rows: isize,
-    updated: i32,
+#[derive(Clone, Copy)]
+pub struct Notice {
+    pub h: HWND,
+    pub id: usize,
+    pub code: u32,
+    pub position: isize,
+    pub ch: i32,
+    pub mods: i32,
+    pub kind: i32,
+    pub text: *const u8,
+    pub length: isize,
+    pub lines: isize,
+    pub msg: u32,
+    pub a: usize,
+    pub b: isize,
+    pub line: isize,
+    pub levels: [i32; 2],
+    pub margin: i32,
+    pub list: i32,
+    pub at: [i32; 2],
+    pub token: i32,
+    pub rows: isize,
+    pub updated: i32,
 }
 #[derive(Default)]
 struct Tape {
@@ -66,11 +68,13 @@ pub unsafe fn notify(h: HWND, p: isize) {
         2018 => compare::zoomed(n.h),
         2010 if n.margin == 1 => {
             let line = send(n.h, 2166, n.position as _, 0) as usize;
-            let set = send(n.h, 2046, line, 0) & 1 != 0;
-            send(n.h, if set { 2044 } else { 2043 }, line, 0);
+            let set = send(n.h, 2046, line, 0) & edit::BOOKMARKS != 0;
+            let m = if set { 2044 } else { 2043 };
+            send(n.h, m, line, edit::BOOKMARK as _);
         }
         _ => {}
     }
+    plugin::editor(n);
     if n.code != 2009 {
         return;
     }
@@ -213,6 +217,7 @@ impl App {
                     ))
                 }
             }
+            let _ = fs::create_dir_all(prefs::folder());
             match save(&file, data.as_bytes(), Encoding::Utf8) {
                 Ok(()) => prefs::note("Session saved. Unsaved text is not included"),
                 Err(e) => {

@@ -1,8 +1,8 @@
 [package]
 name = "SwiftPad"
-version = "0.8.2"
+version = "0.9.0"
 edition = "2021"
-description = "A fast, compact text and code editor for Windows"
+description = "A fast Notepad++ alternative for Windows, made in Rust"
 repository = "https://github.com/888slln/SwiftPad"
 license = "MIT"
 publish = false

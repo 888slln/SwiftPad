@@ -1,9 +1,11 @@
 <p align="center"><img src="docs/images/hero.png" alt="SwiftPad showing a Rust file with the folder panel, document map and function list"></p>
 
-<h3 align="center">A fast, compact text and code editor for Windows</h3>
+<h1 align="center">SwiftPad</h1>
+
+<h3 align="center">A fast Notepad++ alternative for Windows, made in Rust</h3>
 
 <p align="center">
-Opens in about 30 ms. Loads a 1 GiB file in under half a second.<br>
+Opens in about 30 ms. Loads a 1 GiB file in under half a second. Runs many Notepad++ plugins.<br>
 No account, no telemetry, no administrator rights.
 </p>
 
@@ -22,7 +24,7 @@ No account, no telemetry, no administrator rights.
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6a4ce2" alt="MIT License"></a>
 </p>
 
-SwiftPad is a native Windows editor in the spirit of Notepad++. It has the everyday tools you'd expect in a small, tidy window, and it stays quick with very large files and folders. It's written in Rust and built on [Scintilla](https://www.scintilla.org), the same editing engine Notepad++ uses.
+SwiftPad is a free, open-source text and code editor for people who like Notepad++ and want something lighter. It has the everyday tools you'd expect in a small, tidy window, and it stays quick with very large files and folders. It's a native Windows app written in Rust and built on [Scintilla](https://www.scintilla.org), the same editing engine Notepad++ uses. Many [Notepad++ plugins](docs/guide.md#plugins) run in it too.
 
 ## Install
 
@@ -131,9 +133,9 @@ With everyday files, SwiftPad uses 1 to 11 MiB and Notepad++ uses 31 to 41 MiB, 
 
 All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Full results, how they were measured, and how to run them yourself](docs/benchmarks.md).
 
-## Compared with Notepad++
+## SwiftPad as a Notepad++ alternative
 
-Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
+SwiftPad is a separate project, not a version of Notepad++, and isn't affiliated with it. Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
 
 - Support for every plugin. [Many popular Notepad++ plugins](docs/guide.md#plugins) already run in SwiftPad, and support for more will come over time. You download plugins yourself for now.
 - Saved macros, a shortcut editor and custom languages.

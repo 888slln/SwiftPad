@@ -1,5 +1,5 @@
 . "$PSScriptRoot\probe.ps1"
-Add-Type 'using System;using System.Runtime.InteropServices;public class Frame{[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);[DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,[Out]int[] r);}'
+Add-Type 'using System;using System.Runtime.InteropServices;public class Frame{[DllImport("user32.dll")]public static extern bool IsZoomed(IntPtr h);[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("user32.dll")]static extern bool GetGUIThreadInfo(uint t,long[] i);public static long Focus(IntPtr h){uint p;var i=new long[9];i[0]=72;GetGUIThreadInfo(GetWindowThreadProcessId(h,out p),i);return i[2];}[DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,[Out]int[] r);}'
 function Frame-Width($win){$r=New-Object int[] 4;[void][Frame]::GetClientRect($win,$r);$r[2]}
 function Press-Point([int]$x,[int]$y,[int]$to=0){
  $u=[Frame]::GetDpiForWindow($h)/96
@@ -23,6 +23,16 @@ try{
  $list=[Probe]::Children($h,'ListBox')[0];$before=Frame-Width $list
  Press-Point 206 256 315
  Assert-Editor ((Frame-Width $list) -gt $before) 'drag explorer divider'
+ $wide=Frame-Width $list
+ [void][Probe]::PostMessage($list,513,1,0x140014);[void][Probe]::PostMessage($list,514,0,0x140014);Start-Sleep -Milliseconds 200
+ Assert-Editor ([Frame]::Focus($h) -eq [long]$list) 'folder panel takes the keyboard'
+ Press-Point 297 75
+ Assert-Editor (![Frame]::IsWindowVisible($list)) 'close button hides the folder panel'
+ Assert-Editor ([Frame]::Focus($h) -eq [long](Get-Editor)) 'the text has the keyboard again'
+ Send-Command 43
+ Assert-Editor (![Frame]::IsWindowVisible($list)) 'refreshing leaves the panel closed'
+ Send-Command 14
+ Assert-Editor ([Frame]::IsWindowVisible($list) -and (Frame-Width $list) -eq $wide) 'panel comes back as wide as before'
  Press-Point ($w-20) 45
  Assert-Editor (Test-Path "$env:LOCALAPPDATA\SwiftPad\appearance") 'theme persistence'
  Press-Point 393 45

@@ -198,7 +198,7 @@ impl App {
             }
         } else {
             let mut data = String::new();
-            if let Some(p) = &self.root {
+            if let Some(p) = self.root.as_ref().filter(|_| chrome::panel_open()) {
                 data.push_str(&format!("D\t0\t{}\n", p.display()))
             }
             for (i, d) in self.docs.iter().enumerate() {

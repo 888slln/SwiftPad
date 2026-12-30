@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The folder panel has a button to close it. The folder button in the toolbar opens it again.
+- F5 no longer opens the folder panel after you closed it.
+
 ## 0.8.0
 
 - Find and replace is now a popup that you can drag anywhere, with all options written out. It stays open while you work and moves aside when it would cover a match.

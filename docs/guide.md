@@ -23,7 +23,7 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 - **Menu bar:** the menus share a row with the window buttons. Alt plus a letter opens one (F, E, S, V, N for Encoding, L, T for Settings, O for Tools, M, P, H) and F10 opens File. Left and Right move between menus. In a narrow window they become one button.
 - **Toolbar:** hover over a button for its name and shortcut. A grey button isn't available right now. The folder path is on the right. Click any part of it to go there.
 - **Tabs:** drag to reorder, middle-click to close, right-click for more, double-click the empty strip for a new tab. A dot marks unsaved changes. Ctrl+Shift+T reopens a closed tab.
-- **Folder panel:** drag its right edge to resize it.
+- **Folder panel:** drag its right edge to resize it. The X in its corner closes it, and the folder button in the toolbar opens it again.
 - **Status bar:** click the language, line and column, line ending, encoding, INS or zoom to change it.
 - **Theme:** the sun or moon at the far right switches it. SwiftPad starts dark.
 

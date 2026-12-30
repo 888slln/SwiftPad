@@ -514,6 +514,7 @@ fn hint(u: &Ui, id: usize) -> String {
         4 => "Save  (Ctrl+S)",
         6 => "Save all",
         14 => "Folder panel",
+        1014 => "Close folder panel",
         2176 => "Undo  (Ctrl+Z)",
         2011 => "Redo  (Ctrl+Y)",
         2177 => "Cut  (Ctrl+X)",
@@ -593,6 +594,9 @@ pub fn blend(a: u32, b: u32, t: u32) -> u32 {
         c |= ((((a >> s) & 255) * (255 - t) + ((b >> s) & 255) * t) / 255) << s
     }
     c
+}
+pub fn panel_open() -> bool {
+    UI.with(|v| v.borrow().side > 0)
 }
 pub fn panel_width() -> i32 {
     UI.with(|v| v.borrow().skin.panel)
@@ -906,7 +910,15 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
             if grip { c.accent } else { c.line },
         );
         let (name, count) = u.folder.split_once("   ·   ").unwrap_or((&u.folder, ""));
-        let end = side - p(80);
+        // A narrow panel keeps room for the name instead of the last button.
+        let buttons = [
+            (1014, 0xe711),
+            (1043, 0xe72c),
+            (1048, 0xe721),
+            (1003, 0xe838),
+        ];
+        let shown = if side < p(180) { 3 } else { 4 };
+        let end = side - p(11 + 23 * shown);
         let x = (p(20) + extent(dc, s.strong, name)).min(end);
         text(
             dc,
@@ -920,11 +932,8 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
             false,
         );
         text(dc, s.small, count, x, p(STRIP), end, p(TOP), c.sub, false);
-        for (i, (id, ic)) in [(1043, 0xe72c), (1048, 0xe721), (1003, 0xe838)]
-            .into_iter()
-            .enumerate()
-        {
-            let x = side - p(18 + 23 * i as i32);
+        for ((id, ic), i) in buttons.into_iter().zip(0..shown) {
+            let x = side - p(18 + 23 * i);
             let mid = p(STRIP + TOP) / 2;
             let hot = HOT.get() == id;
             if hot {

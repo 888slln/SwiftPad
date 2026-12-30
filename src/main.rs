@@ -1287,11 +1287,10 @@ impl App {
     unsafe fn states(&self) -> (Vec<usize>, Vec<usize>) {
         let d = self.d();
         let p = prefs::get();
-        let side = UI.with(|u| u.borrow().side);
         let index = lang::LANGS.iter().position(|l| eq(l, d.lang)).unwrap_or(0);
         let on = [
             (13, p.wrap),
-            (14, side > 0),
+            (14, chrome::panel_open()),
             (24, p.blanks),
             (25, p.ends),
             (49, self.panes.is_some()),
@@ -2290,8 +2289,9 @@ impl App {
                 self.close(self.i);
             }
             9 => self.select((self.i + 1) % self.docs.len()),
+            // A closed panel stays closed.
             43 => {
-                if let Some(p) = self.root.clone() {
+                if let Some(p) = self.root.clone().filter(|_| chrome::panel_open()) {
                     self.folder(p)
                 }
             }
@@ -2342,11 +2342,16 @@ impl App {
                         self.command(3, 0)
                     }
                 } else {
-                    let side = chrome::panel_width();
-                    UI.with(|u| {
-                        let mut u = u.borrow_mut();
-                        u.side = if u.side == 0 { side } else { 0 }
-                    });
+                    let open = !chrome::panel_open();
+                    let side = if open { chrome::panel_width() } else { 0 };
+                    if !open && self.prompt.mode == prompt::FILTER {
+                        self.close_prompt()
+                    }
+                    // The hidden list would keep the keyboard.
+                    if !open && GetFocus() == self.file_list() {
+                        SetFocus(self.d().h);
+                    }
+                    UI.with(|u| u.borrow_mut().side = side);
                     self.layout()
                 }
             }

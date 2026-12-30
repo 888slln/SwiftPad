@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1
 
 - The folder panel has a button to close it. The folder button in the toolbar opens it again.
 - F5 no longer opens the folder panel after you closed it.

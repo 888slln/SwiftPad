@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.2
 
 - The folder panel stays closed after a restart if you closed it.
 - A slow or busy disk no longer holds up replacing.

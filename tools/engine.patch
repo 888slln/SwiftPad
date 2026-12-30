@@ -782,6 +782,21 @@ index d995dec..e5cec85 100644
  	int nextExtendedStyle;
  	std::vector<LineMarker> markers;
  	int largestMarkerHeight;
+diff --git a/win32/PlatWin.cxx b/win32/PlatWin.cxx
+index 7fb750d..8902ea9 100644
+--- a/win32/PlatWin.cxx
++++ b/win32/PlatWin.cxx
+@@ -237,7 +237,9 @@ constexpr BITMAPV5HEADER BitMapHeader(int width, int height) noexcept {
+ }
+ 
+ HBITMAP BitMapSection(HDC hdc, int width, int height, DWORD **pixels) noexcept {
+-	const BITMAPV5HEADER bi = BitMapHeader(width, height);
++	BITMAPV5HEADER bi = BitMapHeader(width, height);
++	// Without the colour profile of the longer header, this is 15 times faster.
++	bi.bV5Size = sizeof(BITMAPINFOHEADER);
+ 	void *image = nullptr;
+ 	HBITMAP hbm = ::CreateDIBSection(hdc, reinterpret_cast<const BITMAPINFO *>(&bi), DIB_RGB_COLORS, &image, {}, 0);
+ 	if (pixels) {
 diff --git a/win32/Pool.cxx b/win32/Pool.cxx
 new file mode 100644
 index 0000000..3338173

@@ -140,9 +140,9 @@ cd SwiftPad
 
 See [building and testing](docs/building.md) for more.
 
-## Code signing policy
+## Privacy
 
-SwiftPad is applying for free code signing by SignPath.io with a certificate from SignPath Foundation. Releases aren't signed yet. The [code signing policy](docs/code-signing.md) covers what will be signed, who approves it, and privacy.
+SwiftPad has no telemetry, accounts or update checks. Settings, sessions and remembered tabs stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Notepad++ plugins are separate software and may behave differently.
 
 ## License
 

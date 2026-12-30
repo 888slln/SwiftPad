@@ -49,18 +49,25 @@ See every matching file and its count before anything changes. SwiftPad keeps en
 
 <p align="center"><img src="docs/images/replace-in-files.png" alt="Replace in files listing matching files in the light theme"></p>
 
+### See what changed between two files
+
+Press F8 to put two files side by side. The same lines stay next to each other, changed words are marked, and F7 takes you from one difference to the next. You can edit both sides while you compare.
+
+<p align="center"><img src="docs/images/compare.png" alt="Two versions of a file side by side with their differences highlighted"></p>
+
 ### Everything else
 
 | Area | What you get |
 |---|---|
 | **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
-| **Finding** | Find and replace with regular expressions, count and mark all, find in files, filter files by name |
+| **Finding** | Find and replace with regular expressions, in one file or a whole folder. Count and mark all, filter files by name |
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
+| **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
-| **Look** | Dark and light themes, document map, full screen, zoom, printing |
+| **Look** | Dark and light themes, sharp text on every monitor, document map, full screen, zoom, printing |
 
 See the [guide](docs/guide.md) for details.
 
@@ -123,7 +130,7 @@ Notepad++ is mature and has more features. SwiftPad is new and focuses on speed 
 
 - A plugin library. SwiftPad can run a few simple Notepad++ plugins, but most won't work.
 - Saved macros, a shortcut editor and custom languages.
-- Project workspaces, and regular expressions when searching folders.
+- Project workspaces.
 - Text encodings other than UTF-8, UTF-16 and your PC's ANSI code page.
 
 This is an early release, so keep backups of important files.

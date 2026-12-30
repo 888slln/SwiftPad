@@ -19,13 +19,13 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` runs thirteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
+`tests/run.ps1` runs seventeen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
 ```
 
-The test for the setup program isn't part of these, because installing changes your registry. `.\tests\run.ps1 'setup.ps1'` only opens it and cancels. Adding `-Full` installs SwiftPad and removes it again, so use a spare PC or a virtual machine for that.
+The test for the setup program isn't part of these, because installing changes your registry. `.\tests\run.ps1 'setup.ps1'` only opens it and cancels. Adding `-Full` installs SwiftPad and removes it again, so use a spare PC or a virtual machine for that. `.\tests\monitor.ps1` changes the scale of the display, but only on a build server.
 
 Three unit tests are skipped by default. Two need the Microsoft Print to PDF printer and the other needs a Notepad++ plugin in `target/npp`.
 
@@ -38,6 +38,9 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 | `src/edit.rs`, `src/column.rs` | Text commands and the column editor |
 | `src/scan.rs` | Fast text search |
 | `src/find.rs`, `src/replace.rs` | Folder search and replace |
+| `src/pattern.rs` | Regular expressions for folders |
+| `src/compare.rs`, `src/diff.rs` | Two files side by side, and what differs between them |
+| `src/tidy.rs` | JSON and XML |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
@@ -60,6 +63,7 @@ Three unit tests are skipped by default. Two need the Microsoft Print to PDF pri
 - Hidden tabs keep no drawing data.
 - C++ objects share the memory pool of the main program.
 - Drag and drop gets ready just after the window opens, not before.
+- Notes between lines can fill the whole row with a colour and have any number of rows. Comparing files uses that.
 
 `tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
 

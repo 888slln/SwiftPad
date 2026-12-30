@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0
+
+- Compare two files side by side with F8. The same lines stay next to each other, changed words are marked, and F7 goes to the next difference. Tools > Compare with the saved version shows what you've changed since you last saved.
+- Tidy, minify and check JSON and XML from the Tools menu. A mistake is explained right under its line.
+- Find in files can ignore case, match whole words and use regular expressions. It lists the matching lines, and also searches UTF-16 and ANSI files.
+- Text stays sharp when you move the window to a monitor with a different display scale.
+- The contents of the window follow while you drag its edge.
+- Fixed regular expressions in the Find bar that sometimes missed a match or found the wrong text.
+
 ## 0.6.2
 
 - Writes far less to your disk. Unsaved text used to be stored in full about every two seconds while you typed. Now SwiftPad stores longer text once and then only what changed. Typing in a 7 MiB file for 19 seconds wrote 7 MiB instead of 63.

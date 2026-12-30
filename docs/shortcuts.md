@@ -32,6 +32,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Ctrl+U, Ctrl+Shift+U | Lowercase or uppercase |
 | Ctrl+Shift+D | Select the next occurrence |
 | Ctrl+Space | Suggest words |
+| Ctrl+Shift+J | Tidy JSON or XML |
 
 ## Finding things
 
@@ -48,6 +49,13 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Ctrl+B | Go to the matching bracket |
 | Ctrl+F2 | Toggle a bookmark |
 | F2, Shift+F2 | Next or previous bookmark |
+
+## Comparing files
+
+| Keys | Action |
+|---|---|
+| F8 | Compare two files, or stop comparing |
+| F7, Shift+F7 | Next or previous difference |
 
 ## View and macros
 

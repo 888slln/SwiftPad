@@ -10,6 +10,8 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
 - [Editing](#editing)
+- [Compare two files](#compare-two-files)
+- [JSON and XML](#json-and-xml)
 - [Replace in files](#replace-in-files)
 - [Large files](#large-files)
 - [Remembered tabs](#remembered-tabs)
@@ -34,7 +36,7 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 - **Open:** Ctrl+O opens files and Ctrl+Shift+O opens a folder. You can also drop either onto the window.
 - **Folder panel:** double-click a file or folder to open it. Ctrl+P filters the list by name, and Enter opens the first match. F5 refreshes it.
 - **Find:** Ctrl+F searches the open file and Ctrl+H adds Replace. **Aa** matches case, **W** matches whole words and **.\*** uses regular expressions. F3 and Shift+F3 move between matches, and go on from the other end of the file after the last one. Ctrl+F3 finds the selected word. Replace all stops if a match is empty.
-- **Find in files:** Ctrl+Shift+F searches the open folder and its subfolders for exact, case-sensitive text in UTF-8 files. Click **Scan**, then double-click a result to open it. F5 stops the search or returns to the folder. Files that can't be read and symbolic links are skipped.
+- **Find in files:** Ctrl+Shift+F searches the open folder and its subfolders, with the same **Aa**, **W** and **.\*** choices as Find. The matching lines are listed under each file. Double-click one to go to it. F5 stops the search or returns to the folder. Binary files, symbolic links and `.git`, `.hg`, `.svn` and `.jj` folders are skipped. The list shows up to 100 lines of a file and 20,000 rows in total, but every match is counted.
 - **Go to:** Ctrl+G goes to a line. Ctrl+F2 sets a bookmark, and F2 goes to the next one.
 - **Fold code:** click the margin or use the View menu.
 - **Tabs:** Ctrl+Tab goes to the next tab. Ctrl+W closes the current one.
@@ -55,6 +57,27 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 - **Printing:** File > Print chooses the printer, number of copies, and whole file or selection.
 
 SwiftPad highlights 33 languages. It picks one from the file name, or you can choose it from the Language menu.
+
+## Compare two files
+
+Open both files and press F8. With more than two tabs, SwiftPad asks which one to compare with. You can also right-click a tab and choose Compare with.
+
+- The same lines stay next to each other, and empty rows fill the gaps. Lines that are only on the left are red, lines that are only on the right are green, and lines that changed are purple with the different words marked.
+- F7 and Shift+F7 go to the next and previous difference. The strip on the right shows where they are. Click it to go there.
+- Both sides scroll and zoom together. You can edit either one, and the comparison updates when you pause typing.
+- Different line endings don't count as a difference. Tools > Ignore spaces when comparing leaves out spaces and tabs too.
+- Tools > Compare with the saved version shows what you've changed since you last saved.
+- Other tabs still work normally. Go back to either file to see the comparison again, and press F8 to end it.
+
+Files that are shown a page at a time, or are larger than 64 MiB, can't be compared.
+
+## JSON and XML
+
+The Tools menu can tidy a file with one item per line (Ctrl+Shift+J), minify it, or only check it. If there's a mistake, SwiftPad goes to it, says what's wrong under the line, and leaves the text as it was.
+
+- Values and their order never change. In XML, neither does text that is mixed with tags. Comments stay too, except when you minify.
+- With something selected, only that part changes.
+- Undo brings back the old layout in one step.
 
 ## Replace in files
 
@@ -98,7 +121,7 @@ Remembered text isn't a replacement for saving. Save anything important to a fil
 
 This is an early release, so keep backups of important files.
 
-- **Not included yet:** saved macros, custom languages, a shortcut editor, project workspaces, and regular expressions when searching folders.
+- **Not included yet:** saved macros, custom languages, a shortcut editor and project workspaces.
 - **Encodings:** UTF-8, UTF-16 with a byte order mark, and your PC's ANSI code page. ANSI files of 8 MiB or more show accented letters as codes. SwiftPad won't save as ANSI if that would lose a character.
 - **Binary files:** don't edit these in SwiftPad.
 - **Links:** saving can break hard links and reset some file properties. SwiftPad doesn't save through symbolic links. Open the original file instead.

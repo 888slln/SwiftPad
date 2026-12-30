@@ -9,7 +9,10 @@ public class Monitor{
  [DllImport("user32.dll")]static extern int DisplayConfigGetDeviceInfo(int[] v);
  [DllImport("user32.dll")]static extern int DisplayConfigSetDeviceInfo(int[] v);
  [DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);
- [DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);
+ [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,[Out]int[] r);
+ [DllImport("user32.dll")]static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+ // In real pixels. Otherwise Windows converts them to the scale that this script started with.
+ public static int[] Box(IntPtr h){var r=new int[4];var old=SetThreadDpiAwarenessContext((IntPtr)(-4));GetWindowRect(h,r);SetThreadDpiAwarenessContext(old);return r;}
  static int[] Ask(int type,int length){int p,m;GetDisplayConfigBufferSizes(2,out p,out m);var a=new byte[72*Math.Max(p,1)];var b=new byte[64*Math.Max(m,1)];if(QueryDisplayConfig(2,ref p,a,ref m,b,IntPtr.Zero)!=0||p==0)return null;
   var v=new int[length];v[0]=type;v[1]=length*4;for(int i=0;i<3;i++)v[2+i]=BitConverter.ToInt32(a,i*4);return v;}
  // The lowest, current and highest step, counted from the recommended scale.
@@ -27,7 +30,7 @@ if(!$env:CI -or $steps[2] -le $steps[1]){exit 0}
 $p=Start-Process $swift -ArgumentList 'src/io.rs' -PassThru
 try{
  Start-Sleep -Milliseconds 700;$h=[Probe]::Opened($p.Id);$e=[Probe]::Children($h,'Scintilla')[0]
- function Get-Look{$a=New-Object int[] 4;$b=New-Object int[] 4;[void][Monitor]::GetWindowRect($h,$a);[void][Monitor]::GetWindowRect($e,$b)
+ function Get-Look{$a=[Monitor]::Box($h);$b=[Monitor]::Box($e)
   [pscustomobject]@{Dpi=[Monitor]::GetDpiForWindow($h);Line=[Probe]::S($e,2279);Top=$b[1]-$a[1];Wide=$a[2]-$a[0]}}
  function Set-Step($n){$old=[Monitor]::GetDpiForWindow($h);"set: $([Monitor]::Set($n))";foreach($i in 1..50){Start-Sleep -Milliseconds 100;if([Monitor]::GetDpiForWindow($h) -ne $old){break}};Start-Sleep -Milliseconds 700}
  $one=Get-Look;"$one"

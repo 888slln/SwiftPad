@@ -46,7 +46,7 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 Ctrl+F finds, Ctrl+H replaces and Ctrl+Shift+F searches the open folder. They share one popup that stays open while you work. Drag it by any empty part. It moves out of the way if it would cover a match.
 
 - **Matches:** they light up in the text as you type, and the field shows how many there are. Enter goes to the next one and Shift+Enter to the previous one. F3 and Shift+F3 do the same after you close the popup, and Ctrl+F3 finds the selected word.
-- **Replace:** changes the current match and goes to the next one. Before that, you see what it will become under the options. Replace all changes the whole file in one undo step. All tabs does it in every open tab, after showing you how many matches each one has.
+- **Replace:** changes the current match and goes to the next one. With a regular expression or Keep capitals, you see what it will become under the options first. Replace all changes the whole file in one undo step. All tabs does it in every open tab, after showing you how many matches each one has.
 - **Only in selection:** searches just the text you selected. It's switched on for you if you select several lines before you open the popup.
 - **Keep capitals:** if you replace *one* with *two*, One becomes Two and ONE becomes TWO.
 - **Use \n and \t:** type `\n` for a line break, `\t` for a tab and `\x41` or `\u00e9` for any other character.

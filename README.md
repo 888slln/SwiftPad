@@ -45,7 +45,7 @@ Press Alt+C, then type some text or let SwiftPad count for you.
 
 ### See a replacement before you make it
 
-Matches light up while you type, and SwiftPad shows what the next one will become. Replace in the selection, the file or every open tab, keep capitals as they were, or select all matches and type in all of them at once.
+Matches light up while you type. With a regular expression, SwiftPad shows what the next one will become. Replace in the selection, the file or every open tab, keep capitals as they were, or select all matches and type in all of them at once.
 
 <p align="center"><img src="docs/images/find-and-replace.png" alt="The find and replace popup turning dates around with a regular expression"></p>
 

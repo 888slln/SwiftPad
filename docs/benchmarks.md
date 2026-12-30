@@ -127,6 +127,7 @@ Each comparison ran two SwiftPad versions side by side in its own session. Compa
 | 0.6 → 0.6.1 | 50.1 → 38.1 ms | 151.6 → 118.4 ms | 48.9 → 38.1 ms |
 | 0.6.1 → 0.6.2 | 25.2 → 25.0 ms | 106.7 → 106.3 ms | 37.4 → 37.1 ms |
 | 0.6.2 → 0.7.0 | 24.7 → 24.8 ms | 108.3 → 108.7 ms | 29.1 → 29.1 ms |
+| 0.7.0 → 0.8.0 | 26.2 → 26.1 ms | 122.0 → 110.1 ms | 38.7 → 38.4 ms |
 
 ## Run them yourself
 

@@ -1,6 +1,6 @@
 [package]
 name = "SwiftPad"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 description = "A fast, compact text and code editor for Windows"
 repository = "https://github.com/888slln/SwiftPad"

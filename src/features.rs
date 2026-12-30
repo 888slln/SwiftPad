@@ -19,6 +19,11 @@ struct Notice {
     line: isize,
     levels: [i32; 2],
     margin: i32,
+    list: i32,
+    at: [i32; 2],
+    token: i32,
+    rows: isize,
+    updated: i32,
 }
 #[derive(Default)]
 struct Tape {
@@ -51,9 +56,13 @@ pub unsafe fn notify(h: HWND, p: isize) {
         // Text was inserted or deleted.
         2008 if n.kind & 3 != 0 => {
             outline::edited();
+            tidy::changed(n.h);
+            compare::edited(n.h);
             session::edited(n.h, n.kind & 1 != 0, n.position as _, n.length as _)
         }
         2001 => edit::typed(n.h, n.ch as u32),
+        2007 => compare::scrolled(n.h, n.updated),
+        2018 => compare::zoomed(n.h),
         2010 if n.margin == 1 => {
             let line = send(n.h, 2166, n.position as _, 0) as usize;
             let set = send(n.h, 2046, line, 0) & 1 != 0;
@@ -127,6 +136,11 @@ impl App {
         d.get(2079);
     }
     pub unsafe fn split(&mut self) {
+        let compared = self.comparing();
+        self.end_compare(None);
+        if compared {
+            return;
+        }
         if self.panes.is_some() {
             self.panes = None;
             self.select(self.i);

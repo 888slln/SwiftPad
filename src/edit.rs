@@ -163,6 +163,10 @@ pub fn indent_style(text: &[u8]) -> Option<bool> {
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
 }
+/// The editor reads a regular expression up to a zero, whatever length it's told.
+fn ended(q: &[u8]) -> Vec<u8> {
+    [q, &[0]].concat()
+}
 impl Doc {
     pub unsafe fn slice(&self, a: usize, b: usize) -> Vec<u8> {
         if b <= a {
@@ -174,17 +178,17 @@ impl Doc {
         }
         std::slice::from_raw_parts(p, b - a).to_vec()
     }
-    unsafe fn range(&self) -> (usize, usize) {
+    pub unsafe fn range(&self) -> (usize, usize) {
         (self.get(2143), self.get(2145))
     }
-    unsafe fn put(&self, a: usize, b: usize, s: &str) {
+    pub unsafe fn put(&self, a: usize, b: usize, s: &str) {
         self.put_bytes(a, b, s.as_bytes())
     }
     unsafe fn put_bytes(&self, a: usize, b: usize, s: &[u8]) {
         self.s(2686, a, b as _);
         self.s(2194, s.len(), s.as_ptr() as _);
     }
-    unsafe fn fixed(&self) -> bool {
+    pub unsafe fn fixed(&self) -> bool {
         if self.page.is_some() || self.get(2140) != 0 {
             note("This document is read-only");
             return true;
@@ -252,9 +256,10 @@ impl Doc {
                 false
             });
         } else {
+            let q = ended(q);
             self.s(2198, flags, 0);
             self.s(2686, from, to as _);
-            let a = self.s(2197, q.len(), q.as_ptr() as _);
+            let a = self.s(2197, q.len() - 1, q.as_ptr() as _);
             hit = (a >= 0).then(|| (a as usize, self.get(2193)));
         }
         if let Some((a, b)) = hit {
@@ -344,11 +349,12 @@ impl Doc {
         to: usize,
         mut f: impl FnMut(usize, usize) -> bool,
     ) {
+        let q = ended(q);
         self.s(2198, flags, 0);
         let mut pos = from;
         while pos < to {
             self.s(2686, pos, to as _);
-            let a = self.s(2197, q.len(), q.as_ptr() as _);
+            let a = self.s(2197, q.len() - 1, q.as_ptr() as _);
             if a < 0 {
                 break;
             }

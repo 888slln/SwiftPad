@@ -37,10 +37,22 @@ index 3f10294..caa0ff6 100644
  			uint8_t type;
  			while ((type = eolTable[ch]) == 0 && ptr < end) {
 diff --git a/src/EditView.cxx b/src/EditView.cxx
-index 4efede1..8b83d04 100644
+index 4efede1..298ffbd 100644
 --- a/src/EditView.cxx
 +++ b/src/EditView.cxx
-@@ -2753,7 +2753,7 @@ Sci::Position EditView::FormatRange(bool draw, CharacterRangeFull chrg, Rectangl
+@@ -1396,7 +1396,10 @@ void EditView::DrawAnnotation(Surface *surface, const EditModel &model, const Vi
+ 	const StyledText stAnnotation = model.pdoc->AnnotationStyledText(line);
+ 	if (stAnnotation.text && ValidStyledText(vsDraw, vsDraw.annotationStyleOffset, stAnnotation)) {
+ 		if (FlagSet(phase, DrawPhase::back)) {
+-			surface->FillRectangleAligned(rcSegment, Fill(vsDraw.styles[0].back));
++			// Rows without a box are filled with the colour of their own style.
++			const size_t styleRow = AnnotationBoxedOrIndented(vsDraw.annotationVisible) ? 0 :
++				vsDraw.annotationStyleOffset + stAnnotation.StyleAt(0);
++			surface->FillRectangleAligned(rcSegment, Fill(vsDraw.styles[styleRow].back));
+ 		}
+ 		rcSegment.left = static_cast<XYPOSITION>(xOrigin);
+ 		if (model.trackLineWidth || AnnotationBoxedOrIndented(vsDraw.annotationVisible)) {
+@@ -2753,7 +2756,7 @@ Sci::Position EditView::FormatRange(bool draw, CharacterRangeFull chrg, Rectangl
  	}
  	// White background for the line numbers if PrintOption::ScreenColours isn't used
  	if (colourMode != PrintOption::ScreenColours) {
@@ -212,6 +224,28 @@ index 4afe2ba..7ac372c 100644
  	void AssignCmdKey(Scintilla::Keys key, Scintilla::KeyMod modifiers, Scintilla::Message msg);
  	Scintilla::Message Find(Scintilla::Keys key, Scintilla::KeyMod modifiers) const;	// 0 returned on failure
  	const std::map<KeyModifiers, Scintilla::Message> &GetKeyMap() const noexcept;
+diff --git a/src/PerLine.cxx b/src/PerLine.cxx
+index 9f56845..172c6c9 100644
+--- a/src/PerLine.cxx
++++ b/src/PerLine.cxx
+@@ -340,7 +340,7 @@ Sci::Line LineState::GetMaxLineState() const noexcept {
+ 
+ struct AnnotationHeader {
+ 	short style;	// Style IndividualStyles implies array of styles
+-	short lines;
++	int lines;
+ 	int length;
+ };
+ 
+@@ -426,7 +426,7 @@ void LineAnnotation::SetText(Sci::Line line, const char *text) {
+ 		AnnotationHeader *pah = reinterpret_cast<AnnotationHeader *>(pa);
+ 		pah->style = static_cast<short>(style);
+ 		pah->length = static_cast<int>(strlen(text));
+-		pah->lines = static_cast<short>(NumberLines(text));
++		pah->lines = static_cast<int>(NumberLines(text));
+ 		memcpy(pa+sizeof(AnnotationHeader), text, pah->length);
+ 	} else {
+ 		if (annotations.Length() && (line >= 0) && (line < annotations.Length()) && annotations[line]) {
 diff --git a/src/PositionCache.cxx b/src/PositionCache.cxx
 index 409c785..ba4b208 100644
 --- a/src/PositionCache.cxx

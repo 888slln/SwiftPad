@@ -1,6 +1,11 @@
+//! Find in files. Several files are searched at once, a piece at a time, so the size
+//! of a file doesn't matter.
 use super::*;
+use pattern::{Pattern, Room};
 use scan::Needle;
 use std::{
+    borrow::Cow,
+    cell::RefCell,
     ffi::OsStr,
     fs::{self, File},
     io::{self, Read},
@@ -12,39 +17,406 @@ use std::{
 };
 pub type Stop = Arc<AtomicBool>;
 
-// Search exact UTF-8 bytes with overlap for matches spanning read buffers.
-fn first(
-    f: &mut impl Read,
-    needle: &Needle,
-    stop: &AtomicBool,
-    buf: &mut [u8],
-) -> io::Result<Option<u64>> {
-    let mut base = 0;
-    let mut keep = 0;
-    while !stop.load(Ordering::Relaxed) {
-        let n = f.read(&mut buf[keep..])?;
-        if n == 0 {
-            break;
+/// Files are read in pieces of this size, or larger ones when a line is longer.
+const PIECE: usize = 256 * 1024;
+const LONGEST: usize = if cfg!(test) { 1 } else { 16 } * 1024 * 1024;
+/// How much of a longer line is searched again with its next piece.
+const OVERLAP: usize = 4096;
+/// Lines listed for one file and for all of them. The matches are counted further.
+const LINES: usize = 100;
+const ROWS: usize = 20_000;
+
+#[derive(Clone, Default)]
+pub struct Query {
+    pub find: String,
+    pub case: bool,
+    pub word: bool,
+    pub regex: bool,
+}
+/// Looks for the same text again and again.
+pub struct Finder {
+    query: Query,
+    needle: Option<Needle>,
+    pattern: Option<Pattern>,
+}
+/// Whether a match starts and ends where a word does, as the editor sees it.
+fn whole(text: &str, a: usize, b: usize) -> bool {
+    let kind = |c: Option<char>| match c.unwrap_or(' ') {
+        c if c.is_alphanumeric() || c == '_' => 2,
+        c if c <= ' ' || c.is_whitespace() => 1,
+        _ => 3,
+    };
+    let edge = |inside, outside| kind(inside) > 1 && kind(inside) != kind(outside);
+    let within = &text[a..b];
+    edge(within.chars().next(), text[..a].chars().next_back())
+        && edge(within.chars().next_back(), text[b..].chars().next())
+}
+impl Finder {
+    /// The error says what is wrong with a regular expression.
+    pub fn new(query: &Query) -> Result<Self, String> {
+        let q = query.clone();
+        let (mut needle, mut pattern) = (None, None);
+        if q.regex {
+            pattern = Some(Pattern::new(&q.find, q.case)?);
+        } else {
+            needle = Needle::new(q.find.as_bytes(), q.case, q.word);
         }
-        let total = keep + n;
-        if let Some(pos) = needle.find(&buf[..total], 0) {
-            return Ok(Some(base + pos as u64));
-        }
-        keep = (needle.len() - 1).min(total);
-        base += (total - keep) as u64;
-        buf.copy_within(total - keep..total, 0);
+        Ok(Self {
+            query: q,
+            needle,
+            pattern,
+        })
     }
-    Ok(None)
+    /// Visit every match from left to right without overlap, until `f` returns false.
+    /// `text` has to start and end at the edge of a line.
+    pub fn each(&self, text: &str, room: &mut Room, mut f: impl FnMut(usize, usize) -> bool) {
+        if let Some(p) = &self.pattern {
+            p.each(text, room, |a, b| {
+                self.query.word && !whole(text, a, b) || f(a, b)
+            });
+        } else if let Some(n) = &self.needle {
+            let f = RefCell::new(f);
+            n.each(
+                text.as_bytes(),
+                |a| f.borrow_mut()(a, a + n.len()),
+                |x, y| self.letters(&text[x..y], |a, b| f.borrow_mut()(x + a, x + b)),
+            );
+        } else {
+            self.letters(text, f);
+        }
+    }
+    /// The same letter by letter, for any language. False when `f` returned false.
+    fn letters(&self, text: &str, mut f: impl FnMut(usize, usize) -> bool) -> bool {
+        let q = &self.query;
+        let Some(first) = q.find.chars().next() else {
+            return true;
+        };
+        let same = |a: char, b: char| a == b || !q.case && a.to_lowercase().eq(b.to_lowercase());
+        let length = |at: usize| -> Option<usize> {
+            let mut rest = text[at..].chars();
+            let mut n = 0;
+            for want in q.find.chars() {
+                n += rest.next().filter(|&c| same(c, want))?.len_utf8()
+            }
+            Some(n)
+        };
+        let mut next = 0;
+        for (i, c) in text.char_indices() {
+            if i < next || !same(c, first) {
+                continue;
+            }
+            let Some(n) = length(i) else { continue };
+            if !q.word || whole(text, i, i + n) {
+                if !f(i, i + n) {
+                    return false;
+                }
+                next = i + n
+            }
+        }
+        true
+    }
+}
+/// Where a match is.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hit {
+    /// The offset on the disk, for files that open a page at a time.
+    pub at: u64,
+    /// The line, counted from 0, and the bytes before the match in it.
+    pub line: usize,
+    pub col: usize,
+    pub len: usize,
+}
+/// Follows the line numbers from match to match.
+#[derive(Default)]
+pub struct Lines {
+    line: usize,
+    start: usize,
+    at: usize,
+}
+impl Lines {
+    /// Go on to `at` and return the line there and where it starts.
+    pub fn reach(&mut self, text: &str, at: usize) -> (usize, usize) {
+        let part = &text.as_bytes()[self.at..at];
+        let n = scan::breaks(part);
+        if n > 0 {
+            self.line += n;
+            let last = part.iter().rposition(|b| matches!(b, b'\n' | b'\r'));
+            self.start = self.at + last.map_or(0, |i| i + 1);
+        }
+        self.at = at;
+        (self.line, self.start)
+    }
+}
+/// Whole lines of a file.
+struct Piece<'a> {
+    text: &'a str,
+    enc: Encoding,
+    /// Where it starts on the disk.
+    start: u64,
+    /// Matches from here on come again with the next piece.
+    until: usize,
+    last: bool,
+}
+impl Piece<'_> {
+    /// How many bytes the first part of the text takes on the disk.
+    fn disk(&self, at: usize) -> u64 {
+        let text = &self.text[..at];
+        let n = match self.enc {
+            Encoding::Le | Encoding::Be => text.encode_utf16().count() * 2,
+            Encoding::Ansi => to_ansi(text).map_or(at, |v| v.len()),
+            Encoding::Raw => text.chars().count(),
+            _ => at,
+        };
+        self.start + n as u64
+    }
+}
+/// The text of some bytes, and the encoding if that is found out only now.
+fn decode(b: &[u8], enc: Encoding) -> (Cow<'_, str>, Encoding) {
+    let wide = |unit: fn([u8; 2]) -> u16| {
+        let units = b.chunks_exact(2).map(|v| unit([v[0], v[1]]));
+        char::decode_utf16(units)
+            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect::<String>()
+            .into()
+    };
+    match enc {
+        Encoding::Le => return (wide(u16::from_le_bytes), enc),
+        Encoding::Be => return (wide(u16::from_be_bytes), enc),
+        _ => {}
+    }
+    if let Ok(s) = std::str::from_utf8(b) {
+        return (s.into(), enc);
+    }
+    match from_ansi(b) {
+        Some(s) => (s.into(), Encoding::Ansi),
+        None => (b.iter().map(|&b| b as char).collect(), Encoding::Raw),
+    }
+}
+/// The end of the last whole line.
+fn cut(b: &[u8], enc: Encoding) -> Option<usize> {
+    let wide: Option<fn([u8; 2]) -> u16> = match enc {
+        Encoding::Le => Some(u16::from_le_bytes),
+        Encoding::Be => Some(u16::from_be_bytes),
+        _ => None,
+    };
+    if let Some(unit) = wide {
+        let mut units = b.chunks_exact(2).map(|v| unit([v[0], v[1]]));
+        return units.rposition(|u| u == 10).map(|i| i * 2 + 2);
+    }
+    b.iter()
+        .rposition(|&b| b == b'\n')
+        .map(|i| i + 1)
+        .or_else(|| {
+            // Old Mac line ends. The last one could be half of a Windows one.
+            let before = b.len().checked_sub(1)?;
+            b[..before].iter().rposition(|&b| b == b'\r').map(|i| i + 1)
+        })
+}
+/// The nearest place at or before `at` that isn't in the middle of a character.
+fn between(b: &[u8], mut at: usize, enc: Encoding) -> usize {
+    if matches!(enc, Encoding::Le | Encoding::Be) {
+        at &= !1;
+        let high = at + if enc == Encoding::Le { 1 } else { 0 };
+        if at >= 2 && b.get(high).is_some_and(|b| (0xdc..0xe0).contains(b)) {
+            at -= 2;
+        }
+        return at;
+    }
+    for back in 0..4.min(at) {
+        if b.get(at - back).is_none_or(|b| b & 0xc0 != 0x80) {
+            return at - back;
+        }
+    }
+    at
+}
+/// Read a text file piece by piece. False for a binary file or when it was stopped.
+fn pieces(
+    f: &mut impl Read,
+    buf: &mut Vec<u8>,
+    stop: &AtomicBool,
+    mut visit: impl FnMut(&Piece),
+) -> io::Result<bool> {
+    buf.resize(PIECE, 0);
+    let (mut have, mut start) = (0, 0);
+    let mut enc = None;
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            return Ok(false);
+        }
+        let n = f.read(&mut buf[have..])?;
+        let last = n == 0;
+        if enc.is_none() {
+            if !last && have + n < 3 {
+                have += n;
+                continue;
+            }
+            let (kind, mark) = match &buf[..have + n] {
+                [0xef, 0xbb, 0xbf, ..] => (Encoding::Bom, 3),
+                [0xff, 0xfe, ..] => (Encoding::Le, 2),
+                [0xfe, 0xff, ..] => (Encoding::Be, 2),
+                _ => (Encoding::Utf8, 0),
+            };
+            enc = Some(kind);
+            buf.copy_within(mark..have + n, 0);
+            start = mark as u64;
+            have = have + n - mark;
+            if !matches!(kind, Encoding::Le | Encoding::Be) && buf[..have].contains(&0) {
+                return Ok(false);
+            }
+        } else {
+            let new = &buf[have..have + n];
+            if !matches!(enc, Some(Encoding::Le | Encoding::Be)) && new.contains(&0) {
+                return Ok(false);
+            }
+            have += n;
+        }
+        let enc = enc.unwrap_or(Encoding::Utf8);
+        let data = &buf[..have];
+        let (end, until) = match cut(data, enc) {
+            _ if last => (have, have),
+            Some(n) => (n, n),
+            None if have < buf.len() => continue,
+            None if have < LONGEST => {
+                buf.resize(have * 2, 0);
+                continue;
+            }
+            // No end of this line in sight, so take it in parts.
+            None => {
+                let end = between(data, have, enc);
+                (end, between(data, end - OVERLAP, enc))
+            }
+        };
+        let (text, enc) = decode(&data[..end], enc);
+        let piece = Piece {
+            until: if until == end {
+                text.len()
+            } else {
+                decode(&data[..until], enc).0.len()
+            },
+            text: &text,
+            enc,
+            start,
+            last,
+        };
+        visit(&piece);
+        if last {
+            return Ok(true);
+        }
+        buf.copy_within(until..have, 0);
+        have -= until;
+        start += until as u64;
+    }
+}
+/// One line for the list, and which part of it matched.
+fn snippet(text: &str, start: usize, a: usize, b: usize) -> (String, (usize, usize)) {
+    let bytes = text.as_bytes();
+    let near = |mut i: usize| {
+        while !text.is_char_boundary(i) {
+            i -= 1
+        }
+        i
+    };
+    let most = near((a + 240).min(text.len()));
+    let end = scan::line_end(&bytes[a..most]).map_or(most, |i| a + i);
+    let mut from = near(start.max(a.saturating_sub(400)));
+    from += text[from..a].len() - text[from..a].trim_start().len();
+    let mut out = String::new();
+    // The match has to be in view, so leave out some of a long start.
+    if a - from > 36 {
+        from = near(a - 24);
+        out.push('\u{2026}');
+    }
+    let at = out.len() + a - from;
+    let shown = |c: char| if c.is_control() { ' ' } else { c };
+    out.extend(text[from..end].trim_end().chars().map(shown));
+    let n = out.len();
+    (out, (at.min(n), (at + b - a).min(n)))
+}
+/// What one thread keeps from file to file.
+#[derive(Default)]
+pub struct Kit {
+    buf: Vec<u8>,
+    pub room: Room,
+}
+/// The file and its lines with a match, or None when there are none.
+fn look(
+    f: &mut impl Read,
+    long: bool,
+    finder: &Finder,
+    stop: &AtomicBool,
+    listed: &AtomicUsize,
+    kit: &mut Kit,
+) -> io::Result<Option<Vec<Entry>>> {
+    let mut rows = vec![Entry::default()];
+    let mut line = 0;
+    let Kit { buf, room } = kit;
+    let text = pieces(f, buf, stop, |piece| {
+        let mut lines = Lines {
+            line,
+            ..Default::default()
+        };
+        let text = piece.text;
+        finder.each(text, room, |a, b| {
+            if a >= piece.until && !piece.last {
+                return false;
+            }
+            rows[0].count += 1;
+            if rows.len() > LINES {
+                return !stop.load(Ordering::Relaxed);
+            }
+            let (line, start) = lines.reach(text, a);
+            let one = piece.enc == Encoding::Raw;
+            let size = |x: usize, y: usize| {
+                if one {
+                    text[x..y].chars().count()
+                } else {
+                    y - x
+                }
+            };
+            let hit = Hit {
+                at: if long { piece.disk(a) } else { 0 },
+                line,
+                col: size(start, a),
+                len: size(a, b),
+            };
+            if rows[0].found.is_none() {
+                rows[0].found = Some(Box::new((hit, (0, 0))));
+            } else if rows
+                .last()
+                .and_then(|r| r.hit())
+                .is_some_and(|h| h.line == line)
+            {
+                return true;
+            }
+            if listed.fetch_add(1, Ordering::Relaxed) < ROWS {
+                let (name, mark) = snippet(text, start, a, b);
+                rows.push(Entry {
+                    found: Some(Box::new((hit, mark))),
+                    line: true,
+                    name,
+                    ..Default::default()
+                });
+            }
+            true
+        });
+        if !piece.last && rows.len() <= LINES {
+            line = lines.reach(text, piece.until).0;
+        }
+    })?;
+    Ok((text && rows[0].count > 0).then_some(rows))
+}
+/// Version control data is of no interest here, and must never be edited.
+fn private(name: &OsStr) -> bool {
+    [".git", ".hg", ".svn", ".jj"].iter().any(|v| name == *v)
 }
 /// Look at every file below `root`, several at a time, and collect what `look`
-/// returns in order of name. `skip` leaves out folders. `missed` counts what
-/// couldn't be read. Each thread has its own buffer.
+/// returns in order of name. `missed` counts folders that couldn't be read. Each
+/// thread has its own kit.
 pub fn sweep(
     root: &Path,
     stop: &AtomicBool,
     missed: &AtomicUsize,
-    skip: impl Fn(&OsStr) -> bool,
-    look: impl Fn(&Path, &mut Vec<u8>) -> Option<Entry> + Sync,
+    look: impl Fn(&Path, &mut Kit) -> Option<Vec<Entry>> + Sync,
 ) -> io::Result<Vec<Entry>> {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
     // The files are handed out in small groups, so that a huge folder never has to be
@@ -53,7 +425,7 @@ pub fn sweep(
     let rx = Mutex::new(rx);
     let work = || {
         let mut found = vec![];
-        let mut buf = vec![];
+        let mut kit = Kit::default();
         loop {
             let next = rx.lock().unwrap().recv();
             let Ok(files) = next else { return found };
@@ -61,11 +433,11 @@ pub fn sweep(
                 if stop.load(Ordering::Relaxed) {
                     break;
                 }
-                if let Some(mut e) = look(&path, &mut buf) {
+                if let Some(mut rows) = look(&path, &mut kit) {
                     let name = path.strip_prefix(root).unwrap_or(&path);
-                    e.name = name.display().to_string();
-                    e.path = path;
-                    found.push(e);
+                    rows[0].name = name.display().to_string();
+                    rows[0].path = path;
+                    found.push(rows);
                 }
             }
         }
@@ -93,7 +465,7 @@ pub fn sweep(
                         continue;
                     }
                     if kind.is_dir() {
-                        if !skip(&e.file_name()) {
+                        if !private(&e.file_name()) {
                             dirs.push(e.path())
                         }
                     } else if kind.is_file() {
@@ -117,30 +489,27 @@ pub fn sweep(
     if stop.load(Ordering::Relaxed) {
         return Ok(vec![]);
     }
-    result.sort_unstable_by(|a, b| a.name.cmp(&b.name));
-    Ok(result)
+    result.sort_unstable_by(|a, b| a[0].name.cmp(&b[0].name));
+    Ok(result.into_iter().flatten().collect())
 }
-fn run(root: &Path, q: &str, stop: &AtomicBool) -> io::Result<Vec<Entry>> {
-    let Some(needle) = Needle::new(q.as_bytes(), true, false) else {
-        return Ok(vec![]);
-    };
-    sweep(
-        root,
-        stop,
-        &AtomicUsize::new(0),
-        |_| false,
-        |path, buf| {
-            buf.resize(256 * 1024 + q.len(), 0);
-            let offset = first(&mut File::open(path).ok()?, &needle, stop, buf).ok()??;
-            Some(Entry {
-                name: String::new(),
-                path: PathBuf::new(),
-                dir: false,
-                hit: Some((offset, q.len())),
-                count: 0,
-            })
-        },
-    )
+fn run(
+    root: &Path,
+    finder: &Finder,
+    stop: &AtomicBool,
+    missed: &AtomicUsize,
+) -> io::Result<Vec<Entry>> {
+    let listed = AtomicUsize::new(0);
+    sweep(root, stop, missed, |path, kit| {
+        let found = File::open(path).and_then(|mut f| {
+            // Only a file that opens a page at a time needs places on the disk.
+            let long = f.metadata()?.len() > LIMIT;
+            look(&mut f, long, finder, stop, &listed, kit)
+        });
+        found.unwrap_or_else(|_| {
+            missed.fetch_add(1, Ordering::Relaxed);
+            None
+        })
+    })
 }
 impl App {
     pub unsafe fn cancel_scan(&mut self) {
@@ -149,22 +518,41 @@ impl App {
         }
         self.plan = None;
     }
+    /// What the find bar says.
+    pub unsafe fn query(&self) -> Query {
+        Query {
+            find: value(self.bar[0]),
+            case: chrome::checked(self.bar[5]),
+            word: chrome::checked(self.bar[8]),
+            regex: self.mode != 505 && chrome::checked(self.bar[6]),
+        }
+    }
     pub unsafe fn scan(&mut self) {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let q = value(self.bar[0]);
-        if q.is_empty() {
+        let query = self.query();
+        if query.find.is_empty() {
+            prefs::note("Type the text to find first");
             return;
         }
+        let finder = match Finder::new(&query) {
+            Ok(f) => f,
+            Err(e) => {
+                prefs::note(e);
+                return;
+            }
+        };
         self.cancel_scan();
         let stop = Stop::default();
         self.scanning = Some(stop.clone());
+        let missed = Arc::new(AtomicUsize::new(0));
+        self.missed = missed.clone();
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
-            if tx.send(run(&root, &q, &stop)).is_ok() {
+            if tx.send(run(&root, &finder, &stop, &missed)).is_ok() {
                 PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
             }
         });
@@ -180,49 +568,230 @@ impl App {
         });
         self.layout()
     }
-    pub unsafe fn reveal(&mut self, p: &Path, pos: u64, n: usize) {
-        if self.d().path.as_deref() != Some(p) || self.d().dirty() {
+    /// Say how much a finished search found. The files are listed in the panel.
+    pub unsafe fn found(&self, files: usize, matches: usize) {
+        let s = |n| if n == 1 { "" } else { "s" };
+        let es = if matches == 1 { "" } else { "es" };
+        let missed = self.missed.load(Ordering::Relaxed);
+        let mut text = format!(
+            "{} match{es} in {} file{}",
+            group(matches),
+            group(files),
+            s(files)
+        );
+        if files == 0 {
+            text = "No matches in this folder".into();
+        }
+        if missed > 0 {
+            text += &format!(". {} item{} couldn't be read", group(missed), s(missed));
+        }
+        prefs::note(text);
+    }
+    /// Go to a match in the file that was just opened.
+    pub unsafe fn reveal(&mut self, p: &Path, hit: Hit) {
+        if self.d().path.as_deref() != Some(p) {
             return;
         }
-        if self.d().page.is_some() {
-            self.command(47, (pos / PAGE + 1) as isize);
-            if self.d().range.start > pos && pos >= PAGE {
-                self.command(47, (pos / PAGE) as isize)
-            }
+        if self.d().page.is_none() {
+            let d = self.d();
+            let last = d.get(2154).saturating_sub(1);
+            let line = hit.line.min(last);
+            let end = d.s(2136, line, 0) as usize;
+            let start = (d.s(2167, line, 0) as usize + hit.col).min(end);
+            d.s(2232, line, 0);
+            d.s(2160, start, (start + hit.len).min(end) as _);
+            d.get(2169);
+            return;
+        }
+        if self.d().dirty() {
+            return;
+        }
+        self.command(47, (hit.at / PAGE + 1) as isize);
+        if self.d().range.start > hit.at && hit.at >= PAGE {
+            self.command(47, (hit.at / PAGE) as isize)
         }
         let d = self.d();
-        // Offsets count bytes on disk. ANSI text grows when shown as UTF-8.
-        let pos = if d.enc == Encoding::Ansi {
-            fs::read(p)
-                .ok()
-                .and_then(|b| from_ansi(b.get(..pos as usize)?))
-                .map_or(pos, |s| s.len() as u64)
-        } else {
-            pos
+        let offset = hit.at.saturating_sub(d.range.start) as usize;
+        // The byte order mark isn't part of the text.
+        let mark = |n| if d.range.start == 0 { n } else { 0 };
+        let start = match d.enc {
+            Encoding::Le | Encoding::Be => {
+                d.s(2716, 0, (offset.saturating_sub(mark(2)) / 2) as _) as usize
+            }
+            Encoding::Bom => offset.saturating_sub(mark(3)),
+            _ => offset,
         };
-        let start =
-            pos.saturating_sub(if d.page.is_some() { d.range.start } else { 0 })
-                .saturating_sub(if d.enc == Encoding::Bom { 3 } else { 0 }) as usize;
-        d.s(2160, start, (start + n).min(d.get(2006)) as _);
+        d.s(2160, start, (start + hit.len).min(d.get(2006)) as _);
         d.get(2169);
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn query(find: &str) -> Query {
+        Query {
+            find: find.into(),
+            case: true,
+            ..Default::default()
+        }
+    }
+    /// A file that hands out its bytes in small, uneven parts.
+    struct Slow<'a>(&'a [u8], usize);
+    impl Read for Slow<'_> {
+        fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+            let n = self.1.min(self.0.len()).min(to.len());
+            to[..n].copy_from_slice(&self.0[..n]);
+            self.0 = &self.0[n..];
+            Ok(n)
+        }
+    }
+    fn rows(bytes: &[u8], part: usize, q: &Query) -> Option<Vec<Entry>> {
+        let finder = Finder::new(q).unwrap();
+        let (stop, listed) = Default::default();
+        let mut f = Slow(bytes, part);
+        look(&mut f, true, &finder, &stop, &listed, &mut Kit::default()).unwrap()
+    }
+    fn wide(text: &str, unit: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        "\u{feff}"
+            .chars()
+            .chain(text.chars())
+            .flat_map(|c| {
+                let mut b = [0; 2];
+                c.encode_utf16(&mut b)
+                    .iter()
+                    .flat_map(|&u| unit(u))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
     #[test]
-    fn across_blocks() {
-        let mut b = [0; 12];
-        let mut f = &b"0000000000hello world"[..];
+    fn every_encoding() {
+        let text = "é one\r\nTWO été 🌳x\rthree\n  one more\n";
+        let q = Query {
+            case: false,
+            ..query("ÉTÉ 🌳X")
+        };
+        let ansi = b"\xe9 one\r\nTWO \xe9t\xe9 x\rthree\n";
+        let files = [
+            (text.as_bytes().to_vec(), 12),
+            ([b"\xef\xbb\xbf", text.as_bytes()].concat(), 15),
+            (wide(text, u16::to_le_bytes), 24),
+            (wide(text, u16::to_be_bytes), 24),
+        ];
+        for (bytes, at) in &files {
+            for part in [1, 2, 3, 7, 1000] {
+                let r = rows(bytes, part, &q).unwrap();
+                assert_eq!((r.len(), r[0].count), (2, 1));
+                let hit = Hit {
+                    at: *at,
+                    line: 1,
+                    col: 4,
+                    len: 11,
+                };
+                assert_eq!(r[1].hit(), Some(hit), "{part}");
+                assert_eq!(r[1].name, "TWO été 🌳x");
+                assert_eq!(
+                    {
+                        let mark = r[1].found.as_ref().unwrap().1;
+                        &r[1].name[mark.0..mark.1]
+                    },
+                    "été 🌳x"
+                );
+            }
+        }
+        let r = rows(
+            ansi,
+            5,
+            &Query {
+                case: false,
+                ..query("ÉTÉ")
+            },
+        )
+        .unwrap();
         assert_eq!(
-            first(
-                &mut f,
-                &Needle::new(b"hello", true, false).unwrap(),
-                &AtomicBool::new(false),
-                &mut b
-            )
-            .unwrap(),
-            Some(10)
+            r[1].hit(),
+            Some(Hit {
+                at: 11,
+                line: 1,
+                col: 4,
+                len: 5
+            })
         );
+        assert!(rows(b"one\0one", 100, &query("one")).is_none());
+        assert!(rows(b"", 100, &query("one")).is_none());
+    }
+    /// Pieces and small reads never lose, repeat or move a match.
+    #[test]
+    fn pieces_change_nothing() {
+        let mut dice = scan::Dice(5);
+        for round in 0..60 {
+            let lines = if round % 4 == 0 { 60_000 } else { 40 };
+            let mut text = String::new();
+            for _ in 0..dice.roll(lines) {
+                text += ["one two", "", "é one", "ONE", "x"][dice.roll(5)];
+                text += ["\n", "\r\n", "\n", " "][dice.roll(4)];
+            }
+            for q in [
+                query("one"),
+                Query {
+                    case: false,
+                    word: true,
+                    ..query("one")
+                },
+                Query {
+                    regex: true,
+                    ..query("^\\w+ o?|two$")
+                },
+            ] {
+                let finder = Finder::new(&q).unwrap();
+                let (mut want, mut lines) = (vec![], Lines::default());
+                finder.each(&text, &mut Room::default(), |a, b| {
+                    let (line, start) = lines.reach(&text, a);
+                    want.push(Hit {
+                        at: a as u64,
+                        line,
+                        col: a - start,
+                        len: b - a,
+                    });
+                    true
+                });
+                let part = 1 + dice.roll(if text.len() > 9999 { 90_000 } else { 30 });
+                let r = rows(text.as_bytes(), part, &q).unwrap_or_default();
+                assert_eq!(r.first().map_or(0, |r| r.count), want.len());
+                want.dedup_by_key(|h| h.line);
+                want.truncate(LINES);
+                let got: Vec<_> = r.iter().skip(1).map(|r| r.hit().unwrap()).collect();
+                assert_eq!(got, want);
+            }
+        }
+    }
+    #[test]
+    fn a_line_without_end() {
+        // The match lies across the place where the line is taken apart.
+        for shift in [0, 1, 5, OVERLAP - 3, OVERLAP] {
+            let mut text = "é".repeat(LONGEST / 2 - 4);
+            text.truncate(text.len() - shift / 2 * 2);
+            text += "needle in a haystack é";
+            text += &"y".repeat(9000);
+            let r = rows(text.as_bytes(), 1 << 20, &query("needle in a haystack")).unwrap();
+            assert_eq!((r.len(), r[0].count), (2, 1), "{shift}");
+            let at = text.find("needle").unwrap();
+            assert_eq!(r[0].hit().unwrap().at, at as u64);
+        }
+    }
+    #[test]
+    fn short_and_long_lines_in_the_list() {
+        let show = |text: &str, a: usize, b: usize| {
+            let (s, m) = snippet(text, 0, a, b);
+            (s[m.0..m.1].to_owned(), s)
+        };
+        assert_eq!(
+            show("\t\tlet x\t= 1;\r\n", 2, 5),
+            ("let".into(), "let x = 1;".into())
+        );
+        let long = "a ".repeat(300) + "here" + &" b".repeat(300);
+        let (hit, s) = show(&long, 600, 604);
+        assert_eq!(hit, "here");
+        assert!(s.starts_with('\u{2026}') && s.len() < 300, "{s}");
     }
 }

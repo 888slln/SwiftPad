@@ -61,6 +61,26 @@ pub fn line_end(text: &[u8]) -> Option<usize> {
     let rest = text[i..].iter().position(|b| matches!(b, b'\r' | b'\n'))?;
     Some(i + rest)
 }
+/// How many line breaks there are. Windows ones count once.
+pub fn breaks(text: &[u8]) -> usize {
+    let (mut i, mut n) = (0, 0);
+    unsafe {
+        let (cr, lf) = (_mm_set1_epi8(13), _mm_set1_epi8(10));
+        while i + 17 <= text.len() {
+            let x = _mm_loadu_si128(text.as_ptr().add(i).cast());
+            let y = _mm_loadu_si128(text.as_ptr().add(i + 1).cast());
+            let cr = _mm_movemask_epi8(_mm_cmpeq_epi8(x, cr));
+            let after = _mm_movemask_epi8(_mm_cmpeq_epi8(y, lf));
+            let lf = _mm_movemask_epi8(_mm_cmpeq_epi8(x, lf));
+            n += (lf | cr & !after).count_ones() as usize;
+            i += 16;
+        }
+    }
+    let rest = &text[i..];
+    n + (0..rest.len())
+        .filter(|&i| rest[i] == b'\n' || rest[i] == b'\r' && rest.get(i + 1) != Some(&b'\n'))
+        .count()
+}
 impl Needle {
     /// None when only the editor's own search can look for this text.
     pub fn new(text: &[u8], case: bool, word: bool) -> Option<Self> {
@@ -245,6 +265,11 @@ mod tests {
         assert_eq!(ascii("0123456789abcdefghé".as_bytes()), 18);
         assert_eq!(line_end(b"0123456789abcdefgh\r\n"), Some(18));
         assert_eq!(line_end(b"none"), None);
+        for _ in 0..5000 {
+            let text = dice.text(90, true);
+            let want = text.replace("\r\n", "\n").matches(['\r', '\n']).count();
+            assert_eq!(breaks(text.as_bytes()), want, "{text:?}");
+        }
     }
     #[test]
     fn long_text_is_covered_completely() {

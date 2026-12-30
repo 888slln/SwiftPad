@@ -32,6 +32,8 @@ jobs:
         run: ./build.ps1 -Test
       - name: Run GUI tests
         run: ./tests/run.ps1 -Seconds 240
+      - name: Test a change of the display scale
+        run: ./tests/monitor.ps1
       # This installs and removes SwiftPad, which is fine on a build server.
       - name: Test the setup program
         run: ./tests/run.ps1 'setup.ps1 -Full' -Exe dist/SwiftPad/SwiftPad.exe

@@ -42,8 +42,8 @@ function Measure-Folder {
   $h=[Probe]::Opened($p.Id);Start-Sleep 1;$e=[Probe]::Children($h,'Scintilla')[0]
   if($sp){
    [Job]::Queue($h,$e,48);$list=[Probe]::Children($h,'ListBox')[0];$field=[Probe]::Children($h,'Edit')[0]
-   $find={[Job]::Queue($h,$e,20);foreach($i in 1..60000){if([Probe]::S($list,395) -eq 1){break};[Threading.Thread]::Sleep(1)}}
-   $done={[Probe]::S($list,395) -eq 1}
+   $find={[Job]::Queue($h,$e,61);foreach($i in 1..60000){if([Probe]::S($list,395) -eq 2){break};[Threading.Thread]::Sleep(1)}}
+   $done={[Probe]::S($list,395) -eq 2}
   }else{
    [void][Probe]::S($h,273,43013);$box=[Job]::Dialog($p.Id);Check ($box -ne 0) 'open Find in Files'
    $edits=[Probe]::Children($box,'Edit');$field=$edits[0];[void][Probe]::SetWindowText($edits[-1],$folder)

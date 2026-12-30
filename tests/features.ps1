@@ -90,7 +90,7 @@ if($Part -in 'all','menu'){
   [void][Probe]::PostMessage($h,256,0x1b,0);Start-Sleep -Milliseconds 300
   Assert-Editor ((Get-Menu) -eq 0) 'Escape closes the menu'
   [void][Probe]::PostMessage($h,517,0,250+65536*75);Start-Sleep -Milliseconds 400
-  Assert-Editor ((Get-Menu) -eq 13) 'tab shortcut menu'
+  Assert-Editor ((Get-Menu) -eq 14) 'tab shortcut menu'
   [void][Probe]::PostMessage($h,256,0x1b,0);Start-Sleep -Milliseconds 300
   $size=(Get-Item src/io.rs).Length
   Assert-Editor ([Probe]::S((Get-Editor),2006) -eq $size) 'right-click selects the tab'

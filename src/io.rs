@@ -370,13 +370,24 @@ pub fn replace_page(
         verify()
     })
 }
+/// A row of the folder panel.
+#[derive(Default)]
 pub struct Entry {
-    pub hit: Option<(u64, usize)>,
+    /// The first match, and which part of `name` to highlight. Few rows have one, and
+    /// a folder can have very many rows.
+    pub found: Option<Box<(super::find::Hit, (usize, usize))>>,
+    /// A line with a match. It belongs to the last file above it, and `name` is its text.
+    pub line: bool,
     pub path: PathBuf,
     pub dir: bool,
     pub name: String,
     /// Matches found, when the search counted them.
     pub count: usize,
+}
+impl Entry {
+    pub fn hit(&self) -> Option<super::find::Hit> {
+        self.found.as_ref().map(|f| f.0)
+    }
 }
 pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
     let mut v = vec![];
@@ -415,11 +426,10 @@ pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
                         ),
                     };
                     v.push(Entry {
-                        hit: None,
                         path: full,
                         dir: item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0,
                         name: text,
-                        count: 0,
+                        ..Default::default()
                     });
                 }
                 if FindNextFileW(handle, &mut item) == 0 {
@@ -438,11 +448,10 @@ pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
         v.insert(
             0,
             Entry {
-                hit: None,
                 path: p.into(),
                 dir: true,
                 name: "..   Parent folder".into(),
-                count: 0,
+                ..Default::default()
             },
         );
     }

@@ -4,6 +4,8 @@
 mod changes;
 mod chrome;
 mod column;
+mod compare;
+mod diff;
 mod edit;
 mod features;
 mod find;
@@ -15,6 +17,7 @@ mod large;
 mod late;
 mod menus;
 mod outline;
+mod pattern;
 mod plugin;
 mod prefs;
 mod replace;
@@ -22,6 +25,7 @@ mod scan;
 mod session;
 mod sheet;
 mod shell;
+mod tidy;
 mod view;
 use io::*;
 use sheet::Tone;
@@ -107,6 +111,11 @@ unsafe fn side_list(h: HWND, id: usize, row: i32, count: usize) -> HWND {
     chrome::see_through(list, h);
     chrome::theme(list, UI.with(|u| u.borrow().dark));
     list
+}
+/// Height of a row in the folder panel.
+const FILE_ROW: i32 = 22;
+unsafe fn field_margins(h: HWND) {
+    send(h, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
 }
 /// Paint a control again. Without a control, Windows would repaint everything.
 unsafe fn redraw(h: HWND) {
@@ -397,6 +406,16 @@ unsafe fn menu() {
             (509, "Text files in Windows…"),
         ],
         &[
+            (514, "Compare two files…\tF8"),
+            (515, "Compare with the saved version"),
+            (516, "Next difference\tF7"),
+            (517, "Previous difference\tShift+F7"),
+            (518, "Ignore spaces when comparing"),
+            sep,
+            (511, "Tidy JSON or XML\tCtrl+Shift+J"),
+            (512, "Minify JSON or XML"),
+            (513, "Check JSON or XML"),
+            sep,
             (339, "Document summary"),
             sep,
             (340, "Copy MD5"),
@@ -604,7 +623,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_NCCALCSIZE if a != 0 => {
             if IsZoomed(h) != 0 {
                 let r = &mut *(b as *mut RECT);
-                let pad = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                let edge = |i| GetSystemMetricsForDpi(i, GetDpiForWindow(h));
+                let pad = edge(SM_CXSIZEFRAME) + edge(SM_CXPADDEDBORDER);
                 InflateRect(r, -pad, -pad);
             }
             return 0;
@@ -736,6 +756,19 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_SIZE => {
             PostMessageW(h, CMD, 101, 0);
         }
+        // The window is on a monitor with another scale now.
+        WM_DPICHANGED => {
+            let dpi = a & 0xffff;
+            chrome::rescale(dpi as i32);
+            if let Some(r) = (b as *const RECT).as_ref() {
+                let (width, height) = (r.right - r.left, r.bottom - r.top);
+                let flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                SetWindowPos(h, null_mut(), r.left, r.top, width, height, flags);
+            }
+            PostMessageW(h, CMD, 110, dpi as _);
+        }
+        // The main loop handles commands itself, so this is another one.
+        CMD if matches!(a, 101 | 110) => session::resized(if a == 110 { b } else { 0 }),
         WM_DESTROY => PostQuitMessage(0),
         _ => return DefWindowProcW(h, m, a, b),
     }
@@ -759,6 +792,8 @@ struct Doc {
     tail: bool,
     /// Whether the loaded text is indented with spaces, when that is clear.
     spaced: Option<bool>,
+    /// What to call a tab without a file.
+    title: Option<String>,
 }
 impl Doc {
     fn view(h: HWND, lang: &'static lang::Lang) -> Self {
@@ -776,6 +811,7 @@ impl Doc {
             picked: false,
             tail: false,
             spaced: None,
+            title: None,
         }
     }
     unsafe fn s(&self, m: u32, a: usize, b: isize) -> isize {
@@ -795,6 +831,7 @@ impl Doc {
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .map(|s| s.to_string_lossy())
+                .or(self.title.as_deref().map(Into::into))
                 .unwrap_or("Untitled".into())
         )
     }
@@ -812,6 +849,18 @@ impl Doc {
             self.s(m, a, 0);
         }
         self.margin(&p);
+        compare::dress(self);
+    }
+    /// Fit the margins to the scale of the display.
+    unsafe fn rescaled(&self) {
+        let dpi = chrome::DPI.get() as usize;
+        send(self.h, WM_DPICHANGED, dpi | dpi << 16, 0);
+        for (i, n) in [(1, 14), (2, 13), (3, 3)] {
+            if self.s(2243, i, 0) > 0 {
+                self.s(2242, i, px(n) as _);
+            }
+        }
+        self.theme();
     }
     unsafe fn margin(&self, p: &prefs::Prefs) {
         let n = if p.numbers {
@@ -846,6 +895,8 @@ impl Doc {
         self.s(2052, 34, rgb(c.active) as _);
         self.s(2051, 35, color(0xc02a45, 0xff7d8f));
         self.s(2051, 37, rgb(c.line) as _);
+        self.s(2051, tidy::WARN, color(0xc02a45, 0xff7d8f));
+        self.s(2052, tidy::WARN, color(0xfdeef0, 0x33232c));
         self.s(2290, 1, rgb(c.sheet) as _);
         self.s(2291, 1, rgb(c.sheet) as _);
         self.s(2069, rgb(c.accent) as _, 0);
@@ -1028,11 +1079,16 @@ struct App {
     rx: Option<mpsc::Receiver<std::io::Result<Vec<Entry>>>>,
     panes: Option<(HWND, HWND)>,
     scanning: Option<find::Stop>,
+    /// What the latest search in files couldn't read.
+    missed: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     plugins: plugin::Plugins,
     closed: Vec<(PathBuf, usize)>,
     map: HWND,
     map_look: (isize, &'static str, bool, i32),
     full: Option<(isize, RECT, bool)>,
+    /// Two files being compared, and the overview beside them.
+    compare: Option<compare::Pair>,
+    strip: std::cell::OnceCell<HWND>,
     top: bool,
     looked: std::time::Instant,
     outline: outline::Outline,
@@ -1066,6 +1122,9 @@ impl App {
             };
             (side, u.skin.map, w)
         });
+        let pair = self.comparing();
+        let strip = if pair { px(compare::STRIP) } else { 0 };
+        UI.with(|u| u.borrow_mut().skin.strip = strip);
         let top = px(chrome::TOP);
         let bottom = h - px(chrome::FOOT);
         if side > 0 {
@@ -1097,18 +1156,27 @@ impl App {
         ShowWindow(list, if listed { SW_SHOWNA } else { SW_HIDE });
         let w = right;
         self.layout_bar(side, w, top);
-        let y = top + px(chrome::bar_height(self.mode) + 4);
+        let y = top + px(chrome::bar_height(self.mode) + if pair { compare::HEAD } else { 4 });
         let high = (bottom - y).max(1);
+        let half = ((w - strip - side) / 2).max(1);
+        let rest = (w - strip - side - half - 1).max(1);
+        let places = [(side, y, half - 1, high), (side + half + 1, y, rest, high)];
+        self.place_pair(pair.then_some(places), (w - strip, y, strip, high));
         if let Some((l, r)) = self.panes {
-            let half = ((w - side) / 2).max(1);
-            MoveWindow(l, side, y, half - 1, high, 1);
-            MoveWindow(r, side + half + 1, y, w - side - half - 1, high, 1);
-            ShowWindow(l, SW_SHOW);
-            ShowWindow(r, SW_SHOW);
+            if !pair {
+                for (h, (x, y, n, high)) in [l, r].into_iter().zip(places) {
+                    MoveWindow(h, x, y, n, high, 1);
+                }
+            }
+            for h in [l, r] {
+                ShowWindow(h, SW_SHOW);
+                compare::shown(h);
+            }
         } else {
             let gap = if map > 0 { map + px(1) } else { 0 };
             MoveWindow(self.d().h, side, y, (w - side - gap).max(1), high, 1);
             ShowWindow(self.d().h, SW_SHOW);
+            compare::shown(self.d().h);
         }
         if !self.map.is_null() {
             MoveWindow(self.map, w - map, y, map.max(1), high, 1);
@@ -1116,6 +1184,32 @@ impl App {
         }
         self.landing(true);
         InvalidateRect(self.h, null(), 0);
+    }
+    /// The display scale changed, so make everything the right size again.
+    unsafe fn rescaled(&mut self, dpi: i32) {
+        chrome::rescale(dpi);
+        let font = UI.with(|u| u.borrow().font) as usize;
+        for (list, row) in [(self.file_list(), FILE_ROW), (self.symbol_list(), 20)] {
+            if !list.is_null() {
+                send(list, WM_SETFONT, font, 0);
+                send(list, LB_SETITEMHEIGHT, 0, px(row) as _);
+            }
+        }
+        for (i, &c) in self.bar.iter().enumerate().filter(|c| !c.1.is_null()) {
+            send(c, WM_SETFONT, font, 0);
+            if matches!(i, 0 | 1 | 12 | 13) {
+                field_margins(c);
+            }
+        }
+        for d in &self.docs {
+            d.rescaled()
+        }
+        if !self.map.is_null() {
+            Doc::view(self.map, self.d().lang).rescaled();
+            self.map_look = (0, "", false, 0);
+        }
+        self.layout();
+        self.refresh();
     }
     /// Place the find bar: a search row, and a second row when replacing.
     unsafe fn layout_bar(&self, side: i32, w: i32, top: i32) {
@@ -1126,7 +1220,8 @@ impl App {
             10 | 11 if room > px(480) => &[0, 5, 8, 6, 9, 2, 10, 11, 7],
             10 | 11 if room > px(300) => &[0, 5, 8, 6, 9, 2, 7],
             10 | 11 => &[0, 5, 8, 6, 2, 7],
-            12 | 42 | 46 | 48 | 502 => &[0, 2, 7],
+            48 => &[0, 5, 8, 6, 2, 7],
+            12 | 42 | 46 | 502 => &[0, 2, 7],
             505 => &[0, 5, 8, 2, 7],
             _ => &[],
         };
@@ -1224,7 +1319,7 @@ impl App {
     unsafe fn make_file_list(&self) {
         self.list.get_or_init(|| {
             let count = UI.with(|u| u.borrow().rows.len());
-            side_list(self.h, 50, 22, count)
+            side_list(self.h, 50, FILE_ROW, count)
         });
     }
     unsafe fn make_symbol_list(&self) {
@@ -1241,7 +1336,7 @@ impl App {
         for (i, (id, label)) in BAR.iter().enumerate() {
             self.bar[i] = if matches!(i, 0 | 1 | 12 | 13) {
                 let c = child(self.h, "EDIT", label, ES_AUTOHSCROLL as u32, *id);
-                send(c, 0xd3, 3, (px(2) | (px(2) << 16)) as _);
+                field_margins(c);
                 menus::field(c);
                 c
             } else {
@@ -1269,6 +1364,8 @@ impl App {
             (373, p.numbers),
             (374, p.map),
             (500, p.outline),
+            (514, self.comparing()),
+            (518, compare::spaces()),
             (375, d.tail),
             (381, p.tab == 2),
             (382, p.tab == 4),
@@ -1310,6 +1407,8 @@ impl App {
         unless(d.page.is_some(), &[16, 17, 18, 39, 40, 45, 46]);
         unless(d.page.is_none(), &[344]);
         unless(features::recorded(), &[52, 53]);
+        unless(self.comparing(), &[516, 517]);
+        unless(d.path.is_some() && d.page.is_none() && d.dirty(), &[515]);
         let on = on.into_iter().filter(|v| v.1).map(|v| v.0).collect();
         (on, off)
     }
@@ -1449,6 +1548,7 @@ impl App {
             self.sync_map();
         }
         self.sync_outline();
+        self.sync_compare();
         let d = self.d();
         if changed {
             redraw(self.file_list());
@@ -1460,6 +1560,7 @@ impl App {
                     d.path
                         .as_ref()
                         .map(|p| p.to_string_lossy())
+                        .or(d.title.as_deref().map(Into::into))
                         .unwrap_or("Untitled".into())
                 ),
             );
@@ -1473,7 +1574,18 @@ impl App {
             return false;
         }
         self.stop_recording();
-        session::forget(self.d().h);
+        let h = self.d().h;
+        let mut next = None;
+        if let Some((l, r)) = self.compares(h) {
+            // The other file of a comparison stays.
+            next = Some(if l == h { r } else { l });
+            if self.partner(next.unwrap()).is_some() {
+                next = None;
+            }
+            self.end_compare(Some(h));
+        }
+        let i = self.docs.iter().position(|d| d.h == h).unwrap_or(i);
+        session::forget(h);
         self.panes = None;
         let d = self.docs.remove(i);
         if let Some(p) = &d.path {
@@ -1484,7 +1596,8 @@ impl App {
             self.i = 0;
             self.open(None, false)
         } else {
-            self.i = i.min(self.docs.len() - 1);
+            let next = self.docs.iter().position(|d| Some(d.h) == next);
+            self.i = next.unwrap_or(i.min(self.docs.len() - 1));
             self.select(self.i)
         }
         true
@@ -1746,6 +1859,7 @@ impl App {
                         (329, "Copy file name"),
                         (308, "Show in File Explorer"),
                         (0, ""),
+                        (514, "Compare with…"),
                         (344, "Read-only"),
                     ],
                     None,
@@ -1821,7 +1935,10 @@ impl App {
         if i != self.i {
             self.stop_recording()
         }
-        if let Some((l, r)) = self.panes {
+        if self.compare.is_some() {
+            // Other tabs show up alone, and the pair is back with either of its own.
+            self.panes = self.compares(self.docs[i].h);
+        } else if let Some((l, r)) = self.panes {
             let next = self.docs[i].h;
             if next != l && next != r {
                 self.panes = Some(if self.d().h == l {
@@ -2015,6 +2132,7 @@ impl App {
                         .file_name()
                         .unwrap_or_default()
                         .to_string_lossy();
+                    let mut found = None;
                     UI.with(|u| {
                         let mut u = u.borrow_mut();
                         u.folder = format!(
@@ -2023,8 +2141,10 @@ impl App {
                             n - v.first().is_some_and(|e| e.name == "..   Parent folder") as usize
                         );
                         if self.scanning.is_some() {
-                            let s = if n == 1 { "" } else { "s" };
-                            u.folder = format!("{n} file{s}   ·   F5 returns")
+                            let files = v.iter().filter(|e| !e.line).count();
+                            let s = if files == 1 { "" } else { "s" };
+                            u.folder = format!("{} file{s}   ·   F5 returns", group(files));
+                            found = Some((files, v.iter().map(|e| e.count).sum()));
                         }
                         u.entries = v;
                         u.rows = (0..n).collect();
@@ -2032,6 +2152,9 @@ impl App {
                     send(self.file_list(), LB_SETCOUNT, n, 0);
                     if self.mode == 42 {
                         self.filter()
+                    }
+                    if let Some((files, matches)) = found {
+                        self.found(files, matches)
                     }
                     redraw(self.file_list());
                     InvalidateRect(self.h, null(), 0);
@@ -2337,6 +2460,8 @@ impl App {
             49 => self.split(),
             51..=53 => self.macro_action(id),
             54 | 55 => self.session(id == 55),
+            // Folded lines would push the two sides apart.
+            58 | 59 if self.comparing() => {}
             58 | 59 => {
                 d.s(2662, (id == 59) as _, 0);
             }
@@ -2381,9 +2506,7 @@ impl App {
                 let d = self.d();
                 title(
                     self.bar[2],
-                    if id == 48 {
-                        "Scan"
-                    } else if id == 505 {
+                    if matches!(id, 48 | 505) {
                         "Find all"
                     } else if id == 502 {
                         "Insert"
@@ -2530,7 +2653,7 @@ impl App {
                 }
             }
             20 | 21 | 61..=63 => {
-                if self.mode == 505 {
+                if self.mode == 505 && id > 60 {
                     self.survey(id == 63);
                     return;
                 }
@@ -2540,7 +2663,7 @@ impl App {
                     }
                     return;
                 }
-                if self.mode == 48 {
+                if self.mode == 48 && id > 60 {
                     self.scan();
                     return;
                 }
@@ -2617,6 +2740,11 @@ impl App {
             501 => self.jump_symbol(),
             508 => self.undo_replace(),
             509 => shell::ask(self.h),
+            514..=539 => self.compare_command(id),
+            511 => self.tidy(tidy::Job::Tidy),
+            512 => self.tidy(tidy::Job::Shrink),
+            513 => self.tidy(tidy::Job::Check),
+            110 => self.rescaled((arg as i32).clamp(96, 960)),
             38 | 102 | 105..=109 | 301..=308 | 346..=393 | 400..=499 => self.extra(id, arg),
             41 => {
                 sheet::about(self.h);
@@ -2625,24 +2753,24 @@ impl App {
                 let i = send(self.file_list(), LB_GETCURSEL, 0, 0) as usize;
                 let p = UI.with(|u| {
                     let u = u.borrow();
-                    u.rows.get(i).and_then(|&j| u.entries.get(j)).map(|e| {
-                        (
-                            if e.path.as_os_str().is_empty() {
-                                self.root.as_ref().unwrap().join(&e.name)
-                            } else {
-                                e.path.clone()
-                            },
-                            e.hit,
-                        )
-                    })
+                    let &j = u.rows.get(i)?;
+                    let hit = u.entries.get(j)?.hit();
+                    // A line belongs to the last file above it.
+                    let e = u.entries[..=j].iter().rfind(|e| !e.line)?;
+                    let p = if e.path.as_os_str().is_empty() {
+                        self.root.as_ref()?.join(&e.name)
+                    } else {
+                        e.path.clone()
+                    };
+                    Some((p, hit))
                 });
                 if let Some((p, hit)) = p {
-                    if self.mode == 42 || self.mode == 48 {
+                    if self.mode == 42 {
                         self.command(67, 0);
                     }
                     self.open(Some(p.clone()), false);
-                    if let Some((pos, n)) = hit {
-                        self.reveal(&p, pos, n)
+                    if let Some(hit) = hit {
+                        self.reveal(&p, hit)
                     }
                 }
             }
@@ -2690,6 +2818,7 @@ impl App {
                 66 if editing => 334,
                 32 if editing => 347,
                 68 if editing && shift => 338,
+                74 if editing && shift => 511,
                 74 if editing && self.d().page.is_none() => 318,
                 76 if editing && shift => 2338,
                 81 if editing => 325 + shift as usize,
@@ -2752,6 +2881,8 @@ impl App {
                     return true;
                 }
                 116 => 43,
+                118 => 516 + shift as usize,
+                119 => 514,
                 117 => 49,
                 114 => {
                     if shift {
@@ -2760,6 +2891,7 @@ impl App {
                         20
                     }
                 }
+                27 if editing && self.d().excuse() != (0, 0) => return true,
                 27 if self.mode != 0 => 67,
                 13 if !focus.is_null() && focus == self.file_list() => 50,
                 13 if self.mode != 0 && self.bar.contains(&focus) => {
@@ -2852,7 +2984,10 @@ fn main() {
                 });
                 (dir, rx, hwnd)
             });
-        SetProcessDPIAware();
+        // Sharp on every monitor. Windows before 2017 only knows one scale for all.
+        if late::SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == 0 {
+            SetProcessDPIAware();
+        }
         chrome::init(GetDpiForSystem() as i32);
 
         if LoadLibraryW(
@@ -2897,6 +3032,13 @@ fn main() {
             wc.hInstance,
             null(),
         );
+        let dpi = GetDpiForWindow(h) as i32;
+        if dpi != 0 && dpi != chrome::DPI.get() {
+            // It opened on a monitor with another scale than the main one.
+            chrome::rescale(dpi);
+            let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+            SetWindowPos(h, null_mut(), 0, 0, px(1150), px(760), flags);
+        }
         prefs::show_recent(prefs::load_recent());
         SetWindowPos(
             h,
@@ -2925,11 +3067,14 @@ fn main() {
             rx: None,
             panes: None,
             scanning: None,
+            missed: Default::default(),
             plugins: Default::default(),
             closed: vec![],
             map: null_mut(),
             map_look: (0, "", false, 0),
             full: None,
+            compare: None,
+            strip: Default::default(),
             top: false,
             looked: std::time::Instant::now(),
             outline: Default::default(),

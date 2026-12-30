@@ -1,7 +1,7 @@
 //! Replace in files. Nothing is written until the user has seen the matches and
 //! agreed, every original is copied first, and the last run can be undone.
 use super::*;
-use find::Stop;
+use find::{Finder, Hit, Lines, Query, Stop};
 use prefs::note;
 use std::{
     fs, io as stdio,
@@ -13,15 +13,10 @@ use std::{
 
 const BIG: u64 = 8 * 1024 * 1024;
 
-#[derive(Clone)]
-pub struct Query {
-    pub find: String,
-    pub case: bool,
-    pub word: bool,
-}
 /// A replacement waiting for the search to finish and the user to agree.
 pub struct Plan {
     query: Query,
+    finder: Arc<Finder>,
     with: String,
     missed: Arc<AtomicUsize>,
 }
@@ -38,50 +33,12 @@ pub struct Report {
 }
 
 /// Byte ranges of every match, from left to right without overlap.
-pub fn matches(text: &str, q: &Query) -> Vec<(usize, usize)> {
+fn matches(text: &str, finder: &Finder) -> Vec<(usize, usize)> {
     let mut out = vec![];
-    let Some(first) = q.find.chars().next() else {
-        return out;
-    };
-    let same = |a: char, b: char| a == b || !q.case && a.to_lowercase().eq(b.to_lowercase());
-    let length = |at: usize| -> Option<usize> {
-        let mut rest = text[at..].chars();
-        let mut n = 0;
-        for want in q.find.chars() {
-            let c = rest.next().filter(|&c| same(c, want))?;
-            n += c.len_utf8()
-        }
-        Some(n)
-    };
-    let part = |c: char| c.is_alphanumeric() || c == '_';
-    let whole = |a: usize, b: usize| {
-        !q.word
-            || !text[..a].chars().next_back().is_some_and(part)
-                && !text[b..].chars().next().is_some_and(part)
-    };
-    if q.case {
-        let mut at = 0;
-        while let Some(i) = text[at..].find(&q.find) {
-            let (a, b) = (at + i, at + i + q.find.len());
-            if whole(a, b) {
-                out.push((a, b));
-                at = b;
-            } else {
-                at = a + first.len_utf8()
-            }
-        }
-        return out;
-    }
-    let mut next = 0;
-    for (i, c) in text.char_indices() {
-        if i < next || !same(c, first) {
-            continue;
-        }
-        if let Some(n) = length(i).filter(|&n| whole(i, i + n)) {
-            out.push((i, i + n));
-            next = i + n
-        }
-    }
+    finder.each(text, &mut Default::default(), |a, b| {
+        out.push((a, b));
+        true
+    });
     out
 }
 fn replaced(text: &str, found: &[(usize, usize)], with: &str) -> String {
@@ -103,19 +60,15 @@ fn read(path: &Path) -> stdio::Result<Option<Data>> {
     let wide = matches!(data.enc, Encoding::Le | Encoding::Be);
     Ok((data.enc != Encoding::Raw && (wide || !data.bytes.contains(&0))).then_some(data))
 }
-/// Version control data must never be edited by a text replacement.
-fn private(name: &std::ffi::OsStr) -> bool {
-    [".git", ".hg", ".svn", ".jj"].iter().any(|v| name == *v)
-}
 pub fn survey(
     root: &Path,
-    q: &Query,
+    finder: &Finder,
     stop: &AtomicBool,
     missed: &AtomicUsize,
 ) -> stdio::Result<Vec<Entry>> {
     // Files are read whole, so take the big ones one after another.
     let big = Mutex::new(());
-    find::sweep(root, stop, missed, private, |path, _| {
+    find::sweep(root, stop, missed, |path, _| {
         let size = fs::metadata(path).map_or(0, |m| m.len());
         let _turn = (size > BIG).then(|| big.lock().unwrap());
         let data = match read(path) {
@@ -126,28 +79,25 @@ pub fn survey(
             }
         };
         let text = std::str::from_utf8(&data.bytes).ok()?;
-        let found = matches(text, q);
+        let found = matches(text, finder);
         let &(a, b) = found.first()?;
-        Some(Entry {
-            name: String::new(),
-            path: PathBuf::new(),
-            hit: Some((disk_offset(data.enc, text, a), b - a)),
+        let (line, start) = Lines::default().reach(text, a);
+        let hit = Hit {
+            at: 0,
+            line,
+            col: a - start,
+            len: b - a,
+        };
+        Some(vec![Entry {
+            found: Some(Box::new((hit, (0, 0)))),
             count: found.len(),
-            dir: false,
-        })
+            ..Default::default()
+        }])
     })
-}
-/// `reveal` expects positions as they are on disk.
-fn disk_offset(enc: Encoding, text: &str, at: usize) -> u64 {
-    (match enc {
-        Encoding::Bom => at + 3,
-        Encoding::Ansi => to_ansi(&text[..at]).map_or(at, |v| v.len()),
-        _ => at,
-    }) as u64
 }
 fn change(
     path: &Path,
-    q: &Query,
+    finder: &Finder,
     with: &str,
     spare: &Path,
 ) -> stdio::Result<Option<(usize, SystemTime)>> {
@@ -155,7 +105,7 @@ fn change(
         return Ok(None);
     };
     let text = std::str::from_utf8(&data.bytes).map_err(stdio::Error::other)?;
-    let found = matches(text, q);
+    let found = matches(text, finder);
     if found.is_empty() {
         return Ok(None);
     }
@@ -168,7 +118,7 @@ fn change(
     save(path, out.as_bytes(), data.enc)?;
     Ok(Some((found.len(), fs::metadata(path)?.modified()?)))
 }
-fn apply(files: &[PathBuf], q: &Query, with: &str, store: &Path) -> Report {
+fn apply(files: &[PathBuf], finder: &Finder, with: &str, store: &Path) -> Report {
     let mut r = Report::default();
     if let Err(e) = fs::create_dir_all(store) {
         r.failed
@@ -177,7 +127,7 @@ fn apply(files: &[PathBuf], q: &Query, with: &str, store: &Path) -> Report {
     }
     for (i, path) in files.iter().enumerate() {
         let spare = store.join(format!("{i}.bak"));
-        match change(path, q, with, &spare) {
+        match change(path, finder, with, &spare) {
             Ok(Some((n, stamp))) => {
                 r.matches += n;
                 r.changes.push(Change {
@@ -239,11 +189,7 @@ impl App {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let query = Query {
-            find: value(self.bar[0]),
-            case: chrome::checked(self.bar[5]),
-            word: chrome::checked(self.bar[8]),
-        };
+        let query = self.query();
         if query.find.is_empty() {
             note("Type the text to find first");
             return;
@@ -253,13 +199,20 @@ impl App {
             note("Both texts are the same");
             return;
         }
+        // Only a regular expression can be wrong.
+        let Ok(finder) = Finder::new(&query) else {
+            return;
+        };
+        let finder = Arc::new(finder);
         self.cancel_scan();
         let stop = Stop::default();
         self.scanning = Some(stop.clone());
         let missed = Arc::new(AtomicUsize::new(0));
+        self.missed = missed.clone();
         if write {
             self.plan = Some(Plan {
-                query: query.clone(),
+                query,
+                finder: finder.clone(),
                 with,
                 missed: missed.clone(),
             });
@@ -268,7 +221,7 @@ impl App {
         self.rx = Some(rx);
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
-            if tx.send(survey(&root, &query, &stop, &missed)).is_ok() {
+            if tx.send(survey(&root, &finder, &stop, &missed)).is_ok() {
                 PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
             }
         });
@@ -353,7 +306,7 @@ impl App {
         note("Replacing…");
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
-            let report = apply(&files, &plan.query, &plan.with, &store);
+            let report = apply(&files, &plan.finder, &plan.with, &store);
             if tx.send(report).is_ok() {
                 PostMessageW(hwnd as HWND, WM_APP + 2, 0, 0);
             }
@@ -437,12 +390,14 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn query(find: &str, case: bool, word: bool) -> Query {
-        Query {
+    fn query(find: &str, case: bool, word: bool) -> Finder {
+        let query = Query {
             find: find.into(),
             case,
             word,
-        }
+            regex: false,
+        };
+        Finder::new(&query).unwrap()
     }
     #[test]
     fn matching() {
@@ -486,7 +441,13 @@ mod tests {
         assert_eq!(hits.iter().map(|e| e.count).sum::<usize>(), 5);
         assert_eq!(missed.load(Ordering::Relaxed), 0);
         let ansi = hits.iter().find(|e| e.name.ends_with("ansi.txt")).unwrap();
-        assert_eq!(ansi.hit, Some((5, 3)));
+        // Counted in the text the editor shows, where é takes two bytes.
+        let hit = Hit {
+            col: 6,
+            len: 3,
+            ..Default::default()
+        };
+        assert_eq!(ansi.hit(), Some(hit));
         let mut paths: Vec<_> = hits.into_iter().map(|e| e.path).collect();
         paths.push(root.join("missing.txt"));
         let r = apply(&paths, &q, "new", &root.join("copies"));

@@ -7,6 +7,7 @@ use windows_sys::{
         Graphics::{Gdi::DEVMODEW, Printing::PRINTER_HANDLE},
         Security::Cryptography::BCRYPT_ALG_HANDLE,
         System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32},
+        UI::HiDpi::DPI_AWARENESS_CONTEXT,
     },
 };
 
@@ -37,6 +38,7 @@ macro_rules! late {
 }
 const FAILED: HRESULT = E_FAIL;
 late! {
+    "user32.dll": fn SetProcessDpiAwarenessContext(kind: DPI_AWARENESS_CONTEXT) -> BOOL, 0;
     "comdlg32.dll": fn GetOpenFileNameW(a: *mut OPENFILENAMEW) -> BOOL, 0;
     "comdlg32.dll": fn GetSaveFileNameW(a: *mut OPENFILENAMEW) -> BOOL, 0;
     "winspool.drv": fn ClosePrinter(h: PRINTER_HANDLE) -> BOOL, 0;

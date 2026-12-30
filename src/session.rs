@@ -142,6 +142,15 @@ pub unsafe fn soon() {
         app.remember_soon()
     }
 }
+/// The window got another size or scale while Windows runs its own message loop, as
+/// it does while an edge is dragged or a popup is open. `dpi` is 0 for only a size.
+pub unsafe fn resized(dpi: isize) {
+    match APP.get().as_mut() {
+        Some(app) if dpi != 0 => app.command(110, dpi),
+        Some(app) => app.layout(),
+        None => {}
+    }
+}
 /// Windows is shutting down or signing out. This can arrive inside a dialog, so
 /// it goes straight to the app instead of through the message loop. False means
 /// unsaved text would be lost.
@@ -370,7 +379,13 @@ pub unsafe fn place(h: HWND) -> bool {
         && bottom - top >= 100
         && !MonitorFromRect(&p.rcNormalPosition, MONITOR_DEFAULTTONULL).is_null()
     {
+        let dpi = GetDpiForWindow(h);
         SetWindowPlacement(h, &p);
+        if GetDpiForWindow(h) != dpi {
+            // On a monitor with another scale, Windows adjusts the size, but this one
+            // is already right for it.
+            SetWindowPlacement(h, &p);
+        }
     }
     max == 1
 }
@@ -568,9 +583,11 @@ impl Store {
         }
         let mut key = list.clone();
         let mut used = vec![];
-        for (i, d) in app.docs.iter().enumerate() {
+        // A tab that is only there to compare with doesn't come back.
+        let active = app.partner(app.d().h).unwrap_or(app.d().h);
+        for d in &app.docs {
             let mut tab = d.tab();
-            tab.active = i == app.i;
+            tab.active = d.h == active;
             if d.dirty() {
                 let at = self.texts.iter().position(|t| t.h == d.h as usize);
                 let mut fresh = at.is_some_and(|i| self.texts[i].fresh);

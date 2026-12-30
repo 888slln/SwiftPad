@@ -47,6 +47,9 @@ pub struct Skin {
     pub path: String,
     pub mode: usize,
     pub split: bool,
+    /// The bar above two compared files, and the width of their overview.
+    pub compare: Option<compare::Caption>,
+    pub strip: i32,
     pub map: i32,
     /// Width of the function list, its entries, and what to say when empty.
     pub outline: i32,
@@ -147,10 +150,29 @@ pub unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
         w(f).as_ptr(),
     )
 }
-pub unsafe fn init(scale: i32) {
-    DPI.set(scale);
-    let skin = Skin {
-        panel: px(208),
+/// Fonts and icons for one display scale.
+#[derive(Clone, Copy)]
+struct Faces {
+    font: HFONT,
+    small: HFONT,
+    strong: HFONT,
+    hero: HFONT,
+    head: HFONT,
+    sign: HFONT,
+    glyph: HFONT,
+    mini: HFONT,
+    logo: HICON,
+    big: HICON,
+}
+/// The faces for the current scale. Earlier ones are kept, because an open popup may
+/// still show them and the window often goes back to the same monitor.
+unsafe fn faces() -> Faces {
+    let dpi = DPI.get();
+    if let Some(f) = FACES.with(|v| v.borrow().iter().find(|f| f.0 == dpi).map(|f| f.1)) {
+        return f;
+    }
+    let f = Faces {
+        font: font("Segoe UI", 12, 400),
         small: font("Segoe UI", 11, 400),
         strong: font("Segoe UI", 12, 600),
         hero: font("Segoe UI", 16, 600),
@@ -160,19 +182,45 @@ pub unsafe fn init(scale: i32) {
         mini: font("Segoe Fluent Icons", 10, 400),
         logo: icon(16),
         big: icon(40),
-        ..Default::default()
     };
-    let font = font("Segoe UI", 12, 400);
+    FACES.with(|v| v.borrow_mut().push((dpi, f)));
+    f
+}
+/// Draw at another scale from now on. Editors and lists follow in `App::rescaled`.
+pub unsafe fn rescale(dpi: i32) {
+    let old = DPI.replace(dpi);
+    if old == dpi && UI.with(|u| !u.borrow().font.is_null()) {
+        return;
+    }
+    let f = faces();
+    UI.with(|v| {
+        let u = &mut *v.borrow_mut();
+        u.font = f.font;
+        u.side = u.side * dpi / old;
+        let s = &mut u.skin;
+        (s.small, s.strong, s.hero, s.head) = (f.small, f.strong, f.hero, f.head);
+        (s.sign, s.glyph, s.mini) = (f.sign, f.glyph, f.mini);
+        (s.logo, s.big) = (f.logo, f.big);
+        s.panel = s.panel * dpi / old;
+        // The tabs are measured again.
+        s.widths.clear();
+        s.redraw = true;
+        u.status.clear();
+    });
+}
+pub unsafe fn init(scale: i32) {
+    DPI.set(scale);
+    let panel = px(208);
     let dark = std::fs::read_to_string(settings())
         .as_deref()
         .unwrap_or("dark")
         != "light";
     UI.with(|v| {
         let mut u = v.borrow_mut();
-        u.font = font;
-        u.skin = skin;
+        u.skin.panel = panel;
         u.dark = dark;
     });
+    rescale(scale);
     menu_theme(dark);
 }
 pub unsafe fn icon(n: i32) -> HICON {
@@ -230,6 +278,7 @@ impl Hit {
 }
 thread_local! {
  pub static DPI:Cell<i32>=const{Cell::new(96)};
+ static FACES:RefCell<Vec<(i32,Faces)>>=const{RefCell::new(Vec::new())};
  static HITS:RefCell<Vec<Hit>>=const{RefCell::new(Vec::new())};
  static HOT:Cell<usize>=const{Cell::new(0)};
  static PRESS:Cell<usize>=const{Cell::new(0)};
@@ -481,6 +530,9 @@ fn hint(u: &Ui, id: usize) -> String {
         500 => "Function list",
         1500 => "Close function list",
         49 => "Split view  (F6)",
+        514 => "Stop comparing  (F8)",
+        516 => "Next difference  (F7)",
+        517 => "Previous difference  (Shift+F7)",
         2333 => "Zoom in  (Ctrl+Plus)",
         2334 => "Zoom out  (Ctrl+Minus)",
         51 if features::recording() => "Stop recording  (Ctrl+Shift+R)",
@@ -926,8 +978,21 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
     }
     rect(dc, side, y, width, bottom, c.sheet);
     if s.split {
-        let mid = (side + width) / 2;
+        let mid = side + ((width - s.strip - side) / 2).max(1);
         rect(dc, mid - 1, y, mid + 1, bottom, c.line);
+        for r in compare::gaps() {
+            rect(
+                dc,
+                r.left,
+                r.top,
+                r.right,
+                r.bottom,
+                compare::filler(u.dark),
+            );
+        }
+        if let Some(v) = &s.compare {
+            caption(dc, u, v, (side, y + p(bar_height(s.mode)), mid, width));
+        }
     }
     if s.map > 0 {
         rect(dc, width - s.map - p(1), y, width - s.map, bottom, c.line);
@@ -976,6 +1041,39 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
         }
     }
     footer(dc, u, width, h);
+}
+/// Both file names, the number of differences and the buttons to go through them.
+unsafe fn caption(dc: HDC, u: &Ui, v: &compare::Caption, at: (i32, i32, i32, i32)) {
+    let p = px;
+    let c = colors(u.dark);
+    let s = &u.skin;
+    let (left, y, mid, right) = at;
+    let end = y + p(compare::HEAD);
+    rect(dc, left, y, right, end, c.pane);
+    rect(dc, left, end - p(1), right, end, c.line);
+    let mut x = right - p(4);
+    for (id, icon) in [(514, 0xe711), (516, 0xe70d), (517, 0xe70e)] {
+        let (from, m) = (x - p(24), (y + end) / 2);
+        let hot = HOT.get() == id;
+        if hot {
+            round(dc, from, m - p(12), x, m + p(12), p(4), c.hover, c.hover)
+        }
+        let ink = if hot { c.ink } else { c.sub };
+        glyph(dc, s.mini, icon, x - p(12), m, ink);
+        area(id, from, y, x, end);
+        x = from - p(2);
+    }
+    let count = x - p(6) - extent(dc, s.small, &v.count);
+    text(dc, s.small, &v.count, count, y, x, end, c.sub, false);
+    for ((name, folder), (x, to)) in v
+        .names
+        .iter()
+        .zip([(left + p(12), mid - p(8)), (mid + p(12), count - p(10))])
+    {
+        text(dc, s.strong, name, x, y, to, end, c.ink, false);
+        let x = x + extent(dc, s.strong, name) + p(8);
+        text(dc, s.small, folder, x, y, to, end, c.sub, false);
+    }
 }
 pub fn bar_height(mode: usize) -> i32 {
     match mode {
@@ -1093,12 +1191,32 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
             .and_then(|&i| u.entries.get(i))
         {
             SetBkMode(dc, TRANSPARENT as _);
-            let active = !e.dir && u.skin.current == e.name;
+            let active = !e.dir && !e.line && u.skin.current == e.name;
             let chosen = item.itemState & 1 != 0;
             let mid = (r.top + r.bottom) / 2;
             if chosen || active {
                 let bg = if active { c.active } else { c.hover };
                 round(dc, r.left, r.top, r.right, r.bottom, px(4), bg, bg);
+            }
+            if e.line {
+                // The line number, then the text with the match marked.
+                let small = u.skin.small;
+                let n = e.hit().map_or(0, |h| h.line + 1).to_string();
+                let x = px(27);
+                text(dc, small, &n, x, r.top, r.right, r.bottom, c.sub, false);
+                let x = x + extent(dc, small, &n).max(px(20)) + px(7);
+                let end = r.right - px(6);
+                let (from, to) = e.found.as_ref().map_or((0, 0), |f| f.1);
+                let left = x + extent(dc, u.font, &e.name[..from]);
+                let right = (left + extent(dc, u.font, &e.name[from..to])).min(end);
+                if left < right {
+                    let (y, z) = (r.top + px(3), r.bottom - px(3));
+                    let bg = if chosen { c.pane } else { c.active };
+                    round(dc, left - px(1), y, right + px(1), z, px(3), bg, bg);
+                }
+                let b = r.bottom - px(1);
+                text(dc, u.font, &e.name, x, r.top, end, b, c.ink, false);
+                return;
             }
             let parent = e.name == "..   Parent folder";
             let (ic, color) = if parent {
@@ -1433,6 +1551,7 @@ unsafe fn sync_menu() {
         let main = u.skin.menu;
         for id in (13..=52)
             .chain(300..=399)
+            .chain(514..=518)
             .chain(400..400 + lang::LANGS.len())
         {
             let on = u.skin.on.contains(&id);
@@ -1440,7 +1559,7 @@ unsafe fn sync_menu() {
         }
         for id in [
             4, 6, 16, 17, 18, 39, 40, 45, 46, 52, 53, 2011, 2176, 2177, 2178, 301, 307, 308, 328,
-            329, 330, 375,
+            329, 330, 375, 515, 516, 517,
         ] {
             let off = u.skin.off.contains(&id);
             EnableMenuItem(main, id as _, if off { MF_GRAYED } else { MF_ENABLED });

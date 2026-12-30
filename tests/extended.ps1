@@ -32,7 +32,7 @@ try{
  Send-Action 61
  Start-Sleep -Milliseconds 250
  $list=[Probe]::Children($h,"ListBox")[0]
- Assert-Editor ([Probe]::S($list,395) -eq 1) "recursive search"
+ Assert-Editor ([Probe]::S($list,395) -eq 2) "recursive search"
  [void][Probe]::S($list,390,0)
  Send-Action 131122
  $e=[Probe]::Children($h,'Scintilla')[0]

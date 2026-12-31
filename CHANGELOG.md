@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CSV and TSV files show their columns lined up, with lines between them. The file itself doesn't change. Turn it on or off with F9, the toolbar button or View > Show CSV columns, and SwiftPad remembers your choice.
+
 ## 0.9.0
 
 - SwiftPad now runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts. Plugins > Add plugin takes the `.zip` or `.dll` file.

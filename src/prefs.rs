@@ -31,6 +31,8 @@ pub struct Prefs {
     pub blanks: bool,
     pub ends: bool,
     pub map: bool,
+    /// Show CSV files in columns.
+    pub table: bool,
     pub outline: bool,
     /// Keep tabs and unsaved text after closing.
     pub remember: bool,
@@ -51,13 +53,14 @@ impl Default for Prefs {
             blanks: false,
             ends: false,
             map: false,
+            table: true,
             outline: false,
             remember: true,
         }
     }
 }
 impl Prefs {
-    fn switches(&mut self) -> [(&'static str, &mut bool); 12] {
+    fn switches(&mut self) -> [(&'static str, &mut bool); 13] {
         [
             ("spaces", &mut self.spaces),
             ("indent", &mut self.indent),
@@ -69,6 +72,7 @@ impl Prefs {
             ("whitespace", &mut self.blanks),
             ("line-ends", &mut self.ends),
             ("map", &mut self.map),
+            ("columns", &mut self.table),
             ("functions", &mut self.outline),
             ("remember", &mut self.remember),
         ]

@@ -1,3 +1,15 @@
+diff --git a/include/ScintillaMessages.h b/include/ScintillaMessages.h
+index 22eb405..4f0d66f 100644
+--- a/include/ScintillaMessages.h
++++ b/include/ScintillaMessages.h
+@@ -64,6 +64,7 @@ enum class Message {
+ 	SetTabMinimumWidth = 2724,
+ 	GetTabMinimumWidth = 2725,
+ 	ClearTabStops = 2675,
++	ShowTable = 2990,
+ 	AddTabStop = 2676,
+ 	GetNextTabStop = 2677,
+ 	SetCodePage = 2037,
 diff --git a/src/CellBuffer.cxx b/src/CellBuffer.cxx
 index 3f10294..caa0ff6 100644
 --- a/src/CellBuffer.cxx
@@ -37,10 +49,26 @@ index 3f10294..caa0ff6 100644
  			uint8_t type;
  			while ((type = eolTable[ch]) == 0 && ptr < end) {
 diff --git a/src/EditView.cxx b/src/EditView.cxx
-index 4efede1..298ffbd 100644
+index 4efede1..5f98d41 100644
 --- a/src/EditView.cxx
 +++ b/src/EditView.cxx
-@@ -1396,7 +1396,10 @@ void EditView::DrawAnnotation(Surface *surface, const EditModel &model, const Vi
+@@ -241,6 +241,15 @@ XYPOSITION EditView::NextTabstopPos(Sci::Line line, XYPOSITION x, XYPOSITION tab
+ 	return (static_cast<int>((x + tabWidthMinimumPixels) / tabWidth) + 1) * tabWidth;
+ }
+ 
++char EditView::TableSeparator() const noexcept {
++	return table.separator;
++}
++
++XYPOSITION EditView::NextColumnPos(size_t column, XYPOSITION x) const noexcept {
++	const XYPOSITION least = x + 2 * table.pad;
++	return column < table.stops.size() ? std::max<XYPOSITION>(least, table.stops[column]) : least;
++}
++
+ bool EditView::ClearTabstops(Sci::Line line) noexcept {
+ 	return ldTabstops && ldTabstops->ClearTabstops(line);
+ }
+@@ -1396,7 +1405,10 @@ void EditView::DrawAnnotation(Surface *surface, const EditModel &model, const Vi
  	const StyledText stAnnotation = model.pdoc->AnnotationStyledText(line);
  	if (stAnnotation.text && ValidStyledText(vsDraw, vsDraw.annotationStyleOffset, stAnnotation)) {
  		if (FlagSet(phase, DrawPhase::back)) {
@@ -52,7 +80,26 @@ index 4efede1..298ffbd 100644
  		}
  		rcSegment.left = static_cast<XYPOSITION>(xOrigin);
  		if (model.trackLineWidth || AnnotationBoxedOrIndented(vsDraw.annotationVisible)) {
-@@ -2753,7 +2756,7 @@ Sci::Position EditView::FormatRange(bool draw, CharacterRangeFull chrg, Rectangl
+@@ -2220,7 +2232,17 @@ void EditView::DrawForeground(Surface *surface, const EditModel &model, const Vi
+ 				textFore = *selectionFore;
+ 			}
+ 			ColourRGBA textBack = TextBackground(model, vsDraw, ll, background, inSelection, inHotspot, styleMain, i);
+-			if (ts.representation) {
++			if (ts.representation && std::binary_search(ll->separators.begin(), ll->separators.end(), static_cast<int>(i))) {
++				// SwiftPad: a line between two columns stands for the separator.
++				inIndentation = false;
++				if (phasesDraw == PhasesDraw::One) {
++					surface->FillRectangleAligned(rcSegment, Fill(textBack));
++				}
++				PRectangle rcDivider = rcLine;
++				rcDivider.left = std::floor(horizontal.right) - table.pad;
++				rcDivider.right = rcDivider.left + 1;
++				surface->FillRectangleAligned(rcDivider, Fill(table.line));
++			} else if (ts.representation) {
+ 				if (ll->chars[i] == '\t' && vsDraw.tabDrawMode != TabDrawMode::ControlChar) {
+ 					// Tab display
+ 					if (phasesDraw == PhasesDraw::One) {
+@@ -2753,7 +2775,7 @@ Sci::Position EditView::FormatRange(bool draw, CharacterRangeFull chrg, Rectangl
  	}
  	// White background for the line numbers if PrintOption::ScreenColours isn't used
  	if (colourMode != PrintOption::ScreenColours) {
@@ -61,11 +108,47 @@ index 4efede1..298ffbd 100644
  	}
  
  	// Printing uses different margins, so reset screen margins
+diff --git a/src/EditView.h b/src/EditView.h
+index c0ec6bb..18d9b1d 100644
+--- a/src/EditView.h
++++ b/src/EditView.h
+@@ -112,6 +112,18 @@ public:
+ 
+ 	void ClearAllTabstops() noexcept;
+ 	[[nodiscard]] XYPOSITION NextTabstopPos(Sci::Line line, XYPOSITION x, XYPOSITION tabWidth) const noexcept override;
++	// SwiftPad: shows text with separators as a table.
++	struct Table {
++		char separator = 0;
++		int pad = 0;
++		ColourRGBA line;
++		std::vector<int> stops;
++		bool operator==(const Table &other) const noexcept {
++			return separator == other.separator && pad == other.pad && line == other.line && stops == other.stops;
++		}
++	} table;
++	[[nodiscard]] char TableSeparator() const noexcept override;
++	[[nodiscard]] XYPOSITION NextColumnPos(size_t column, XYPOSITION x) const noexcept override;
+ 	bool ClearTabstops(Sci::Line line) noexcept;
+ 	bool AddTabstop(Sci::Line line, int x);
+ 	int GetNextTabstop(Sci::Line line, int x) const noexcept;
 diff --git a/src/Editor.cxx b/src/Editor.cxx
-index 44edf00..1f7ad8e 100644
+index 44edf00..a6bc69b 100644
 --- a/src/Editor.cxx
 +++ b/src/Editor.cxx
-@@ -6049,31 +6049,31 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -235,6 +235,12 @@ void Editor::Finalise() {
+ 
+ void Editor::SetRepresentations() {
+ 	reprs->SetDefaultRepresentations(pdoc->dbcsCodePage);
++	// SwiftPad: separators are drawn by themselves, so they can have their own width.
++	if (view.table.separator && view.table.separator != '\t') {
++		const std::string_view text(&view.table.separator, 1);
++		reprs->SetRepresentation(text, text);
++		reprs->SetRepresentationAppearance(text, RepresentationAppearance::Plain);
++	}
+ }
+ 
+ void Editor::DropGraphics() noexcept {
+@@ -6049,31 +6055,31 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  	vs.EnsureStyle(wParam);
  	switch (iMessage) {
  	case Message::StyleSetFore:
@@ -106,7 +189,7 @@ index 44edf00..1f7ad8e 100644
  		break;
  	case Message::StyleSetFont:
  		if (lParam != 0) {
-@@ -6081,21 +6081,21 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -6081,21 +6087,21 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  		}
  		break;
  	case Message::StyleSetUnderline:
@@ -133,7 +216,7 @@ index 44edf00..1f7ad8e 100644
  		const int classified = UTF8Classify(utf8);
  		if (!(classified & UTF8MaskInvalid)) {
  			// valid UTF-8
-@@ -6107,13 +6107,13 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -6107,13 +6113,13 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  		break;
  	}
  	case Message::StyleSetChangeable:
@@ -150,6 +233,36 @@ index 44edf00..1f7ad8e 100644
  		break;
  	default:
  		break;
+@@ -7150,6 +7156,29 @@ sptr_t Editor::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+ 	case Message::GetTabMinimumWidth:
+ 		return view.tabWidthMinimumPixels;
+ 
++	case Message::ShowTable: {
++			// SwiftPad: show a table. wParam is the separator or 0, and lParam points to
++			// the space beside a line, its colour, the number of columns and their starts.
++			EditView::Table table;
++			if (const int *v = reinterpret_cast<const int *>(lParam); v && wParam) {
++				table.separator = static_cast<char>(wParam);
++				table.pad = v[0];
++				table.line = ColourRGBA::FromRGB(v[1]);
++				table.stops.assign(v + 3, v + 3 + v[2]);
++			}
++			if (table == view.table) {
++				return 0;
++			}
++			const bool separates = table.separator != view.table.separator;
++			view.table = std::move(table);
++			if (separates) {
++				SetRepresentations();
++			}
++			view.llc.Invalidate(LineLayout::ValidLevel::invalid);
++			Redraw();
++		}
++		return 1;
++
+ 	case Message::ClearTabStops:
+ 		if (view.ClearTabstops(LineFromUPtr(wParam))) {
+ 			const DocModification mh(ModificationFlags::ChangeTabStops, 0, 0, 0, nullptr, LineFromUPtr(wParam));
 diff --git a/src/KeyMap.cxx b/src/KeyMap.cxx
 index b935b36..7ce76f9 100644
 --- a/src/KeyMap.cxx
@@ -247,10 +360,67 @@ index 9f56845..172c6c9 100644
  	} else {
  		if (annotations.Length() && (line >= 0) && (line < annotations.Length()) && annotations[line]) {
 diff --git a/src/PositionCache.cxx b/src/PositionCache.cxx
-index 409c785..ba4b208 100644
+index 409c785..52ec416 100644
 --- a/src/PositionCache.cxx
 +++ b/src/PositionCache.cxx
-@@ -745,10 +745,17 @@ void Hexits(char *hexits, int ch) noexcept {
+@@ -411,12 +411,39 @@ void LineLayout::WrapLine(const Document *pdoc, Sci::Position posLineStart, Wrap
+ }
+ 
+ void LineLayout::CalculatePositions(Sci::Line line, const TabStopProvider &tsp, const ViewStyle &vstyle) noexcept {
++	// SwiftPad: find the separators outside quotes.
++	separators.clear();
++	if (const char separator = tsp.TableSeparator()) {
++		bool start = true;
++		bool quoted = false;
++		bool open = false;
++		for (int i = 0; i < numCharsBeforeEOL; i++) {
++			if (chars[i] == separator && !open) {
++				separators.push_back(i);
++				start = true;
++				quoted = false;
++			} else {
++				if (chars[i] == '"' && (start || quoted)) {
++					quoted = true;
++					open = !open;
++				}
++				start = false;
++			}
++		}
++	}
++	const auto separates = [this](size_t column, int i) noexcept {
++		return column < separators.size() && separators[column] == i;
++	};
++	size_t column = 0;
++
+ 	XYPOSITION widthAccurate = 0.0;
+ 	// Calculate accurate width of whole line
+ 	for (int i = 0; i < numCharsInLine; i++) {
+ 		const XWidth widthChar = GetValue(i);
+ 		widthAccurate += widthChar;
+-		if (chars[i] == '\t' && vstyle.tabDrawMode != TabDrawMode::ControlChar) {
++		if (separates(column, i)) {
++			widthAccurate = tsp.NextColumnPos(column++, widthAccurate - widthChar);
++		} else if (chars[i] == '\t' && vstyle.tabDrawMode != TabDrawMode::ControlChar) {
+ 			widthAccurate = tsp.NextTabstopPos(line, widthAccurate, vstyle.tabWidth);
+ 		}
+ 	}
+@@ -424,11 +451,14 @@ void LineLayout::CalculatePositions(Sci::Line line, const TabStopProvider &tsp,
+ 
+ 	// Accumulate absolute positions from widths and expand tabs
+ 	XYPOSITION xPosition = 0.0;
++	column = 0;
+ 	for (int i = 0; i < numCharsInLine; i++) {
+ 		const XWidth widthChar = GetValue(i);
+ 		SetPosition(i, xPosition);
+ 		xPosition += widthChar;
+-		if (chars[i] == '\t' && vstyle.tabDrawMode != TabDrawMode::ControlChar) {
++		if (separates(column, i)) {
++			xPosition = tsp.NextColumnPos(column++, xPosition - widthChar);
++		} else if (chars[i] == '\t' && vstyle.tabDrawMode != TabDrawMode::ControlChar) {
+ 			xPosition = tsp.NextTabstopPos(line, xPosition, vstyle.tabWidth);
+ 		}
+ 	}
+@@ -745,10 +775,17 @@ void Hexits(char *hexits, int ch) noexcept {
  
  }
  
@@ -269,7 +439,7 @@ index 409c785..ba4b208 100644
  		if (inserted) {
  			// New entry so increment for first byte
  			const unsigned char ucStart = charBytes.empty() ? 0 : charBytes[0];
-@@ -764,6 +771,7 @@ void SpecialRepresentations::SetRepresentation(std::string_view charBytes, std::
+@@ -764,6 +801,7 @@ void SpecialRepresentations::SetRepresentation(std::string_view charBytes, std::
  void SpecialRepresentations::SetRepresentationAppearance(std::string_view charBytes, RepresentationAppearance appearance) {
  	if (charBytes.length() <= 4) {
  		const unsigned int key = KeyFromString(charBytes);
@@ -277,7 +447,7 @@ index 409c785..ba4b208 100644
  		const MapRepresentation::iterator it = mapReprs.find(key);
  		if (it == mapReprs.end()) {
  			// Not present so fail
-@@ -776,6 +784,7 @@ void SpecialRepresentations::SetRepresentationAppearance(std::string_view charBy
+@@ -776,6 +814,7 @@ void SpecialRepresentations::SetRepresentationAppearance(std::string_view charBy
  void SpecialRepresentations::SetRepresentationColour(std::string_view charBytes, ColourRGBA colour) {
  	if (charBytes.length() <= 4) {
  		const unsigned int key = KeyFromString(charBytes);
@@ -285,7 +455,7 @@ index 409c785..ba4b208 100644
  		const MapRepresentation::iterator it = mapReprs.find(key);
  		if (it == mapReprs.end()) {
  			// Not present so fail
-@@ -789,6 +798,7 @@ void SpecialRepresentations::SetRepresentationColour(std::string_view charBytes,
+@@ -789,6 +828,7 @@ void SpecialRepresentations::SetRepresentationColour(std::string_view charBytes,
  void SpecialRepresentations::ClearRepresentation(std::string_view charBytes) {
  	if (charBytes.length() <= 4) {
  		const unsigned int key = KeyFromString(charBytes);
@@ -293,7 +463,7 @@ index 409c785..ba4b208 100644
  		const MapRepresentation::iterator it = mapReprs.find(key);
  		if (it != mapReprs.end()) {
  			mapReprs.erase(it);
-@@ -809,8 +819,8 @@ const Representation *SpecialRepresentations::GetRepresentation(std::string_view
+@@ -809,8 +849,8 @@ const Representation *SpecialRepresentations::GetRepresentation(std::string_view
  	if (key > maxKey) {
  		return nullptr;
  	}
@@ -304,7 +474,7 @@ index 409c785..ba4b208 100644
  		return &(it->second);
  	}
  	return nullptr;
-@@ -827,7 +837,7 @@ const Representation *SpecialRepresentations::RepresentationFromCharacter(std::s
+@@ -827,7 +867,7 @@ const Representation *SpecialRepresentations::RepresentationFromCharacter(std::s
  }
  
  void SpecialRepresentations::Clear() {
@@ -313,7 +483,7 @@ index 409c785..ba4b208 100644
  	constexpr unsigned short none = 0;
  	std::fill(startByteHasReprs, std::end(startByteHasReprs), none);
  	maxKey = 0;
-@@ -835,6 +845,12 @@ void SpecialRepresentations::Clear() {
+@@ -835,6 +875,12 @@ void SpecialRepresentations::Clear() {
  }
  
  void SpecialRepresentations::SetDefaultRepresentations(int dbcsCodePage) {
@@ -326,7 +496,7 @@ index 409c785..ba4b208 100644
  	Clear();
  
  	// C0 control set
-@@ -868,6 +884,7 @@ void SpecialRepresentations::SetDefaultRepresentations(int dbcsCodePage) {
+@@ -868,6 +914,7 @@ void SpecialRepresentations::SetDefaultRepresentations(int dbcsCodePage) {
  			}
  		}
  	}
@@ -334,7 +504,7 @@ index 409c785..ba4b208 100644
  }
  
  void BreakFinder::Insert(Sci::Position val) {
-@@ -1067,7 +1084,8 @@ public:
+@@ -1067,7 +1114,8 @@ public:
  };
  
  class PositionCache : public IPositionCache {
@@ -344,7 +514,7 @@ index 409c785..ba4b208 100644
  	std::mutex mutex;
  	uint16_t clock = 1;
  	bool allClear = true;
-@@ -1156,22 +1174,18 @@ void PositionCacheEntry::ResetClock() noexcept {
+@@ -1156,22 +1204,18 @@ void PositionCacheEntry::ResetClock() noexcept {
  PositionCache::PositionCache() = default;
  
  void PositionCache::Clear() noexcept {
@@ -370,7 +540,7 @@ index 409c785..ba4b208 100644
  }
  
  void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, unsigned int styleNumber,
-@@ -1188,22 +1202,25 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
+@@ -1188,22 +1232,25 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
  	}
  
  	constexpr size_t maxCachedLength = 40;
@@ -400,7 +570,7 @@ index 409c785..ba4b208 100644
  		if (pces[probe2].Retrieve(styleNumber, unicode, sv, positions)) {
  			return;
  		}
-@@ -1219,7 +1236,7 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
+@@ -1219,7 +1266,7 @@ void PositionCache::MeasureWidths(Surface *surface, const ViewStyle &vstyle, uns
  	} else {
  		surface->MeasureWidths(fontStyle, sv, positions);
  	}
@@ -410,10 +580,30 @@ index 409c785..ba4b208 100644
  		std::unique_lock<std::mutex> guard(mutex, std::defer_lock);
  		if (needsLocking) {
 diff --git a/src/PositionCache.h b/src/PositionCache.h
-index 26432fb..170ee2a 100644
+index 26432fb..625b932 100644
 --- a/src/PositionCache.h
 +++ b/src/PositionCache.h
-@@ -221,7 +221,8 @@ const char *ControlCharacterString(unsigned char ch) noexcept;
+@@ -49,6 +49,9 @@ using XWidth = float;
+ // A protocol for providing tab stops without exposing all of EditView.
+ struct TabStopProvider {
+ 	[[nodiscard]] virtual XYPOSITION NextTabstopPos(Sci::Line line, XYPOSITION x, XYPOSITION tabWidth) const noexcept = 0;
++	// SwiftPad: the character between table columns, or 0, and where the next column starts.
++	[[nodiscard]] virtual char TableSeparator() const noexcept = 0;
++	[[nodiscard]] virtual XYPOSITION NextColumnPos(size_t column, XYPOSITION x) const noexcept = 0;
+ };
+ 
+ class XPositions {
+@@ -103,6 +106,9 @@ public:
+ 
+ 	std::unique_ptr<BidiData> bidiData;
+ 
++	// SwiftPad: where the columns of a table end
++	std::vector<int> separators;
++
+ 	// Wrapped line support
+ 	int widthLine = wrapWidthInfinite;
+ 	int lines = 1;
+@@ -221,7 +227,8 @@ const char *ControlCharacterString(unsigned char ch) noexcept;
  void Hexits(char *hexits, int ch) noexcept;
  
  class SpecialRepresentations {
@@ -783,7 +973,7 @@ index d995dec..e5cec85 100644
  	std::vector<LineMarker> markers;
  	int largestMarkerHeight;
 diff --git a/win32/PlatWin.cxx b/win32/PlatWin.cxx
-index 7fb750d..8902ea9 100644
+index 6154538..5f2f8f0 100644
 --- a/win32/PlatWin.cxx
 +++ b/win32/PlatWin.cxx
 @@ -237,7 +237,9 @@ constexpr BITMAPV5HEADER BitMapHeader(int width, int height) noexcept {

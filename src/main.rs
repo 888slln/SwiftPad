@@ -29,6 +29,7 @@ mod scan;
 mod session;
 mod sheet;
 mod shell;
+mod table;
 mod tidy;
 mod view;
 use io::*;
@@ -391,6 +392,7 @@ unsafe fn menu() {
             (25, "Show line endings"),
             (372, "Show indent guides"),
             (373, "Show line numbers"),
+            (378, "Show CSV columns\tF9"),
             sep,
             (58, "Fold all"),
             (59, "Unfold all"),
@@ -911,6 +913,7 @@ impl Doc {
             self.s(m, a, 0);
         }
         self.margin(&p);
+        table::dress(self);
         compare::dress(self);
     }
     /// Fit the margins to the scale of the display.
@@ -1345,6 +1348,7 @@ impl App {
         let d = self.d();
         let p = prefs::get();
         let index = lang::place(d.lang);
+        let table = table::kind(d.path.as_deref()).is_some();
         let on = [
             (13, p.wrap),
             (14, chrome::panel_open()),
@@ -1356,6 +1360,7 @@ impl App {
             (370, self.top),
             (371, self.full.is_some()),
             (372, p.guides),
+            (378, table && p.table),
             (373, p.numbers),
             (374, p.map),
             (500, p.outline),
@@ -1390,6 +1395,7 @@ impl App {
             }
         };
         unless(d.dirty(), &[4]);
+        unless(table, &[378]);
         unless(self.docs.iter().any(|d| d.dirty()), &[6]);
         unless(d.get(2174) != 0, &[2176]);
         unless(d.get(2016) != 0, &[2011]);
@@ -1470,7 +1476,10 @@ impl App {
                     caret += &format!("   Sel {} | {}", group(selected), group(rows as _));
                 }
                 u.skin.stats = vec![
-                    d.lang.name.into(),
+                    match table::kind(d.path.as_deref()) {
+                        Some(kind) if d.lang.lexer.is_empty() => kind.into(),
+                        _ => d.lang.name.into(),
+                    },
                     d.enc.label().into(),
                     ["CRLF", "CR", "LF"][d.get(2030).min(2)].into(),
                     format!("{} bytes   {}", group(bytes), plural(lines, "line")),
@@ -1796,6 +1805,18 @@ impl App {
             371 => self.full_screen(),
             372 => flip(|p| &mut p.guides),
             373 => flip(|p| &mut p.numbers),
+            378 if table::kind(self.d().path.as_deref()).is_none() => {
+                prefs::note("Columns are for CSV and TSV files");
+                return;
+            }
+            378 => {
+                flip(|p| &mut p.table);
+                prefs::note(if prefs::get().table {
+                    "Showing columns"
+                } else {
+                    "Showing plain text"
+                });
+            }
             374 => {
                 flip(|p| &mut p.map);
                 self.sync_map();
@@ -1950,7 +1971,7 @@ impl App {
             }
             _ => {}
         }
-        if matches!(id, 38 | 372..=374 | 381..=391) {
+        if matches!(id, 38 | 372..=374 | 378 | 381..=391) {
             self.apply()
         }
         if matches!(id, 380 | 390 | 391) {
@@ -2735,6 +2756,7 @@ impl App {
             match k {
                 113 if shift => 324,
                 113 => 23,
+                120 => 378,
                 122 => 371,
                 121 => {
                     chrome::popup(self.h, 800);

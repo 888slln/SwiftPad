@@ -461,6 +461,7 @@ const WHITESPACE: u32 = 1;
 const GUIDES: u32 = 2;
 const MAP: u32 = 3;
 const SPLIT: u32 = 4;
+const TABLE: u32 = 5;
 pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
     if ch < 32 {
         if ch == WHITESPACE {
@@ -497,6 +498,10 @@ pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
             RoundRect(dc, x - px(7), y - px(6), x + px(7), y + px(6), px(3), px(3));
             if ch == SPLIT {
                 line(0, -5, 0, 5);
+            } else if ch == TABLE {
+                line(-2, -5, -2, 5);
+                line(3, -5, 3, 5);
+                line(-6, -2, 6, -2);
             } else {
                 line(2, -5, 2, 5);
                 line(-5, -3, 0, -3);
@@ -568,6 +573,7 @@ fn hint(u: &Ui, id: usize) -> String {
         13 => "Word wrap",
         24 => "Show whitespace",
         372 => "Indent guides",
+        378 => "CSV columns  (F9)",
         374 => "Document map",
         500 => "Function list",
         1500 => "Close function list",
@@ -811,6 +817,12 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
             tool(dc, u, id, ic, x);
             x += p(26);
         }
+    }
+    // Only for files that have columns.
+    if !s.off.contains(&378) && x + p(26 + 9) <= limit {
+        rect(dc, x + p(4), p(BAR + 7), x + p(5), p(BAR + 23), c.line);
+        tool(dc, u, 378, TABLE, x + p(9));
+        x += p(26 + 9);
     }
     for (i, e) in s.extra.iter().enumerate() {
         if x + p(26 + 9) > limit {

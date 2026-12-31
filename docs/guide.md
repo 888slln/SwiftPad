@@ -12,6 +12,7 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 - [Find and replace](#find-and-replace)
 - [Editing](#editing)
 - [Compare two files](#compare-two-files)
+- [CSV files](#csv-files)
 - [JSON and XML](#json-and-xml)
 - [Large files](#large-files)
 - [Remembered tabs](#remembered-tabs)
@@ -93,6 +94,17 @@ Open both files and press F8. With more than two tabs, SwiftPad asks which one t
 - Other tabs still work normally. Go back to either file to see the comparison again, and press F8 to end it.
 
 Files that are shown a page at a time, or are larger than 64 MiB, can't be compared.
+
+## CSV files
+
+SwiftPad lines up the columns of `.csv`, `.tsv` and `.tab` files and draws lines between them. Only the view changes. The file keeps its commas, and you edit it as usual.
+
+- **On or off:** press F9, click the table button in the toolbar, or choose View > Show CSV columns. SwiftPad remembers your choice.
+- **Separators:** commas, semicolons, tabs and vertical bars all work, and SwiftPad picks the right one. A separator inside quotes stays part of its cell.
+- **Long cells:** a cell with more than 100 characters pushes the rest of its row to the right.
+- **Cells with line breaks:** each line is lined up by itself, so these rows can look uneven.
+
+Word wrap has no effect while columns show.
 
 ## JSON and XML
 

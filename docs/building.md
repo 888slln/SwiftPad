@@ -44,6 +44,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/pattern.rs` | Regular expressions |
 | `src/compare.rs`, `src/diff.rs` | Two files side by side, and what differs between them |
 | `src/tidy.rs` | JSON and XML |
+| `src/table.rs` | Columns of CSV files |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
@@ -70,6 +71,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 - Drag and drop gets ready just after the window opens, not before.
 - The coloured boxes behind matches are drawn about five times faster.
 - Notes between lines can fill the whole row with a colour and have any number of rows. Comparing files uses that.
+- Text with separators can be drawn as a table. CSV files use that.
 
 `tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
 

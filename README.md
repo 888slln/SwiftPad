@@ -73,6 +73,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
+| **CSV** | See columns lined up with lines between them, without changing the file. F9 turns it on or off |
 | **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
 | **Plugins** | Runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |

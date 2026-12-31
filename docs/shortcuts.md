@@ -79,6 +79,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Keys | Action |
 |---|---|
 | F6 | Split view |
+| F9 | Show or hide CSV columns |
 | F11 | Full screen |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom in, out or reset |
 | F5 | Refresh the folder, or stop a search |

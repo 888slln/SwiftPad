@@ -64,8 +64,17 @@ pub unsafe fn notify(h: HWND, p: isize) {
             session::edited(n.h, n.kind & 1 != 0, n.position as _, n.length as _)
         }
         2001 => edit::typed(n.h, n.ch as u32),
-        2007 => compare::scrolled(n.h, n.updated),
-        2018 => compare::zoomed(n.h),
+        2007 => {
+            // Not when only the selection changed.
+            if n.updated & !2 != 0 {
+                table::update(n.h, n.updated & 1 != 0, false);
+            }
+            compare::scrolled(n.h, n.updated)
+        }
+        2018 => {
+            table::update(n.h, false, true);
+            compare::zoomed(n.h)
+        }
         2010 if n.margin == 1 => {
             let line = send(n.h, 2166, n.position as _, 0) as usize;
             let set = send(n.h, 2046, line, 0) & edit::BOOKMARKS != 0;

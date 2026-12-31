@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 - CSV and TSV files show their columns lined up, with lines between them. The file itself doesn't change. Turn it on or off with F9, the toolbar button or View > Show CSV columns, and SwiftPad remembers your choice.
 

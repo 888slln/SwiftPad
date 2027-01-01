@@ -86,4 +86,11 @@ try{
  Send-Command 388;Assert-Editor (!(Test-Path $state)) 'switching it off deletes the copies'
  Assert-Editor (!(Test-Path "$home1\SwiftPad\searches.txt")) 'and earlier searches'
  Assert-Editor ([Probe]::S($h,0x11) -eq 0) 'a restart waits when unsaved text would be lost'
+ # An extra window crashed. Another one must not write over its text.
+ Stop-Editor;$home1+='-crash';[void][IO.Directory]::CreateDirectory($home1)
+ Open-Editor;$main=$p;Open-Editor '--new';Send-Keys 'rescued';Wait-App 3200;Stop-Editor
+ Open-Editor '--new';Send-Keys 'other';Wait-App 3200
+ $kept=@(Get-ChildItem "$home1\SwiftPad\tabs-*" -Recurse -Filter '*.txt'|ForEach-Object{[IO.File]::ReadAllText($_)})
+ Stop-Editor;$p=$main
+ Assert-Editor ($kept -ccontains 'rescued' -and $kept -ccontains 'other') 'a new extra window leaves the text of a crashed one alone'
 }finally{Stop-Editor}

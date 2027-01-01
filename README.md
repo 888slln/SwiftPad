@@ -30,10 +30,16 @@ SwiftPad is a free, open-source text and code editor for people who like Notepad
 
 Pick one from the [latest release](https://github.com/888slln/SwiftPad/releases/latest):
 
-- **`SwiftPad-Setup-x64.exe`** installs SwiftPad for your account and adds it to the Start menu and to Open with for text files. Run a newer one to update.
-- **`SwiftPad-x64.zip`** needs no installation. Extract it anywhere and run `SwiftPad.exe`.
+| | With updates | Offline, you update it |
+|---|---|---|
+| **Installed** | `SwiftPad-Setup-x64.exe` | `SwiftPad-Offline-Setup-x64.exe` |
+| **No installation** | `SwiftPad-x64.zip` | `SwiftPad-Offline-x64.zip` |
 
-SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the SHA-256 hash of both files so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
+Setup installs SwiftPad for your account and adds it to the Start menu and to Open with for text files. With a ZIP, extract it anywhere and run `SwiftPad.exe`.
+
+Both versions are the same editor. With updates, a small **Update available** box appears at the top when there is a new version. Click it and agree to update and restart, or ignore it. Open tabs and unsaved text come back. The offline one is built without the updater, so it never connects to anything by itself. To update it, run a newer offline setup, or extract a newer offline ZIP over the old files.
+
+SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the SHA-256 hash of every file so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
 
 To uninstall, remove SwiftPad in Windows Settings > Apps. If you used the ZIP, turn off Settings > Text files in Windows if you set it up, then delete the folder. Settings and remembered tabs stay in `%LOCALAPPDATA%\SwiftPad` until you delete that too.
 
@@ -73,6 +79,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. Drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
+| **Markdown** | Press F9 to see it formatted and keep typing. Symbols hide until the caret is next to them |
 | **CSV** | See columns lined up with lines between them, without changing the file. F9 turns it on or off |
 | **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
 | **Plugins** | Runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts |
@@ -159,7 +166,11 @@ See [building and testing](docs/building.md) for more.
 
 ## Privacy
 
-SwiftPad has no telemetry, accounts or update checks. Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Plugins are separate software and may behave differently.
+SwiftPad has no telemetry and no accounts. The only thing it does online by itself is look for a new version once a day. For that it asks GitHub about the [latest release](https://github.com/888slln/SwiftPad/releases/latest). Only if you choose to update, it downloads the same ZIP file you can get there. It sends the name SwiftPad and nothing else: no version, no ID and nothing about you or your PC. As with any website, GitHub sees your IP address. You can turn this off with Settings > Look for updates.
+
+The offline version has no updater in it and never goes online by itself. Clicking a web link still opens your browser. Plugins are separate programs and may do so in either version.
+
+Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Plugins are separate software and may behave differently.
 
 ## License
 

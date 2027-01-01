@@ -5,6 +5,7 @@
 $usual='ALLUSERSPROFILE','APPDATA','CommonProgramFiles','CommonProgramFiles(x86)','CommonProgramW6432','COMPUTERNAME','ComSpec','DriverData','HOMEDRIVE','HOMEPATH','LOCALAPPDATA','LOGONSERVER','NUMBER_OF_PROCESSORS','OneDrive','OS','Path','PATHEXT','PROCESSOR_ARCHITECTURE','PROCESSOR_IDENTIFIER','PROCESSOR_LEVEL','PROCESSOR_REVISION','ProgramData','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PSModulePath','PUBLIC','SESSIONNAME','SystemDrive','SystemRoot','TEMP','TMP','USERDOMAIN','USERDOMAIN_ROAMINGPROFILE','USERNAME','USERPROFILE','windir'
 $env:Path=[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')
 Get-ChildItem env:|Where-Object Name -notin $usual|ForEach-Object{Remove-Item "env:$($_.Name)"}
+$env:SWIFTPAD_UPDATES='off'
 # SwiftPad uses its default settings and remembers tabs, but each run starts
 # without any from the run before.
 function Reset-Tabs {foreach($x in 'settings.txt','tabs'){if(Test-Path "$env:LOCALAPPDATA\SwiftPad\$x"){Remove-Item "$env:LOCALAPPDATA\SwiftPad\$x" -Recurse}}}

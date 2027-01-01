@@ -33,7 +33,7 @@ if($had){throw 'SwiftPad is installed here, so this test would replace it.'}
 $p=Start-Process $setup -PassThru
 $w=Get-Popup $p 'Install SwiftPad *';Send-Key $w 13;$w=Get-Popup $p 'SwiftPad is installed';Send-Key $w 27
 Assert-Editor ((Wait-Exit $p) -eq 0 -and (Test-Path $exe) -and (Test-Path $link)) 'install the program and a Start menu entry'
-$same=!(Get-ChildItem $dir|Where-Object{(Get-FileHash $_).Hash -ne (Get-FileHash (Join-Path "$root\dist\SwiftPad" $_.Name)).Hash})
+$same=!(Get-ChildItem $dir|Where-Object{(Get-FileHash $_).Hash -ne (Get-FileHash (Join-Path (Split-Path $swift) $_.Name)).Hash})
 Assert-Editor $same 'the files are the same as in the ZIP'
 $target=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 # Windows writes out short folder names like RUNNER~1 in full.

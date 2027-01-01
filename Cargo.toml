@@ -10,6 +10,8 @@ publish = false
 [features]
 # Builds the setup program instead of the editor. See build.ps1.
 setup = []
+# Leaves out the updater, so that nothing in the program goes online.
+offline = []
 
 [dependencies.windows-sys]
 version = "0.61.2"

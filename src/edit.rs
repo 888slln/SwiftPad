@@ -1072,7 +1072,7 @@ impl App {
         }
     }
 }
-fn digest(kind: usize, data: &[u8]) -> Option<String> {
+pub fn digest(kind: usize, data: &[u8]) -> Option<String> {
     use windows_sys::Win32::Security::Cryptography::*;
     let (alg, n) = [
         (BCRYPT_MD5_ALG_HANDLE, 16),
@@ -1199,7 +1199,8 @@ pub unsafe fn typed(h: HWND, ch: u32) {
             return;
         }
     }
-    if p.complete && !lang.lexer.is_empty() && ch < 0x110000 && (ch > 127 || is_word(ch as u8)) {
+    let code = !lang.lexer.is_empty() && !markdown::on(h);
+    if p.complete && code && ch < 0x110000 && (ch > 127 || is_word(ch as u8)) {
         let style = s(2010, pos.saturating_sub(1), 0) as usize;
         let quiet = lang
             .styles

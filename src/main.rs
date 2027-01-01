@@ -19,6 +19,7 @@ mod kinds;
 mod lang;
 mod large;
 mod late;
+mod markdown;
 mod menus;
 mod outline;
 mod pattern;
@@ -33,6 +34,8 @@ mod shell;
 mod table;
 mod themes;
 mod tidy;
+#[cfg(not(feature = "offline"))]
+mod update;
 mod view;
 use io::*;
 use sheet::Tone;
@@ -420,6 +423,7 @@ unsafe fn menu() {
             (372, "Show indent guides"),
             (373, "Show line numbers"),
             (378, "Show CSV columns\tF9"),
+            (395, "Show formatted Markdown\tF9"),
             sep,
             (58, "Fold all"),
             (59, "Unfold all"),
@@ -453,6 +457,8 @@ unsafe fn menu() {
             sep,
             (388, "Remember tabs and unsaved text"),
             (389, "Get ready when Windows starts"),
+            #[cfg(not(feature = "offline"))]
+            (399, "Look for updates"),
             sep,
             (509, "Text files in Windows…"),
         ],
@@ -484,7 +490,13 @@ unsafe fn menu() {
             (plugin::FOLDER, "Open plugins folder"),
         ],
         &themes,
-        &[(41, "About SwiftPad")],
+        &[
+            #[cfg(not(feature = "offline"))]
+            (398, "Check for updates…"),
+            #[cfg(not(feature = "offline"))]
+            sep,
+            (41, "About SwiftPad"),
+        ],
     ];
     let bar = CreateMenu();
     let own = menus.map(|items| build(items, &subs));
@@ -694,6 +706,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
             PACE.set(0);
         }
         WM_TIMER if a == session::TIMER => session::soon(),
+        #[cfg(not(feature = "offline"))]
+        WM_TIMER if a == update::TIMER => update::timer(h),
+        WM_TIMER if a == markdown::TIMER => markdown::settle(h),
         WM_MENUSELECT => chrome::menu_select(a, b),
         WM_ACTIVATEAPP if a != 0 => {
             PostMessageW(h, CMD, 107, 0);
@@ -939,12 +954,16 @@ impl Doc {
     }
     /// Apply display and typing preferences.
     unsafe fn setup(&self) {
+        if markdown::sync(self) {
+            return self.theme();
+        }
         let p = prefs::get();
+        let rich = markdown::on(self.h);
         for (m, a) in [
-            (2268, p.wrap as usize),
+            (2268, (p.wrap || rich) as usize),
             (2021, p.blanks as _),
             (2356, p.ends as _),
-            (2132, if p.guides { 3 } else { 0 }),
+            (2132, if p.guides && !rich { 3 } else { 0 }),
             (2036, p.tab as _),
             (2124, !self.spaced.unwrap_or(p.spaces) as _),
         ] {
@@ -1064,7 +1083,8 @@ impl Doc {
             self.s(2041, i, rgb(v) as _);
             self.s(2042, i, rgb(v) as _);
         }
-        for &(role, ids) in self.lang.styles {
+        let rich = markdown::theme(self, dark);
+        for &(role, ids) in self.lang.styles.iter().filter(|_| !rich) {
             for &i in ids {
                 self.s(2051, i, rgb(role.color(dark)) as _);
             }
@@ -1085,9 +1105,12 @@ impl Doc {
                 }
             }
         }
-        if self.lang.lexer == "markdown" {
+        if self.lang.lexer == "markdown" && !rich {
             for i in [2, 3, 6, 7, 8, 9, 10, 11] {
                 self.s(2053, i, 1);
+            }
+            for i in [4, 5] {
+                self.s(2054, i, 1);
             }
         }
         edit::indicators(self, dark);
@@ -1108,6 +1131,12 @@ impl Doc {
     }
     unsafe fn set_lang(&mut self, lang: &'static lang::Lang) {
         self.lang = lang;
+        self.lex()
+    }
+    /// Let the engine colour the text in its language.
+    unsafe fn lex(&self) {
+        markdown::forget(self.h);
+        let lang = self.lang;
         let ptr = lexer(lang.lexer);
         self.s(4033, 0, ptr);
         self.get(2005);
@@ -1120,6 +1149,7 @@ impl Doc {
             (c"fold.compact", c"0"),
             (c"fold.html", c"1"),
             (c"lexer.cpp.track.preprocessor", c"0"),
+            (c"lexer.markdown.header.eolfill", c"1"),
         ] {
             self.s(4004, k.as_ptr() as _, v.as_ptr() as _);
         }
@@ -1131,6 +1161,9 @@ impl Doc {
             let words = CString::new(words).unwrap();
             self.s(4005, set, words.as_ptr() as _);
         }
+        // Clearing the styles counts as styling the text, so ask for it again. Most
+        // languages do that when their settings change, but Markdown doesn't.
+        self.s(2032, 0, 0);
     }
     /// Mark edited lines beside the text, from the version on disk onwards.
     unsafe fn history(&self, on: bool) {
@@ -1411,6 +1444,7 @@ impl App {
             (371, self.full.is_some()),
             (372, p.guides),
             (378, table && p.table),
+            (395, markdown::on(d.h)),
             (373, p.numbers),
             (374, p.map),
             (500, p.outline),
@@ -1425,6 +1459,8 @@ impl App {
             (386, p.complete),
             (387, p.close),
             (388, session::enabled()),
+            #[cfg(not(feature = "offline"))]
+            (399, p.updates),
             ([31, 33, 32][d.get(2030).min(2)], true),
             (
                 match d.enc {
@@ -1446,6 +1482,7 @@ impl App {
         };
         unless(d.dirty(), &[4]);
         unless(table, &[378]);
+        unless(markdown::fits(d), &[395]);
         unless(self.docs.iter().any(|d| d.dirty()), &[6]);
         unless(d.get(2174) != 0, &[2176]);
         unless(d.get(2016) != 0, &[2011]);
@@ -1647,6 +1684,7 @@ impl App {
         }
         let i = self.docs.iter().position(|d| d.h == h).unwrap_or(i);
         session::forget(h);
+        markdown::forget(h);
         self.panes = None;
         let d = self.docs.remove(i);
         if let Some(p) = &d.path {
@@ -1859,6 +1897,22 @@ impl App {
             371 => self.full_screen(),
             372 => flip(|p| &mut p.guides),
             373 => flip(|p| &mut p.numbers),
+            395 if !markdown::fits(self.d()) => {
+                prefs::note("Formatted text is for Markdown files");
+                return;
+            }
+            395 if self.comparing() => {
+                prefs::note("Stop comparing first, with F8");
+                return;
+            }
+            395 => {
+                flip(|p| &mut p.markdown);
+                prefs::note(if prefs::get().markdown {
+                    "Showing formatted text"
+                } else {
+                    "Showing the Markdown source"
+                });
+            }
             378 if table::kind(self.d().path.as_deref()).is_none() => {
                 prefs::note("Columns are for CSV and TSV files");
                 return;
@@ -1909,6 +1963,18 @@ impl App {
                 } else {
                     "Nothing is kept when you close SwiftPad"
                 })
+            }
+            #[cfg(not(feature = "offline"))]
+            398 => update::check(self),
+            #[cfg(not(feature = "offline"))]
+            399 => {
+                flip(|p| &mut p.updates);
+                prefs::note(if prefs::get().updates {
+                    "SwiftPad tells you when there is a new version"
+                } else {
+                    "SwiftPad only looks for updates when you ask"
+                });
+                update::arm(self.h)
             }
             389 => {
                 let on = !shell::early();
@@ -2033,7 +2099,7 @@ impl App {
             }
             _ => {}
         }
-        if matches!(id, 38 | 372..=374 | 378 | 381..=391) {
+        if matches!(id, 38 | 372..=374 | 378 | 381..=391 | 395) {
             self.apply()
         }
         if matches!(id, 380 | 390 | 391) {
@@ -2242,6 +2308,8 @@ impl App {
             self.check_disk(true);
         }
         self.arrivals();
+        #[cfg(not(feature = "offline"))]
+        update::finished(self);
         if let Some(Ok(res)) = self.rx.as_ref().map(mpsc::Receiver::try_recv) {
             self.rx = None;
             match res {
@@ -2673,6 +2741,7 @@ impl App {
                     doc.changed = true;
                 }
             }
+            396 | 397 => markdown::toggle(self.d(), id == 396),
             394 => {
                 if d.page.is_none() {
                     let doc = &mut self.docs[self.i];
@@ -2691,8 +2760,25 @@ impl App {
             511 => self.tidy(tidy::Job::Tidy),
             512 => self.tidy(tidy::Job::Shrink),
             513 => self.tidy(tidy::Job::Check),
+            #[cfg(not(feature = "offline"))]
+            113 => update::accept(self),
+            #[cfg(not(feature = "offline"))]
+            112 => {
+                update::restart(true);
+                // Compare what is stored with the text in every tab once more.
+                session::unsure();
+                if !session::keeps() && session::carry(self) {
+                    self.tell(plugin::LEAVING, null_mut());
+                    plugin::end();
+                    DestroyWindow(self.h);
+                    return;
+                }
+                self.command(8, 0);
+                // Someone may want to save first and keep the window open.
+                update::restart(IsWindow(self.h) == 0);
+            }
             110 => self.rescaled((arg as i32).clamp(96, 960)),
-            38 | 102 | 105..=109 | 301..=308 | 346..=393 | 400..=499 => self.extra(id, arg),
+            38 | 102 | 105..=109 | 301..=308 | 346..=393 | 395 | 398..=499 => self.extra(id, arg),
             41 => {
                 sheet::about(self.h);
             }
@@ -2761,6 +2847,13 @@ impl App {
                 187 | 107 => 2333,
                 189 | 109 => 2334,
                 48 | 96 => 28,
+                66 | 73 if editing && !shift && markdown::on(self.d().h) => {
+                    if k == 66 {
+                        396
+                    } else {
+                        397
+                    }
+                }
                 66 if editing => 334,
                 32 if editing => 347,
                 68 if editing && shift => 338,
@@ -2822,6 +2915,7 @@ impl App {
             match k {
                 113 if shift => 324,
                 113 => 23,
+                120 if markdown::fits(self.d()) => 395,
                 120 => 378,
                 122 => 371,
                 121 => {
@@ -2890,7 +2984,11 @@ fn main() {
                 path.to_string_lossy().into_owned()
             })
             .collect();
-        if prefs.remember && session::start(&files, separate) {
+        #[cfg(not(feature = "offline"))]
+        let resumed = files.is_empty() && !separate && session::resume();
+        #[cfg(feature = "offline")]
+        let resumed = false;
+        if !resumed && prefs.remember && session::start(&files, separate) {
             return;
         }
         let early = paths
@@ -3034,6 +3132,8 @@ fn main() {
         UpdateWindow(h);
         SetFocus(a.d().h);
         SetTimer(h, 1, 65, None);
+        #[cfg(not(feature = "offline"))]
+        update::arm(h);
         if plugin::any() {
             PostMessageW(h, CMD, plugin::START, 0);
         }
@@ -3041,6 +3141,10 @@ fn main() {
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             if !matches!(msg.message, WM_TIMER | WM_PAINT | BLINK) {
                 stir(h)
+            }
+            #[cfg(not(feature = "offline"))]
+            if matches!(msg.message, WM_KEYFIRST..=WM_KEYLAST) {
+                update::typed()
             }
             if matches!(msg.message, WM_KEYFIRST..=WM_KEYLAST | WM_LBUTTONDOWN..=WM_MOUSELAST) {
                 blink(h)
@@ -3051,6 +3155,10 @@ fn main() {
             // Plugins use the app as well, so take it only for a moment each time.
             let with = |f: &mut dyn FnMut(&mut App)| plugin::with(f);
             match msg.message {
+                #[cfg(not(feature = "offline"))]
+                WM_TIMER if msg.wParam == update::WAIT && msg.hwnd == h => {
+                    with(&mut |a| update::restart_soon(a));
+                }
                 CMD if plugin::owns(msg.wParam) => plugin::run(h, msg.wParam),
                 CMD => {
                     with(&mut |a| a.command(msg.wParam, msg.lParam));
@@ -3091,6 +3199,8 @@ fn main() {
             }
         }
         plugin::unload();
-        prompt::stored()
+        prompt::stored();
+        #[cfg(not(feature = "offline"))]
+        update::start_again()
     }
 }

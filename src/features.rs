@@ -63,11 +63,18 @@ pub unsafe fn notify(h: HWND, p: isize) {
             compare::edited(n.h);
             session::edited(n.h, n.kind & 1 != 0, n.position as _, n.length as _)
         }
+        2000 => markdown::style(n.h, n.position as _),
         2001 => edit::typed(n.h, n.ch as u32),
+        // A click on a link, when the button goes down and when it is up again.
+        2019 if n.mods & 2 == 0 => markdown::click(n.h, n.position as _, false),
+        2027 if n.mods & 2 != 0 => markdown::click(n.h, n.position as _, true),
         2007 => {
             // Not when only the selection changed.
             if n.updated & !2 != 0 {
                 table::update(n.h, n.updated & 1 != 0, false);
+            }
+            if n.updated & 3 != 0 {
+                markdown::moved(n.h);
             }
             compare::scrolled(n.h, n.updated)
         }

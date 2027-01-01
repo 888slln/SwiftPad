@@ -35,6 +35,14 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Ctrl+Space | Suggest words |
 | Ctrl+Shift+J | Tidy JSON or XML |
 
+### In formatted Markdown
+
+| Keys | Action |
+|---|---|
+| Ctrl+B | Bold |
+| Ctrl+I | Italic |
+| Ctrl+click | Open a link |
+
 ## Finding things
 
 | Keys | Action |
@@ -80,7 +88,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Keys | Action |
 |---|---|
 | F6 | Split view |
-| F9 | Show or hide CSV columns |
+| F9 | Show or hide CSV columns, or formatted Markdown |
 | F11 | Full screen |
 | Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom in, out or reset |
 | F5 | Refresh the folder, or stop a search |

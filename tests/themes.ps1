@@ -14,7 +14,7 @@ try{
  Start-It
  # The engine keeps colours the other way around.
  Assert-Editor ((Get-Back) -eq '29201e') 'the file of an earlier version still gives the dark theme'
- Assert-Editor ((Get-Rows 65) -eq 27 -and (Get-Rows 72) -eq 1) 'Alt+A opens Themes and Alt+H opens Help'
+ Assert-Editor ((Get-Rows 65) -eq 27 -and (Get-Rows 72) -in 1,3) 'Alt+A opens Themes and Alt+H opens Help'
  $seen=foreach($id in 600..623){Send-Command $id;if($p.HasExited){throw "FAILED theme $id"};([IO.File]::ReadAllText($file) -split "`n")[0]}
  Assert-Editor (@($seen|Sort-Object -Unique).Count -eq 24) 'every theme can be picked'
  Send-Command 612;$nord=Get-Back

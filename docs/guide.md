@@ -2,22 +2,26 @@
 
 SwiftPad is a text editor for 64-bit Windows. There are two ways to get it:
 
-- **Setup:** run `SwiftPad-Setup-x64.exe`. It installs SwiftPad for your account in `%LOCALAPPDATA%\Programs\SwiftPad`. Run a newer one to update, and remove SwiftPad in Windows Settings > Apps.
+- **Setup:** run `SwiftPad-Setup-x64.exe`. It installs SwiftPad for your account in `%LOCALAPPDATA%\Programs\SwiftPad`. Remove SwiftPad in Windows Settings > Apps.
 - **ZIP:** extract it, keep the files together and run `SwiftPad.exe`. To remove it, turn off Settings > Text files in Windows if you set it up, then delete the folder.
 
 Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad`. Removing the program leaves that folder, so delete it as well if you don't want to keep them.
+
+Each of them also comes as an offline version, with `Offline` in its file name. That one has no updater and never goes online by itself. See [Updates](#updates).
 
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
 - [Find and replace](#find-and-replace)
 - [Editing](#editing)
 - [Compare two files](#compare-two-files)
+- [Markdown](#markdown)
 - [CSV files](#csv-files)
 - [JSON and XML](#json-and-xml)
 - [Large files](#large-files)
 - [Remembered tabs](#remembered-tabs)
 - [Sessions and macros](#sessions-and-macros)
 - [Plugins](#plugins)
+- [Updates](#updates)
 - [Limits and safety](#limits-and-safety)
 
 ## The window
@@ -97,6 +101,18 @@ Open both files and press F8. With more than two tabs, SwiftPad asks which one t
 
 Files that are shown a page at a time, or are larger than 64 MiB, can't be compared.
 
+## Markdown
+
+Press F9 in a Markdown file to see it formatted. Headings are larger, bold and italic text looks that way, and lists, checkboxes, quotes, links and code have their own look. Only the view changes, so the file stays plain Markdown.
+
+- **Typing:** keep editing as usual. Symbols such as `**` are hidden until the caret is in the text they belong to.
+- **Bold and italic:** Ctrl+B and Ctrl+I change the selection or the word at the caret, and change it back.
+- **Links:** Ctrl+click opens web and mail links. A normal click shows the address in the status bar.
+- **Tables:** these keep their symbols and a font of one width, so columns that line up in the file still do.
+- **On or off:** F9, the toolbar button or View > Show formatted Markdown. SwiftPad remembers your choice. While you compare files you always see the source.
+
+Pictures aren't shown, only their description. Bold or italic text that continues on the next line keeps its symbols, and so do lines with more than 16,000 characters. Files over 8 MiB are always shown as source.
+
 ## CSV files
 
 SwiftPad lines up the columns of `.csv`, `.tsv` and `.tab` files and draws lines between them. Only the view changes. The file keeps its commas, and you edit it as usual.
@@ -169,6 +185,23 @@ Others may work too, and support for more will come over time. Plugins that draw
 ### If a plugin crashes
 
 SwiftPad usually keeps running. If a command crashes, SwiftPad tells you and the plugin stays on. If a plugin crashes on its own, SwiftPad turns it off until the next start. A plugin that closes SwiftPad while loading stays off until you turn it on again.
+
+## Updates
+
+About once a day, SwiftPad looks for a new version on GitHub. If there is one, a small **Update available** box appears at the top, next to the window buttons. Nothing is downloaded or changed until you click it and agree.
+
+- **Update:** click the box, then Update and restart. SwiftPad downloads the new version, puts it in place and restarts.
+- **Your text:** all tabs and unsaved text come back, even if Settings > Remember tabs and unsaved text is off. You can keep typing while it downloads. The restart waits until you pause.
+- **What doesn't come back:** undo history, a comparison, a split view, search results and a recorded macro. SwiftPad names the ones you have before you agree. If you start one of them after that, it doesn't restart until you click the box again.
+- **Not now:** ignore the box and keep working. It stays there for when you want it.
+- **Check yourself:** Help > Check for updates looks right away.
+- **Off:** turn off Settings > Look for updates. Help > Check for updates still works.
+- **What is sent:** the name SwiftPad, and nothing about you, your PC or your version. GitHub sees your IP address, like any website.
+- **Safety:** the download must match the SHA-256 hash that GitHub lists for it. If anything goes wrong, all files stay as they were.
+
+If SwiftPad is in a folder that you can't change without administrator rights, it can't update itself there.
+
+**The offline version** (`SwiftPad-Offline-Setup-x64.exe` or `SwiftPad-Offline-x64.zip`) has no updater and none of these menu items, and it never goes online by itself. To update it, run a newer offline setup, or close SwiftPad and extract a newer offline ZIP over the old files. Help > About says which version you have. To change to the other one, install or extract that one in the same place. Your settings and tabs stay.
 
 ## Limits and safety
 

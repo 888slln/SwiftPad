@@ -8,7 +8,7 @@ You need [Rust](https://rustup.rs) and [PowerShell 7](https://github.com/PowerSh
 .\build.ps1
 ```
 
-The build goes to `dist/SwiftPad`, with a ZIP and the setup program next to it. Add `-Test` to run the unit tests too.
+The build goes to `dist/SwiftPad`, and the offline version without the updater to `dist/SwiftPad-Offline`. Next to them are a ZIP and a setup program for each. To build only the offline version, use `cargo build --release --features offline`. Add `-Test` to run the unit tests too.
 
 If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published builds are made that way.
 
@@ -19,13 +19,19 @@ cargo test
 .\tests\run.ps1
 ```
 
-`tests/run.ps1` runs nineteen GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
+`tests/run.ps1` runs the GUI test suites against the real app at the same time. It uses a hidden desktop and temporary settings, so it doesn't affect your open windows or preferences. To run one suite, name it:
 
 ```powershell
 .\tests\run.ps1 'features.ps1 -Part column'
 ```
 
 The test for the setup program isn't part of these, because installing changes your registry. `.\tests\run.ps1 'setup.ps1'` only opens it and cancels. Adding `-Full` installs SwiftPad and removes it again, so use a spare PC or a virtual machine for that. `.\tests\monitor.ps1` changes the scale of the display, but only on a build server.
+
+The update tests use a small server on your PC in place of GitHub. A copy that Cargo just built never updates itself, and setting `SWIFTPAD_UPDATES` to `off` stops any copy from looking. The offline version has its own test:
+
+```powershell
+.\tests\run.ps1 'offline.ps1' -Exe dist/SwiftPad-Offline/SwiftPad.exe
+```
 
 The plugin tests build a small plugin from `tests/plugin` and load that.
 
@@ -45,6 +51,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/compare.rs`, `src/diff.rs` | Two files side by side, and what differs between them |
 | `src/tidy.rs` | JSON and XML |
 | `src/table.rs` | Columns of CSV files |
+| `src/markdown.rs` | Markdown with its formatting |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
 | `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
@@ -54,6 +61,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/plugin.rs`, `src/answer.rs` | Loading plugins, and answering what they ask |
 | `src/dock.rs`, `src/dark.rs` | Panels of plugins, and the dark theme for their windows |
 | `src/install.rs`, `src/shell.rs` | Setup, removal, Open with and file icons |
+| `src/update.rs` | New versions from GitHub |
 | `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |
 | `tests/` | GUI tests |
 | `benchmarks/` | Speed and memory measurements, with their results |

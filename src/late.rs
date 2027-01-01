@@ -40,6 +40,19 @@ macro_rules! late {
     )*};
 }
 const FAILED: HRESULT = E_FAIL;
+#[cfg(not(feature = "offline"))]
+late! {
+    "winhttp.dll": fn WinHttpOpen(agent: PCWSTR, access: u32, proxy: PCWSTR, without: PCWSTR, flags: u32) -> *mut core::ffi::c_void, null_mut();
+    "winhttp.dll": fn WinHttpSetTimeouts(h: *mut core::ffi::c_void, find: i32, connect: i32, send: i32, receive: i32) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpConnect(h: *mut core::ffi::c_void, host: PCWSTR, port: u16, zero: u32) -> *mut core::ffi::c_void, null_mut();
+    "winhttp.dll": fn WinHttpOpenRequest(h: *mut core::ffi::c_void, verb: PCWSTR, path: PCWSTR, version: PCWSTR, from: PCWSTR, accept: *const PCWSTR, flags: u32) -> *mut core::ffi::c_void, null_mut();
+    "winhttp.dll": fn WinHttpSetOption(h: *mut core::ffi::c_void, what: u32, value: *const core::ffi::c_void, n: u32) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpSendRequest(h: *mut core::ffi::c_void, headers: PCWSTR, n: u32, data: *const core::ffi::c_void, len: u32, total: u32, context: usize) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpReceiveResponse(h: *mut core::ffi::c_void, zero: *mut core::ffi::c_void) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpQueryHeaders(h: *mut core::ffi::c_void, what: u32, name: PCWSTR, to: *mut core::ffi::c_void, n: *mut u32, index: *mut u32) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpReadData(h: *mut core::ffi::c_void, to: *mut core::ffi::c_void, n: u32, done: *mut u32) -> BOOL, 0;
+    "winhttp.dll": fn WinHttpCloseHandle(h: *mut core::ffi::c_void) -> BOOL, 0;
+}
 #[cfg(feature = "setup")]
 late! {
     "cabinet.dll": fn CreateDecompressor(kind: u32, a: *const core::ffi::c_void, out: *mut isize) -> BOOL, 0;

@@ -19,6 +19,8 @@ pub const MENU: usize = 914;
 const TABS: usize = 915;
 const PATH: usize = 916;
 const GRIP: usize = 917;
+/// The box that offers a new version.
+const OFFER: usize = 113;
 const LARGE: usize = 830;
 const EOL: usize = 831;
 const ENCODING: usize = 834;
@@ -66,6 +68,8 @@ pub struct Skin {
     /// Commands that currently have no effect.
     pub off: Vec<usize>,
     pub note: String,
+    /// The box for a new version, and its tooltip.
+    pub offer: (String, String),
     /// What plugins put in the status bar, until another tab shows.
     pub said: Vec<(usize, String)>,
     /// Buttons of plugins.
@@ -425,6 +429,7 @@ const GUIDES: u32 = 2;
 const MAP: u32 = 3;
 const SPLIT: u32 = 4;
 const TABLE: u32 = 5;
+const FORMAT: u32 = 6;
 pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
     if ch < 32 {
         if ch == WHITESPACE {
@@ -465,6 +470,11 @@ pub unsafe fn glyph(dc: HDC, f: HFONT, ch: u32, x: i32, y: i32, c: u32) {
                 line(-2, -5, -2, 5);
                 line(3, -5, 3, 5);
                 line(-6, -2, 6, -2);
+            } else if ch == FORMAT {
+                // A large and a small row of text.
+                line(-4, -2, 4, -2);
+                line(-4, -1, 4, -1);
+                line(-4, 2, 2, 2);
             } else {
                 line(2, -5, 2, 5);
                 line(-5, -3, 0, -3);
@@ -519,6 +529,7 @@ const TOOLS: &[&[(usize, u32)]] = &[
 fn hint(u: &Ui, id: usize) -> String {
     let s = match id {
         MENU => "Menu  (F10)",
+        OFFER => &u.skin.offer.1,
         TABS => "All open tabs",
         1 | 1001 => "New  (Ctrl+N)",
         2 => "Open  (Ctrl+O)",
@@ -537,6 +548,7 @@ fn hint(u: &Ui, id: usize) -> String {
         24 => "Show whitespace",
         372 => "Indent guides",
         378 => "CSV columns  (F9)",
+        395 => "Formatted Markdown  (F9)",
         374 => "Document map",
         500 => "Function list",
         1500 => "Close function list",
@@ -703,7 +715,19 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
     let bar = bar(u);
     let sizes = bar.iter().map(|m| extent(dc, u.font, &m.1) + p(14));
     let sizes: Vec<_> = sizes.collect();
-    let room = width - p(3 * 44 + 40);
+    let buttons = width - p(3 * 44);
+    let wanted = match &*s.offer.0 {
+        "" => 0,
+        label => extent(dc, u.font, label) + p(30),
+    };
+    if wanted > 0 {
+        let (x, r) = (buttons - wanted, buttons - p(8));
+        let fill = blend(c.bg, c.accent, if HOT.get() == OFFER { 90 } else { 45 });
+        round(dc, x, p(4), r, p(BAR - 4), p(4), fill, c.accent);
+        text(dc, u.font, &s.offer.0, x, 0, r, p(BAR - 1), c.ink, true);
+        area(OFFER, x, 0, r, p(BAR));
+    }
+    let room = buttons - wanted - p(40);
     if p(32) + sizes.iter().sum::<i32>() <= room {
         DrawIconEx(
             dc,
@@ -781,11 +805,13 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
             x += p(26);
         }
     }
-    // Only for files that have columns.
-    if !s.off.contains(&378) && x + p(26 + 9) <= limit {
-        rect(dc, x + p(4), p(BAR + 7), x + p(5), p(BAR + 23), c.line);
-        tool(dc, u, 378, TABLE, x + p(9));
-        x += p(26 + 9);
+    // Only for files that have columns or formatted text.
+    for (id, icon) in [(378, TABLE), (395, FORMAT)] {
+        if !s.off.contains(&id) && x + p(26 + 9) <= limit {
+            rect(dc, x + p(4), p(BAR + 7), x + p(5), p(BAR + 23), c.line);
+            tool(dc, u, id, icon, x + p(9));
+            x += p(26 + 9);
+        }
     }
     for (i, e) in s.extra.iter().enumerate() {
         if x + p(26 + 9) > limit {

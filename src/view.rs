@@ -92,7 +92,9 @@ impl App {
         EDITOR.set(d.h);
         let big = d.get(2006) > 8 * 1024 * 1024;
         let doc = if big { 0 } else { d.s(2357, 0, 0) };
-        let look = (doc, d.lang.name, themes::now(), prefs::get().size);
+        // A thousand more for formatted text, which needs other styles.
+        let size = prefs::get().size + markdown::on(d.h) as i32 * 1000;
+        let look = (doc, d.lang.name, themes::now(), size);
         if self.map_look != look {
             send(self.map, 2358, 0, doc);
             self.map_look = look;

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- See Markdown formatted with F9, and keep typing in it. Symbols are hidden until the caret is next to them. Ctrl+B and Ctrl+I make text bold and italic, and Ctrl+click opens links.
+- SwiftPad tells you when there is a new version. Once a day it looks on GitHub, and a small box at the top offers the update. Click it and agree to update and restart, or ignore it. All tabs and unsaved text come back. It sends nothing about you or your PC, and Settings > Look for updates turns it off. Help > Check for updates looks right away.
+- There is also an offline version for people who want no connection at all. It has no updater in it, and you update it yourself.
+- Text that was rescued from a crashed extra window is no longer overwritten when you open another one.
+- A language that you picked for a tab without a file is still used after a restart.
+- Markdown files and makefiles have their colors. Before, they stayed plain until you typed in them.
+- Markdown headings are colored to the end of the line, and text in italics is slanted.
+
 ## 0.10.1
 
 - 22 more themes, with Dracula, Nord, Monokai, One Dark, Tokyo Night, Gruvbox, Solarized, Catppuccin and GitHub among them. They are in the new Themes menu, next to Plugins, which shows the colors of each one. The sun and moon button goes between your last dark and last light theme.

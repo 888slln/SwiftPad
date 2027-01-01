@@ -22,6 +22,10 @@ use windows_sys::Win32::{
 const HEAD: &str = "SwiftPad tabs 1";
 /// Marks messages that hand files to a window that is already open.
 const FILES: usize = 0x5350_4144;
+/// Holds the number of the folder with the tabs of a window that an update restarts.
+/// The main window doesn't need this, because its tabs come back anyway.
+#[cfg(not(feature = "offline"))]
+const CARRY: &str = "restart.txt";
 /// The timer that writes changes a moment after they happen.
 pub const TIMER: usize = 2;
 const DELAY: u32 = 2000;
@@ -83,6 +87,8 @@ thread_local! {
     /// An editor may have changed without telling what.
     static UNSURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ARMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// This window continues one that an update restarted.
+    static RESUMED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static APP: std::cell::Cell<*mut App> = const { std::cell::Cell::new(null_mut()) };
     /// Files handed over by another SwiftPad.exe.
     static QUEUE: RefCell<Vec<Vec<String>>> = const { RefCell::new(vec![]) };
@@ -186,23 +192,34 @@ fn slot(n: usize) -> PathBuf {
     })
 }
 /// Take the first free folder. Number 1 belongs to the main window.
-fn claim(slots: std::ops::Range<usize>) -> bool {
-    for n in slots {
-        let dir = slot(n);
-        if let Some(lock) = lock(&dir) {
-            STORE.with(|s| {
-                *s.borrow_mut() = Store {
-                    dir,
-                    lock: Some(lock),
-                    extra: n > 1,
-                    next: 1,
-                    ..Default::default()
-                }
-            });
-            return true;
+fn claim(mut slots: std::ops::Range<usize>) -> bool {
+    // What a crashed window left stays there until the main window takes it over.
+    let left = |n| {
+        let files = fs::read_dir(slot(n)).into_iter().flatten().flatten();
+        files.into_iter().any(|e| e.file_name() != "open")
+    };
+    slots.any(|n| (n == 1 || !left(n)) && take(n))
+}
+fn take(n: usize) -> bool {
+    let dir = slot(n);
+    let Some(lock) = lock(&dir) else {
+        return false;
+    };
+    STORE.with(|s| {
+        *s.borrow_mut() = Store {
+            dir,
+            lock: Some(lock),
+            extra: n > 1,
+            next: 1,
+            ..Default::default()
         }
-    }
-    false
+    });
+    true
+}
+/// The window is gone, so the next one can have its folder.
+#[cfg(not(feature = "offline"))]
+pub fn release() {
+    STORE.with(|s| s.borrow_mut().lock = None)
 }
 /// Ask Windows to open SwiftPad again after it restarts the PC for an update.
 /// Only the main window needs to, once, and not after a crash.
@@ -214,6 +231,56 @@ pub fn come_back() {
             RegisterApplicationRestart(null(), RESTART_NO_CRASH | RESTART_NO_HANG);
         });
     }
+}
+/// Keep the tabs of this window for the restart after an update, even if it usually
+/// doesn't. True once all of it is on the disk.
+#[cfg(not(feature = "offline"))]
+pub unsafe fn carry(app: &mut App) -> bool {
+    let was = enabled();
+    if !was && !claim(2..100) {
+        return false;
+    }
+    let number = STORE.with(|s| {
+        let s = s.borrow();
+        let name = s.dir.file_name()?.to_str()?;
+        name.strip_prefix("tabs-")?.parse::<usize>().ok()
+    });
+    let done = app.remember(true).is_ok()
+        && number.is_some_and(|n| {
+            fs::File::create(prefs::folder().join(CARRY))
+                .and_then(|mut f| {
+                    f.write_all(n.to_string().as_bytes())?;
+                    f.sync_all()
+                })
+                .is_ok()
+        });
+    if !done && !was {
+        STORE.with(|s| s.borrow_mut().wipe())
+    }
+    done
+}
+/// Continue a window that an update restarted.
+#[cfg(not(feature = "offline"))]
+pub fn resume() -> bool {
+    let at = prefs::folder().join(CARRY);
+    let Ok(number) = fs::read_to_string(&at) else {
+        return false;
+    };
+    let begun = Instant::now();
+    let mut found = false;
+    if let Some(n) = number.trim().parse().ok().filter(|&n: &usize| n > 1) {
+        // The old window may still be closing.
+        while slot(n).join("tabs.txt").is_file() && begun.elapsed() < Duration::from_secs(3) {
+            if take(n) {
+                found = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+    let _ = fs::remove_file(at);
+    RESUMED.set(found);
+    found
 }
 /// Start remembering, or hand these files to the window that is already open.
 /// True means another window took them.
@@ -896,11 +963,13 @@ impl App {
     /// Bring back the tabs from last time, and unsaved text from windows that
     /// didn't close normally.
     pub unsafe fn reopen(&mut self) {
-        if !keeps() {
+        let resumed = RESUMED.replace(false);
+        if !keeps() && !resumed {
             return;
         }
         let dir = STORE.with(|s| s.borrow().dir.clone());
         let mut away = vec![];
+        let mut whole = true;
         let mut drives = Drives::default();
         let mut gone = 0;
         let mut active = None;
@@ -921,6 +990,7 @@ impl App {
                     continue;
                 }
             } else if !self.bring(&dir, &t) {
+                whole = false;
                 continue;
             }
             let h = self.docs.last().unwrap().h as usize;
@@ -940,8 +1010,15 @@ impl App {
         }
         // Loading isn't editing.
         EDITED.with(|v| v.borrow_mut().clear());
-        self.adopt();
+        if !resumed {
+            self.adopt()
+        }
+        let whole = whole && away.is_empty();
         STORE.with(|s| s.borrow_mut().away = away);
+        if resumed && whole && !prefs::get().remember {
+            // The copies were only for the restart.
+            STORE.with(|s| s.borrow_mut().wipe())
+        }
         if let Some(p) = root.filter(|p| drives.ready(p) && p.is_dir()) {
             if self.docs.is_empty() {
                 self.open(None, false)
@@ -1013,7 +1090,7 @@ impl App {
             return false;
         }
         if let Some(l) = t.lang.as_ref().and_then(|n| lang::named(n)) {
-            d.lang = l;
+            d.set_lang(l);
             d.picked = true;
             d.theme();
         }

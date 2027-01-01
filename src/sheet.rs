@@ -570,7 +570,11 @@ pub unsafe fn about(owner: HWND) {
         },
         |h| {
             words(h, "SwiftPad", hero, TITLE, (left, px(17), room, px(24)));
-            let version = concat!("Version ", env!("CARGO_PKG_VERSION"));
+            let version = if cfg!(feature = "offline") {
+                concat!("Version ", env!("CARGO_PKG_VERSION"), ", offline")
+            } else {
+                concat!("Version ", env!("CARGO_PKG_VERSION"))
+            };
             words(h, version, font, LABEL, (left, px(42), room, px(18)));
             words(h, body, font, BODY, (left, px(70), room, rest));
         },

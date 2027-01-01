@@ -3,6 +3,8 @@ $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
 Add-Type -Path "$PSScriptRoot\Probe.cs"
 $swift=if($env:SWIFTPAD){$env:SWIFTPAD}else{(Resolve-Path dist/SwiftPad/SwiftPad.exe).Path}
+# Tests use the program that was just built, so it must not replace itself.
+$env:SWIFTPAD_UPDATES='off'
 $npp=Join-Path $root "target/npp/notepad++.exe"
 $work=Join-Path $env:TEMP 'SwiftPad-bench-01a2c184'
 [void][IO.Directory]::CreateDirectory($work)

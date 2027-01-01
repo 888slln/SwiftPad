@@ -1746,24 +1746,28 @@ unsafe fn unpack(from: &Path) -> Result<(String, PathBuf), String> {
     }
     done.map(|name| (name, stage))
 }
+/// Unpack a ZIP file into a folder.
+pub fn expand(from: &Path, to: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    // Part of Windows since 2018.
+    let tar = std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("System32\\tar.exe");
+    let done = std::process::Command::new(tar)
+        .arg("-xf")
+        .arg(from)
+        .arg("-C")
+        .arg(to)
+        .creation_flags(NO_WINDOW)
+        .status();
+    done.is_ok_and(|s| s.success())
+}
 unsafe fn fill(from: &Path, stage: &Path) -> Result<String, String> {
     let ending = from.extension().unwrap_or_default().to_ascii_lowercase();
     if ending == "zip" {
-        use std::os::windows::process::CommandExt;
-        const NO_WINDOW: u32 = 0x0800_0000;
-        // Part of Windows since 2018.
-        let tar = std::env::var_os("SystemRoot")
-            .map(PathBuf::from)
-            .unwrap_or_default()
-            .join("System32\\tar.exe");
-        let done = std::process::Command::new(tar)
-            .arg("-xf")
-            .arg(from)
-            .arg("-C")
-            .arg(stage)
-            .creation_flags(NO_WINDOW)
-            .status();
-        if !done.is_ok_and(|s| s.success()) {
+        if !expand(from, stage) {
             return Err("The ZIP file couldn't be opened.".into());
         }
     } else if ending == "dll" {

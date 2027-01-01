@@ -17,6 +17,14 @@ const APPS: &str = "Microsoft\\Windows\\CurrentVersion\\Uninstall\\SwiftPad";
 const RUN: &str = "Microsoft\\Windows\\CurrentVersion\\App Paths\\SwiftPad.exe";
 #[cfg(feature = "setup")]
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// What the setup program calls itself, and what its SwiftPad does online.
+#[cfg(all(feature = "setup", not(feature = "offline")))]
+const KIND: (&str, &str) = ("", "It looks for a new version on GitHub once a day.");
+#[cfg(all(feature = "setup", feature = "offline"))]
+const KIND: (&str, &str) = (
+    " offline",
+    "This is the offline version. It never looks for updates.",
+);
 
 /// Where everything goes. Tests use their own folders and registry key.
 struct Place {
@@ -41,7 +49,7 @@ impl Place {
     #[cfg(any(feature = "setup", test))]
     unsafe fn install(&self, files: &[(String, Vec<u8>)], version: &str) -> io::Result<bool> {
         std::fs::create_dir_all(&self.dir)?;
-        self.clear_old();
+        clear_old(&self.dir);
         let mut busy = false;
         for (name, data) in files {
             busy |= self.replace(name, data)?;
@@ -104,16 +112,6 @@ impl Place {
         }
         Ok(true)
     }
-    /// Files from earlier updates that were in use at the time.
-    fn clear_old(&self) {
-        for e in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let ours = FILES.iter().any(|f| name.starts_with(f));
-            if ours && (name.ends_with(".old") || name.ends_with(".new")) {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
-    }
     /// Whether `exe` is the copy that the setup program made.
     unsafe fn owns(&self, exe: &Path) -> bool {
         let same = |a: &Path, b: &Path| match (a.canonicalize(), b.canonicalize()) {
@@ -137,7 +135,7 @@ impl Place {
         for name in FILES {
             let _ = std::fs::remove_file(self.dir.join(name));
         }
-        self.clear_old();
+        clear_old(&self.dir);
         // Anything else in the folder isn't ours, and then the folder stays.
         let _ = std::fs::remove_dir(&self.dir);
         let _ = std::fs::remove_file(&self.shortcut);
@@ -150,6 +148,24 @@ impl Place {
         self.hive.drop_key(RUN);
         self.hive.drop_key(APPS);
         Ok(())
+    }
+}
+/// Files from earlier updates that were in use at the time.
+pub fn clear_old(dir: &Path) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let ours = FILES.iter().any(|f| name.starts_with(f));
+        if ours && (name.ends_with(".old") || name.ends_with(".new")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+/// Show the new version in the list of apps in Windows, if this copy is there.
+#[cfg(not(feature = "offline"))]
+pub unsafe fn updated(version: &str) {
+    let exe = std::env::current_exe().unwrap_or_default();
+    if let Some(place) = Place::new().filter(|p| p.owns(&exe)) {
+        let _ = place.hive.set(APPS, "DisplayVersion", version);
     }
 }
 /// Make a Start menu entry through IShellLinkW and IPersistFile.
@@ -310,15 +326,16 @@ pub unsafe fn setup() -> i32 {
     let update = place.exe().exists();
     if !quiet {
         let (title, yes) = if update {
-            (format!("Update to SwiftPad {VERSION}?"), "Update")
+            (format!("Update to SwiftPad {VERSION}{}?", KIND.0), "Update")
         } else {
-            (format!("Install SwiftPad {VERSION}?"), "Install")
+            (format!("Install SwiftPad {VERSION}{}?", KIND.0), "Install")
         };
         let body = if update {
             "Your settings and open tabs stay as they are."
         } else {
             "It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files."
         };
+        let body = &format!("{body} {}", KIND.1);
         let buttons = [(IDYES, yes), (IDCANCEL, "Cancel")];
         if sheet::choose(null_mut(), Tone::Ask, &title, body, &buttons, IDYES) != IDYES {
             return 2;

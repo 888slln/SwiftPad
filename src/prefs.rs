@@ -33,9 +33,13 @@ pub struct Prefs {
     pub map: bool,
     /// Show CSV files in columns.
     pub table: bool,
+    /// Show Markdown with its formatting.
+    pub markdown: bool,
     pub outline: bool,
     /// Keep tabs and unsaved text after closing.
     pub remember: bool,
+    /// Get new versions from GitHub.
+    pub updates: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -54,13 +58,15 @@ impl Default for Prefs {
             ends: false,
             map: false,
             table: true,
+            markdown: false,
             outline: false,
             remember: true,
+            updates: true,
         }
     }
 }
 impl Prefs {
-    fn switches(&mut self) -> [(&'static str, &mut bool); 13] {
+    fn switches(&mut self) -> [(&'static str, &mut bool); 15] {
         [
             ("spaces", &mut self.spaces),
             ("indent", &mut self.indent),
@@ -73,8 +79,10 @@ impl Prefs {
             ("line-ends", &mut self.ends),
             ("map", &mut self.map),
             ("columns", &mut self.table),
+            ("markdown", &mut self.markdown),
             ("functions", &mut self.outline),
             ("remember", &mut self.remember),
+            ("updates", &mut self.updates),
         ]
     }
     fn parse(text: &str) -> Self {

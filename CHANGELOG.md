@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1
 
 - 22 more themes, with Dracula, Nord, Monokai, One Dark, Tokyo Night, Gruvbox, Solarized, Catppuccin and GitHub among them. They are in the new Themes menu, next to Plugins, which shows the colors of each one. The sun and moon button goes between your last dark and last light theme.
 - Save as lists 95 types of files. It starts with the type of the file you have open, adds the right extension when you leave it out, and opens in the folder of the file.

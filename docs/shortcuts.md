@@ -23,6 +23,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 |---|---|
 | Alt+C | Column editor |
 | Alt+drag | Select a column |
+| Ctrl+X, Ctrl+C | Cut or copy the selection, or the whole line when nothing is selected |
 | Ctrl+D | Duplicate the line or selection |
 | Ctrl+Shift+L | Delete the line |
 | Ctrl+Shift+Up, Ctrl+Shift+Down | Move the line |

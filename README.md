@@ -77,7 +77,7 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
 | **Plugins** | Runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
-| **Look** | Dark and light themes, sharp text on every monitor, document map, full screen, zoom, printing |
+| **Look** | 24 dark and light themes, sharp text on every monitor, document map, full screen, zoom, printing |
 
 See the [guide](docs/guide.md) for details.
 

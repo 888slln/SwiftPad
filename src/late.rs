@@ -40,6 +40,12 @@ macro_rules! late {
     )*};
 }
 const FAILED: HRESULT = E_FAIL;
+#[cfg(feature = "setup")]
+late! {
+    "cabinet.dll": fn CreateDecompressor(kind: u32, a: *const core::ffi::c_void, out: *mut isize) -> BOOL, 0;
+    "cabinet.dll": fn Decompress(h: isize, from: *const core::ffi::c_void, n: usize, to: *mut core::ffi::c_void, size: usize, out: *mut usize) -> BOOL, 0;
+    "cabinet.dll": fn CloseDecompressor(h: isize) -> BOOL, 0;
+}
 late! {
     "user32.dll": fn SetProcessDpiAwarenessContext(kind: DPI_AWARENESS_CONTEXT) -> BOOL, 0;
     "comdlg32.dll": fn GetOpenFileNameW(a: *mut OPENFILENAMEW) -> BOOL, 0;

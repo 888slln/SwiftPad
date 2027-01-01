@@ -146,6 +146,7 @@ impl Place {
             self.hive.remove();
             self.hive.drop_key("Classes\\Applications\\SwiftPad.exe");
         }
+        let _ = self.hive.set_early(&exe, false);
         self.hive.drop_key(RUN);
         self.hive.drop_key(APPS);
         Ok(())
@@ -287,6 +288,9 @@ pub unsafe fn uninstall(quiet: bool) -> i32 {
 /// The setup program. `--quiet` installs without asking anything.
 #[cfg(feature = "setup")]
 pub unsafe fn setup() -> i32 {
+    // This runs from the downloads folder, where a website may have left a file with
+    // the name of a Windows library. Only load libraries from the Windows folder.
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     let quiet = std::env::args_os().any(|a| a == "--quiet");
     dress();
     let fail = |e: io::Error| {
@@ -325,6 +329,10 @@ pub unsafe fn setup() -> i32 {
         Err(e) => return fail(e),
     };
     shell::refresh();
+    // Windows checks the new files now instead of when they are first opened.
+    let _ = std::process::Command::new(place.exe())
+        .arg(shell::WARM)
+        .spawn();
     if quiet {
         return 0;
     }
@@ -365,7 +373,8 @@ unsafe fn open(what: &[u16]) {
 /// the name, the size and the contents.
 #[cfg(feature = "setup")]
 unsafe fn unpack() -> io::Result<Vec<(String, Vec<u8>)>> {
-    use windows_sys::Win32::Storage::Compression::*;
+    use late::{CloseDecompressor, CreateDecompressor, Decompress};
+    use windows_sys::Win32::Storage::Compression::COMPRESS_ALGORITHM_LZMS;
     static PACKED: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/target/setup/files.bin"

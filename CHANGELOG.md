@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- 22 more themes, with Dracula, Nord, Monokai, One Dark, Tokyo Night, Gruvbox, Solarized, Catppuccin and GitHub among them. They are in the new Themes menu, next to Plugins, which shows the colors of each one. The sun and moon button goes between your last dark and last light theme.
+- Save as lists 95 types of files. It starts with the type of the file you have open, adds the right extension when you leave it out, and opens in the folder of the file.
+- Saving keeps the creation date of a file, and whether it is hidden. It also keeps its permissions, so a file that only you could open stays that way.
+- Cut and copy take the whole line when nothing is selected. Before, their buttons were grey and the keys did nothing.
+- Typing in a very long line is up to four times faster.
+- SwiftPad can open as fast after a restart as it does later on. Turn on Settings > Get ready when Windows starts. It loads once after you sign in, then closes again.
+- The first start after installing or updating with the setup program is faster.
+- Menus open at once, without a light outline that stayed until the pointer moved over them.
+- Security: the setup program only loads Windows libraries from the Windows folder. Before, a harmful file with the right name in your downloads folder could have run with it.
+
 ## 0.10.0
 
 - CSV and TSV files show their columns lined up, with lines between them. The file itself doesn't change. Turn it on or off with F9, the toolbar button or View > Show CSV columns, and SwiftPad remembers your choice.

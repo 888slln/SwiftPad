@@ -6,6 +6,11 @@ use windows_sys::Win32::System::DataExchange::IsClipboardFormatAvailable;
 const GUTTER: i32 = 30;
 const ROW: i32 = 25;
 const GAP: i32 = 9;
+/// The sample of a theme, at the right of its row. It is lower than the row, so the rows
+/// keep their height.
+const SAMPLE: (i32, i32) = (46, 15);
+/// Asks a menu window to paint its frame again.
+const FRAME: u32 = WM_APP + 40;
 /// One menu row. Screen readers expect the first three fields.
 #[repr(C)]
 struct Row {
@@ -30,7 +35,11 @@ impl Row {
 // Boxed because Windows keeps a pointer to each row while the menu is open.
 #[allow(clippy::vec_box)]
 type Rows = Vec<Box<Row>>;
-thread_local! {static ROWS:RefCell<Rows>=const{RefCell::new(Vec::new())};}
+thread_local! {
+    static ROWS: RefCell<Rows> = const { RefCell::new(Vec::new()) };
+    /// A menu window that was just made and still has the standard frame.
+    static FRESH: std::cell::Cell<HWND> = const { std::cell::Cell::new(null_mut()) };
+}
 
 unsafe fn dress(m: HMENU, rows: &mut Rows) {
     for i in 0..GetMenuItemCount(m).max(0) as u32 {
@@ -89,6 +98,31 @@ unsafe fn strip(m: HMENU) {
         }
     }
 }
+/// Take over the frame of a menu window.
+unsafe fn adopt(popup: HWND) {
+    let mark = w("SwiftPadMenu");
+    if !popup.is_null() && GetPropW(popup, mark.as_ptr()).is_null() {
+        SetPropW(popup, mark.as_ptr(), popup);
+        hook::add(popup, edge, 1, 0);
+        sheet::soften(popup, false);
+        // The menu gets this once it is on the screen.
+        PostMessageW(popup, FRAME, 0, 0);
+        RedrawWindow(popup, null(), null_mut(), RDW_FRAME | RDW_INVALIDATE);
+    }
+}
+/// Menus that fade in are drawn on a bitmap first, so their rows don't tell which
+/// window they are in. This notes each menu window, and `measure` takes it over. That
+/// happens before it shows, but after Windows has finished making it.
+unsafe extern "system" fn made(code: i32, a: usize, l: isize) -> isize {
+    if code == HCBT_CREATEWND as i32 {
+        let mut name = [0u16; 16];
+        let n = GetClassNameW(a as HWND, name.as_mut_ptr(), 16).max(0) as usize;
+        if String::from_utf16_lossy(&name[..n]) == "#32768" {
+            FRESH.set(a as HWND)
+        }
+    }
+    CallNextHookEx(null_mut(), code, a, l)
+}
 /// Show a menu and return the chosen command, or 0.
 pub unsafe fn track(h: HWND, m: HMENU, flags: u32, x: i32, y: i32) -> usize {
     let mut rows = vec![];
@@ -101,15 +135,19 @@ pub unsafe fn track(h: HWND, m: HMENU, flags: u32, x: i32, y: i32) -> usize {
     info.hbrBack = brush;
     SetMenuInfo(m, &info);
     let outer = ROWS.replace(rows);
+    let watch = SetWindowsHookExW(WH_CBT, Some(made), null_mut(), GetCurrentThreadId());
     let id = TrackPopupMenu(
         m,
-        TPM_RETURNCMD | TPM_RIGHTBUTTON | flags,
+        // A menu that fades in shows the standard frame until the pointer moves over it.
+        TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NOANIMATION | flags,
         x,
         y,
         0,
         h,
         null(),
     ) as usize;
+    UnhookWindowsHookEx(watch);
+    FRESH.set(null_mut());
     strip(m);
     ROWS.set(outer);
     info.hbrBack = null_mut();
@@ -118,6 +156,7 @@ pub unsafe fn track(h: HWND, m: HMENU, flags: u32, x: i32, y: i32) -> usize {
     id
 }
 pub unsafe fn measure(item: &mut MEASUREITEMSTRUCT) {
+    adopt(FRESH.replace(null_mut()));
     let row = &*(item.itemData as *const Row);
     if row.line() {
         item.itemHeight = px(GAP) as _;
@@ -130,6 +169,9 @@ pub unsafe fn measure(item: &mut MEASUREITEMSTRUCT) {
     if !key.is_empty() {
         n += chrome::extent(dc, f, &key) + px(24)
     }
+    if themes::sample(item.itemID as _).is_some() {
+        n += px(SAMPLE.0 + 6)
+    }
     ReleaseDC(null_mut(), dc);
     item.itemWidth = n.clamp(px(150), px(560)) as _;
     item.itemHeight = px(ROW) as _;
@@ -137,15 +179,8 @@ pub unsafe fn measure(item: &mut MEASUREITEMSTRUCT) {
 pub unsafe fn draw(item: &DRAWITEMSTRUCT) {
     let row = &*(item.itemData as *const Row);
     let (dc, r) = (item.hDC, item.rcItem);
-    let popup = WindowFromDC(dc);
-    // The first row to be drawn sets up the window around it.
-    let mark = w("SwiftPadMenu");
-    if !popup.is_null() && GetPropW(popup, mark.as_ptr()).is_null() {
-        SetPropW(popup, mark.as_ptr(), popup);
-        hook::add(popup, edge, 1, 0);
-        sheet::soften(popup, false);
-        RedrawWindow(popup, null(), null_mut(), RDW_FRAME | RDW_INVALIDATE);
-    }
+    adopt(FRESH.replace(null_mut()));
+    adopt(WindowFromDC(dc));
     let p = px;
     UI.with(|v| {
         let u = v.borrow();
@@ -184,6 +219,21 @@ pub unsafe fn draw(item: &DRAWITEMSTRUCT) {
             chrome::text(dc, u.font, &key, left, r.top, right, r.bottom, soft, false);
             right = left - p(12);
         }
+        if let Some([back, colors @ ..]) = themes::sample(item.itemID as _) {
+            let (left, top) = (right - p(SAMPLE.0), mid - p(SAMPLE.1) / 2);
+            let bottom = top + p(SAMPLE.1);
+            let frame = chrome::blend(c.rail, c.ink, 90);
+            chrome::round(dc, left, top, right, bottom, p(3), back, frame);
+            // Four bars with the same space around each of them.
+            let (bar, gap) = (p(7), p(3));
+            let used = bar * 4 + gap * 3;
+            let mut x = left + (right - left - used) / 2;
+            for color in colors {
+                rect(dc, x, top + p(4), x + bar, bottom - p(4), color);
+                x += bar + gap;
+            }
+            right = left - p(12);
+        }
         let old = SelectObject(dc, u.font);
         SetTextColor(dc, rgb(ink));
         let mut a = RECT {
@@ -211,6 +261,11 @@ unsafe extern "system" fn edge(h: HWND, m: u32, a: usize, l: isize, _: usize, _:
     let dc = match m {
         WM_NCPAINT => GetWindowDC(h),
         WM_PRINT => a as HDC,
+        FRAME => {
+            let now = RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW;
+            RedrawWindow(h, null(), null_mut(), now);
+            return 0;
+        }
         WM_NCDESTROY => {
             RemovePropW(h, w("SwiftPadMenu").as_ptr());
             return hook::next(h, m, a, l);

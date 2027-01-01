@@ -94,7 +94,7 @@ try{
  # Its own menu.
  Assert-Editor (@(Ask 'menu')[0] -match '^Probe\|\|Add plugin') 'the plugin is in the menu'
  $a=Ask 'bar','menu'
- Assert-Editor ($a[0] -match '^File\|.*\|Macro\|&Extra\|Plugins\|Help$' -and $a[1] -match '^Probe\|') 'it can add a menu of its own to the bar'
+ Assert-Editor ($a[0] -match '^File\|.*\|Macro\|&Extra\|Plugins\|Themes\|Help$' -and $a[1] -match '^Probe\|') 'it can add a menu of its own to the bar'
  # A language.
  $a=Ask "main 77 0 `"$five`"",'main 5 0 *','main 83 95 *','left 4003 0 -1','left 2010 2 0','left 2481 1 0','left 2483 1 0','main 84 95 *'
  Assert-Editor ($a[1] -match '^1\|95\|' -and $a[2].EndsWith('|Probe words') -and $a[4] -eq 1 -and $a[5] -eq 0x302010 -and $a[6] -eq 1) 'its language colours the files it is for'

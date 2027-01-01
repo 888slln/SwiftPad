@@ -1,5 +1,5 @@
 . "$PSScriptRoot\probe.ps1"
-Add-Type 'using System;using System.Runtime.InteropServices;public class Pop{[DllImport("user32.dll")]public static extern bool IsWindowEnabled(IntPtr h);[DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr h);}'
+Add-Type 'using System;using System.Runtime.InteropServices;public class Pop{[DllImport("user32.dll")]public static extern bool IsWindowEnabled(IntPtr h);[DllImport("user32.dll")]public static extern int GetDlgCtrlID(IntPtr h);[DllImport("user32.dll")]static extern IntPtr GetWindowDC(IntPtr h);[DllImport("user32.dll")]static extern int ReleaseDC(IntPtr h,IntPtr d);[DllImport("gdi32.dll")]static extern uint GetPixel(IntPtr d,int x,int y);public static uint Edge(IntPtr h){var d=GetWindowDC(h);var c=GetPixel(d,60,0);ReleaseDC(h,d);return c;}}'
 function Wait-For($what,[scriptblock]$test){foreach($i in 1..100){$r=& $test;if($r){return $r};Start-Sleep -Milliseconds 50};throw "FAILED $what"}
 function Get-Popup($title){Wait-For "$title did not open" {$w=[Probe]::Popup($p.Id,'SwiftPadPopup');if($w -ne 0 -and [Probe]::Text($w) -eq $title){$w}}}
 function Wait-Closed {[void](Wait-For 'a popup stayed open' {[Probe]::Popup($p.Id,'SwiftPadPopup') -eq 0 -and [Pop]::IsWindowEnabled($h)})}
@@ -41,7 +41,9 @@ try{
  Send-Action 509;$w=Get-Popup 'Text files in Windows'
  Assert-Editor ((Get-Part $w 6) -and [Probe]::Text((Get-Part $w 2)) -eq 'Cancel') 'the text file setup asks first'
  Send-Key $w 27;Wait-Closed
- $at=47+65536*14;[void][Probe]::PostMessage($h,513,1,$at);[void](Get-Menu);Wait-App 500
+ $at=47+65536*14;[void][Probe]::PostMessage($h,513,1,$at);$m=Get-Menu;Wait-App 500
+ # The line colour of the dark theme, in the order Windows keeps it.
+ Assert-Editor ([Pop]::Edge($m) -eq 0x3c2f2c) 'a menu has its own frame before the pointer touches it'
  $p.Refresh();$busy=$p.TotalProcessorTime.TotalMilliseconds;Start-Sleep -Milliseconds 1000;$p.Refresh()
  Assert-Editor ($p.TotalProcessorTime.TotalMilliseconds-$busy -lt 100) 'an open menu does no work'
  # No other row in the File menu starts with N.

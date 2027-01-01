@@ -1,6 +1,7 @@
 //! Language table: lexer, file types, comment markers, keywords and colours.
 use std::{cell::RefCell, path::Path};
 
+/// What a piece of text is. `themes` has a colour for each, in this order.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Role {
     Comment,
@@ -15,21 +16,7 @@ pub enum Role {
 use Role::*;
 impl Role {
     pub fn color(self, dark: bool) -> u32 {
-        let (light, night) = match self {
-            Comment => (0x66758a, 0x74829a),
-            Number => (0x945219, 0xf0b27c),
-            Text => (0x007566, 0x86dcca),
-            Keyword => (0x6e43be, 0xc4a9ff),
-            Type => (0x0c6f8c, 0x7fcbe6),
-            Func => (0x2560b4, 0x8ab6ff),
-            Mark => (0x5b6479, 0xa4adc4),
-            Error => (0xc02a45, 0xff7d8f),
-        };
-        if dark {
-            night
-        } else {
-            light
-        }
+        super::themes::role(self, dark)
     }
 }
 // The editor starts out as plain text.
@@ -63,6 +50,12 @@ pub struct Look {
     pub back: Option<u32>,
     /// 1 for bold, 2 for italic and 4 for underlined.
     pub font: u32,
+}
+impl Lang {
+    /// The usual extension.
+    pub fn ext(&self) -> &'static str {
+        self.files.split(' ').next().unwrap_or("")
+    }
 }
 const C: Styles = &[
     (Comment, &[1, 2, 3, 15, 17, 18, 23, 24]),

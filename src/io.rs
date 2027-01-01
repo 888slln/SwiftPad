@@ -268,6 +268,38 @@ pub fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
     }
     fs::rename(from, to)
 }
+/// Put a finished file in place of one that someone made. The old one's creation date,
+/// permissions, attributes and alternate streams stay.
+fn swap(from: &Path, to: &Path) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::*;
+    const FLAGS: u32 = REPLACEFILE_IGNORE_MERGE_ERRORS | REPLACEFILE_IGNORE_ACL_ERRORS;
+    let (a, b) = (super::wide(to), super::wide(from));
+    let none = std::ptr::null();
+    for wait in [10, 20, 40, 80, 160, 250] {
+        if unsafe {
+            ReplaceFileW(
+                a.as_ptr(),
+                b.as_ptr(),
+                none,
+                FLAGS,
+                none.cast(),
+                none.cast(),
+            )
+        } != 0
+        {
+            return Ok(());
+        }
+        // Someone may have the file open for a moment.
+        match io::Error::last_os_error().raw_os_error() {
+            Some(5 | 32 | 1175) if !read_only(to) => {
+                std::thread::sleep(std::time::Duration::from_millis(wait))
+            }
+            _ => break,
+        }
+    }
+    // A new file, or a drive that can't do this.
+    replace_file(from, to)
+}
 fn read_only(path: &Path) -> bool {
     fs::metadata(path).is_ok_and(|m| m.permissions().readonly())
 }
@@ -294,7 +326,7 @@ fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -
         writer(&mut f)?;
         f.sync_all()?;
         drop(f);
-        replace_file(&tmp, path)
+        swap(&tmp, path)
     })();
     if res.is_err() {
         let _ = fs::remove_file(&tmp);

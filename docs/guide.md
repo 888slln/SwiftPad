@@ -22,14 +22,16 @@ Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad
 
 ## The window
 
-- **Menu bar:** the menus share a row with the window buttons. Alt plus a letter opens one (F, E, S, V, N for Encoding, L, T for Settings, O for Tools, M, P, H) and F10 opens File. Left and Right move between menus. In a narrow window they become one button.
+- **Menu bar:** the menus share a row with the window buttons. Alt plus a letter opens one (F, E, S, V, N for Encoding, L, T for Settings, O for Tools, M, P, A for Themes, H) and F10 opens File. Left and Right move between menus. In a narrow window they become one button.
 - **Toolbar:** hover over a button for its name and shortcut. A grey button isn't available right now. The folder path is on the right. Click any part of it to go there.
 - **Tabs:** drag to reorder, middle-click to close, right-click for more, double-click the empty strip for a new tab. A dot marks unsaved changes. Ctrl+Shift+T reopens a closed tab.
 - **Folder panel:** drag its right edge to resize it. The X in its corner closes it, and the folder button in the toolbar opens it again.
 - **Status bar:** click the language, line and column, line ending, encoding, INS or zoom to change it.
-- **Theme:** the sun or moon at the far right switches it. SwiftPad starts dark.
+- **Themes:** pick one of 24 in the Themes menu, which shows the colors of each. The sun or moon at the far right goes between your last dark and last light one. SwiftPad starts dark.
 
 Settings has the editor font and size, tab width, spaces for tabs, auto-indent, word suggestions, bracket closing and remembering tabs.
+
+The first start after a restart takes a little longer, because Windows checks the program and reads it from the disk. To avoid that, turn on Settings > Get ready when Windows starts. SwiftPad then loads for a moment after you sign in and closes again, so nothing keeps running.
 
 **Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with and gives the text files it opens their own icon. The setup program has already done this. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
 

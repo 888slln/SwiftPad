@@ -132,14 +132,7 @@ impl Table {
         changed
     }
     unsafe fn show(&self) {
-        let color = UI.with(|u| {
-            let dark = u.borrow().dark;
-            if dark {
-                0x454a5e
-            } else {
-                0xc3c9d8
-            }
-        });
+        let color = UI.with(|u| themes::look(u.borrow().dark).cells);
         let pad = px(8);
         // The last column needs no end.
         let count = self.columns.len().saturating_sub(1);

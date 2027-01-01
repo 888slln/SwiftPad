@@ -8,9 +8,9 @@ pub const TOP: i32 = 89;
 pub const FOOT: i32 = 23;
 /// Width of the function list.
 pub const OUTLINE: i32 = 196;
-pub const MENUS: [&str; 11] = [
+pub const MENUS: [&str; 12] = [
     "File", "Edit", "Search", "View", "Encoding", "Language", "Settings", "Tools", "Macro",
-    "Plugins", "Help",
+    "Plugins", "Themes", "Help",
 ];
 const WCLOSE: usize = 911;
 const WMAX: usize = 912;
@@ -106,45 +106,7 @@ pub struct Colors {
     pub rail: u32,
     pub dark: bool,
 }
-pub fn colors(dark: bool) -> Colors {
-    if dark {
-        Colors {
-            bg: 0x15171e,
-            pane: 0x191b23,
-            sheet: 0x1e2029,
-            ink: 0xe3e6f0,
-            sub: 0x979eb2,
-            line: 0x2c2f3c,
-            hover: 0x2a2d3a,
-            active: 0x353150,
-            accent: 0xb9acff,
-            purple: 0x6f55dc,
-            rail: 0x262935,
-            dark,
-        }
-    } else {
-        Colors {
-            bg: 0xeef0f5,
-            pane: 0xf6f7fa,
-            sheet: 0xffffff,
-            ink: 0x20263a,
-            sub: 0x5e677d,
-            line: 0xd9dde7,
-            hover: 0xe0e3ec,
-            active: 0xe3deff,
-            accent: 0x5840c4,
-            purple: 0x6950da,
-            rail: 0xffffff,
-            dark,
-        }
-    }
-}
-pub fn settings() -> PathBuf {
-    prefs::folder().join("appearance")
-}
-pub fn remember(dark: bool) {
-    prefs::write("appearance", if dark { "dark" } else { "light" });
-}
+pub use themes::colors;
 pub unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
     CreateFontW(
         -px(n),
@@ -224,10 +186,7 @@ pub unsafe fn rescale(dpi: i32) {
 pub unsafe fn init(scale: i32) {
     DPI.set(scale);
     let panel = px(208);
-    let dark = std::fs::read_to_string(settings())
-        .as_deref()
-        .unwrap_or("dark")
-        != "light";
+    let dark = themes::load();
     UI.with(|v| {
         let mut u = v.borrow_mut();
         u.skin.panel = panel;
@@ -294,7 +253,11 @@ pub unsafe fn theme(h: HWND, d: bool) {
 /// Make Windows draw popup menus in the matching theme. These uxtheme entry
 /// points have ordinals only; without them the menus just stay light.
 pub unsafe fn menu_theme(dark: bool) {
-    let dll = LoadLibraryW(w("uxtheme.dll").as_ptr());
+    let dll = LoadLibraryExW(
+        w("uxtheme.dll").as_ptr(),
+        null_mut(),
+        LOAD_LIBRARY_SEARCH_SYSTEM32,
+    );
     if dll.is_null() {
         return;
     }
@@ -1620,6 +1583,15 @@ unsafe fn sync_menu() {
             let on = u.skin.on.contains(&id);
             CheckMenuItem(main, id as _, if on { MF_CHECKED } else { MF_UNCHECKED });
         }
+        let early = if shell::early() {
+            MF_CHECKED
+        } else {
+            MF_UNCHECKED
+        };
+        CheckMenuItem(main, 389, early);
+        let last = themes::FIRST + themes::THEMES.len() - 1;
+        let now = themes::FIRST + themes::now();
+        CheckMenuRadioItem(main, themes::FIRST as _, last as _, now as _, MF_BYCOMMAND);
         for id in [
             4, 6, 16, 17, 18, 39, 40, 45, 46, 52, 53, 2011, 2176, 2177, 2178, 301, 307, 308, 328,
             329, 330, 375, 515, 516, 517,

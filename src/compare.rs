@@ -81,18 +81,10 @@ pub fn has(h: HWND) -> bool {
 }
 /// Line colours: changed, left, right, and empty rows.
 fn tints(dark: bool) -> [u32; 4] {
-    if dark {
-        [0x2f2c47, 0x43262f, 0x1f3a31, 0x181a21]
-    } else {
-        [0xeeebff, 0xffe4e7, 0xdff5e6, 0xf1f2f6]
-    }
+    themes::look(dark).tints
 }
 fn marks(dark: bool) -> [u32; 3] {
-    if dark {
-        [0x8f80e8, 0xd8606f, 0x48b083]
-    } else {
-        [0x7a66e0, 0xe0525f, 0x35a56a]
-    }
+    themes::look(dark).marks
 }
 /// The settings an editor needs here. They come after its usual ones.
 pub unsafe fn dress(d: &Doc) {

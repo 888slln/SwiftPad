@@ -15,6 +15,7 @@ mod find;
 mod hook;
 mod install;
 mod io;
+mod kinds;
 mod lang;
 mod large;
 mod late;
@@ -30,6 +31,7 @@ mod session;
 mod sheet;
 mod shell;
 mod table;
+mod themes;
 mod tidy;
 mod view;
 use io::*;
@@ -144,9 +146,15 @@ unsafe fn redraw(h: HWND) {
         InvalidateRect(h, null(), 1);
     }
 }
+/// Cut and copy that take the whole line when nothing is selected.
+const CUT: u32 = 2810;
+const COPY: u32 = 2519;
 /// Ask for files to open, or for one to save to.
 unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
-    ask_file(h, "All files\0*.*\0Text files\0*.txt\0", save, name, !save)
+    if save {
+        return ask_file(h, &kinds::filter(), save, name, false);
+    }
+    ask_file(h, "All files\0*.*\0Text files\0*.txt\0", save, name, true)
 }
 unsafe fn ask_file(h: HWND, filter: &str, save: bool, name: &str, many: bool) -> Vec<PathBuf> {
     let mut b = vec![0u16; 32768];
@@ -158,8 +166,16 @@ unsafe fn ask_file(h: HWND, filter: &str, save: bool, name: &str, many: bool) ->
     d.hwndOwner = h;
     d.lpstrFile = b.as_mut_ptr();
     d.nMaxFile = b.len() as _;
+    // Empty for a name without a folder, and then Windows picks one.
+    let start = wide(Path::new(name).parent().unwrap_or(Path::new("")));
     let filter = w(filter);
     d.lpstrFilter = filter.as_ptr();
+    if save {
+        d.nFilterIndex = kinds::place(name, UI.with(|u| u.borrow().lang));
+        d.lpstrInitialDir = start.as_ptr();
+        // Not null, so a name without an extension gets the one of the chosen type.
+        d.lpstrDefExt = [0].as_ptr();
+    }
     d.Flags = OFN_EXPLORER
         | OFN_NOCHANGEDIR
         | OFN_PATHMUSTEXIST
@@ -305,7 +321,18 @@ unsafe fn menu() {
     ];
     let languages: Vec<_> = lang::all().iter().map(|l| l.name).collect();
     let languages: Vec<_> = (400..).zip(languages).collect();
-    let menus: [&[(usize, &str)]; 11] = [
+    let mut themes = vec![(15, "Switch between light and dark"), sep];
+    for dark in [true, false] {
+        let all = themes::THEMES.iter().enumerate();
+        themes.extend(
+            all.filter(|t| t.1.dark == dark)
+                .map(|(i, t)| (themes::FIRST + i, t.name)),
+        );
+        if dark {
+            themes.push(sep)
+        }
+    }
+    let menus: [&[(usize, &str)]; 12] = [
         &[
             (1, "New\tCtrl+N"),
             (510, "Open new window\tCtrl+Shift+N"),
@@ -404,7 +431,6 @@ unsafe fn menu() {
             (375, "Follow file changes"),
             (370, "Always on top"),
             (371, "Full screen\tF11"),
-            (15, "Switch between light and dark"),
         ],
         &[
             (394, "ANSI"),
@@ -426,6 +452,7 @@ unsafe fn menu() {
             (387, "Close brackets and quotes"),
             sep,
             (388, "Remember tabs and unsaved text"),
+            (389, "Get ready when Windows starts"),
             sep,
             (509, "Text files in Windows…"),
         ],
@@ -456,6 +483,7 @@ unsafe fn menu() {
             (plugin::ADD, "Add plugin…"),
             (plugin::FOLDER, "Open plugins folder"),
         ],
+        &themes,
         &[(41, "About SwiftPad")],
     ];
     let bar = CreateMenu();
@@ -899,6 +927,16 @@ impl Doc {
                 .unwrap_or("Untitled".into())
         )
     }
+    /// What to fill in when saving as another file: the whole path, so the window opens
+    /// in the same folder. Windows only takes short ones there.
+    fn place(&self) -> Option<String> {
+        let path = self.path.as_ref()?;
+        let all = path.to_string_lossy();
+        if all.encode_utf16().count() < 250 {
+            return Some(all.into_owned());
+        }
+        Some(path.file_name()?.to_string_lossy().into_owned())
+    }
     /// Apply display and typing preferences.
     unsafe fn setup(&self) {
         let p = prefs::get();
@@ -911,6 +949,15 @@ impl Doc {
             (2124, !self.spaced.unwrap_or(p.spaces) as _),
         ] {
             self.s(m, a, 0);
+        }
+        // Ctrl+X, Shift+Delete, Ctrl+C and Ctrl+Insert.
+        for (key, m) in [
+            (88 | 2 << 16, CUT),
+            (308 | 1 << 16, CUT),
+            (67 | 2 << 16, COPY),
+            (309 | 2 << 16, COPY),
+        ] {
+            self.s(2070, key, m as _);
         }
         self.margin(&p);
         table::dress(self);
@@ -944,45 +991,48 @@ impl Doc {
             let u = u.borrow();
             (u.dark, u.prefs.clone())
         });
-        let color = |light, d| rgb(if dark { d } else { light }) as isize;
+        let look = themes::look(dark);
+        let color = |v| rgb(v) as isize;
+        let error = color(lang::Role::Error.color(dark));
         chrome::theme(self.h, dark);
         let c = chrome::colors(dark);
         let font = CString::new(p.font.as_str()).unwrap_or_default();
         self.s(2056, 32, font.as_ptr() as _);
         self.s(2055, 32, p.size as _);
-        self.s(2051, 32, color(0x2b3147, 0xd6daea));
+        // With a font like Cascadia Mono, the engine then needn't measure each text.
+        self.s(2254, 32, 1);
+        self.s(2051, 32, color(look.text));
         self.s(2052, 32, rgb(c.sheet) as _);
         self.get(2050);
         self.s(2055, 33, (p.size - 1) as _);
-        self.s(2051, 33, color(0x9aa1b3, 0x5f6780));
+        self.s(2051, 33, color(look.numbers));
         self.s(2052, 33, rgb(c.sheet) as _);
         self.s(2051, 34, rgb(c.accent) as _);
         self.s(2052, 34, rgb(c.active) as _);
-        self.s(2051, 35, color(0xc02a45, 0xff7d8f));
+        self.s(2051, 35, error);
         self.s(2051, 37, rgb(c.line) as _);
-        self.s(2051, tidy::WARN, color(0xc02a45, 0xff7d8f));
-        self.s(2052, tidy::WARN, color(0xfdeef0, 0x33232c));
+        self.s(2051, tidy::WARN, error);
+        self.s(2052, tidy::WARN, color(look.warn));
         self.s(2290, 1, rgb(c.sheet) as _);
         self.s(2291, 1, rgb(c.sheet) as _);
         self.s(2069, rgb(c.accent) as _, 0);
         self.s(2188, px(1).max(1) as _, 0);
-        self.s(2068, 1, color(0xd9d3ff, 0x443f68));
+        self.s(2068, 1, color(look.select));
         self.s(2096, 1, 0);
-        self.s(2098, color(0xf5f6fb, 0x242733) as _, 0);
+        self.s(2098, color(look.row) as _, 0);
         self.s(2525, px(1) as _, 0);
         self.s(2527, px(1) as _, 0);
         self.s(2611, 3, 0);
         self.s(2155, 0, px(6) as _);
-        self.s(2084, 1, color(0xb4bacb, 0x4a5068));
+        self.s(2084, 1, color(look.guides));
         // Suggestion list: text, background, selected text, selected background. The
         // last one is the selection while the popup has the caret.
-        let found = if dark { 0x5d50a8 } else { 0xbfb2ff };
         for (i, v) in [
             (0, c.ink),
             (1, c.rail),
             (2, c.ink),
             (3, c.active),
-            (17, found),
+            (17, look.found),
         ] {
             self.s(2753, i, (rgb(v) | 0xff000000) as _);
         }
@@ -998,7 +1048,7 @@ impl Doc {
         ] {
             self.s(2040, i, symbol);
             self.s(2041, i, rgb(c.sheet) as _);
-            self.s(2042, i, color(0xa3aabc, 0x5c647c));
+            self.s(2042, i, color(look.folds));
         }
         self.s(2040, edit::BOOKMARK, 31);
         self.s(2041, edit::BOOKMARK, rgb(c.accent) as _);
@@ -1157,7 +1207,7 @@ struct App {
     missed: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     closed: Vec<(PathBuf, usize)>,
     map: HWND,
-    map_look: (isize, &'static str, bool, i32),
+    map_look: (isize, &'static str, usize, i32),
     full: Option<(isize, RECT, bool)>,
     /// Two files being compared, and the overview beside them.
     compare: Option<compare::Pair>,
@@ -1283,7 +1333,7 @@ impl App {
         }
         if !self.map.is_null() {
             Doc::view(self.map, self.d().lang).rescaled();
-            self.map_look = (0, "", false, 0);
+            self.map_look = (0, "", 0, 0);
         }
         self.layout();
         self.refresh();
@@ -1399,7 +1449,9 @@ impl App {
         unless(self.docs.iter().any(|d| d.dirty()), &[6]);
         unless(d.get(2174) != 0, &[2176]);
         unless(d.get(2016) != 0, &[2011]);
-        unless(d.get(2143) != d.get(2145), &[2177, 2178]);
+        let some = d.get(2006) != 0;
+        unless(some, &[2178]);
+        unless(some && d.get(2140) == 0, &[2177]);
         unless(d.path.is_some(), &[301, 308, 328, 329, 330, 349, 375]);
         unless(d.path.is_some() || self.root.is_some(), &[348]);
         unless(!self.closed.is_empty(), &[307]);
@@ -1731,7 +1783,9 @@ impl App {
         if d.page.is_some() {
             return prefs::note("Load the whole file first");
         }
-        let name = d.name().trim_start_matches("● ").to_owned();
+        let name = d
+            .place()
+            .unwrap_or(d.name().trim_start_matches("● ").to_owned());
         let Some(p) = dialog(self.h, true, &name).into_iter().next() else {
             return;
         };
@@ -1854,6 +1908,14 @@ impl App {
                     "Tabs and unsaved text are stored on this PC, without encryption"
                 } else {
                     "Nothing is kept when you close SwiftPad"
+                })
+            }
+            389 => {
+                let on = !shell::early();
+                prefs::note(match shell::set_early(on) {
+                    Ok(()) if on => "The first start after signing in will be faster".into(),
+                    Ok(()) => "SwiftPad no longer gets ready when Windows starts".into(),
+                    Err(e) => format!("Couldn't change the Windows settings: {e}"),
                 })
             }
             510 => {
@@ -2248,10 +2310,8 @@ impl App {
             return false;
         }
         let Some(p) = self.d().path.clone().filter(|_| !as_new).or_else(|| {
-            let name = self.d().name();
-            let name = name.trim_start_matches("● ");
-            let name = if self.d().path.is_none() { "" } else { name };
-            dialog(self.h, true, name).into_iter().next()
+            let name = self.d().place().unwrap_or_default();
+            dialog(self.h, true, &name).into_iter().next()
         }) else {
             return false;
         };
@@ -2490,13 +2550,12 @@ impl App {
                     self.layout()
                 }
             }
-            15 => {
-                UI.with(|u| {
-                    let mut u = u.borrow_mut();
-                    u.dark = !u.dark;
+            15 | themes::FIRST.. if id == 15 || id - themes::FIRST < themes::THEMES.len() => {
+                let dark = themes::choose(match id {
+                    15 => themes::other(),
+                    id => id - themes::FIRST,
                 });
-                let dark = UI.with(|u| u.borrow().dark);
-                chrome::remember(dark);
+                UI.with(|u| u.borrow_mut().dark = dark);
                 chrome::menu_theme(dark);
                 for list in [self.file_list(), self.symbol_list()] {
                     if !list.is_null() {
@@ -2664,6 +2723,12 @@ impl App {
             }
             100 => self.select(arg as usize - 1),
             101 => self.layout(),
+            2177 => {
+                d.get(CUT);
+            }
+            2178 => {
+                d.get(COPY);
+            }
             2000..=3000 => {
                 d.get(id as _);
             }
@@ -2739,10 +2804,11 @@ impl App {
             }
         } else if alt {
             match k {
-                70 | 69 | 83 | 86 | 78 | 76 | 84 | 79 | 77 | 80 | 72 => {
+                70 | 69 | 83 | 86 | 78 | 76 | 84 | 79 | 77 | 80 | 65 | 72 => {
                     // File, Edit, Search, View, eNcoding, Language, seTtings,
-                    // tOols, Macro, Plugins, Help.
-                    let keys = [70, 69, 83, 86, 78, 76, 84, 79, 77, 80, 72];
+                    // tOols, Macro, Plugins, Themes (A for appearance), Help.
+                    let keys: [_; chrome::MENUS.len()] =
+                        [70, 69, 83, 86, 78, 76, 84, 79, 77, 80, 65, 72];
                     let i = keys.iter().position(|&v| v == k).unwrap();
                     chrome::popup(self.h, 800 + i);
                     return true;
@@ -2802,6 +2868,9 @@ fn main() {
             _ => None,
         }) {
             std::process::exit(shell::register(on).is_err() as i32)
+        }
+        if paths.peek().is_some_and(|p| p == shell::WARM) {
+            return shell::warm();
         }
         if paths.peek().is_some_and(|p| p == "--uninstall") {
             std::process::exit(install::uninstall(paths.any(|p| p == "--quiet")))
@@ -2929,7 +2998,7 @@ fn main() {
             missed: Default::default(),
             closed: vec![],
             map: null_mut(),
-            map_look: (0, "", false, 0),
+            map_look: (0, "", 0, 0),
             full: None,
             compare: None,
             strip: Default::default(),

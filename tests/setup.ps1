@@ -17,6 +17,13 @@ function Wait-Exit($p){if(!$p.WaitForExit(20000)){throw 'FAILED it did not close
 $p=Start-Process $setup -PassThru
 try{$w=Get-Popup $p 'Install SwiftPad *';Send-Key $w 27;$code=Wait-Exit $p}finally{if(!$p.HasExited){$p.Kill()}}
 Assert-Editor ($code -eq 2 -and !(Test-Path $dir) -and !(Test-Path $link)) 'Cancel installs nothing'
+# A file in the downloads folder with the name of a Windows library is never used.
+$downloads="$work\downloads";[void][IO.Directory]::CreateDirectory($downloads)
+$copy="$downloads\setup.exe";Copy-Item $setup $copy
+foreach($n in 'cabinet','uxtheme','coreuicomponents'){Copy-Item "$env:SystemRoot\System32\$n.dll" $downloads}
+$p=Start-Process $copy -PassThru
+try{$w=Get-Popup $p 'Install SwiftPad *';Start-Sleep -Milliseconds 300;$p.Refresh();$near=@($p.Modules|Where-Object{$_.FileName -like '*\downloads\*.dll'}|ForEach-Object ModuleName);Send-Key $w 27;[void](Wait-Exit $p)}finally{if(!$p.HasExited){$p.Kill()}}
+Assert-Editor (!$near) "libraries only come from the Windows folder $near"
 # The copy from the ZIP isn't installed, so it has nothing to remove.
 $had=Test-Path $entry
 $p=Start-Process $swift -ArgumentList '--uninstall','--quiet' -PassThru

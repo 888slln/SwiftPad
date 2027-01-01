@@ -92,8 +92,7 @@ impl App {
         EDITOR.set(d.h);
         let big = d.get(2006) > 8 * 1024 * 1024;
         let doc = if big { 0 } else { d.s(2357, 0, 0) };
-        let dark = UI.with(|u| u.borrow().dark);
-        let look = (doc, d.lang.name, dark, prefs::get().size);
+        let look = (doc, d.lang.name, themes::now(), prefs::get().size);
         if self.map_look != look {
             send(self.map, 2358, 0, doc);
             self.map_look = look;

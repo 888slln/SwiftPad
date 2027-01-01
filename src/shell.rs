@@ -72,6 +72,21 @@ impl Hive {
         }
         found
     }
+    /// Whether Windows gets this copy of the program ready after signing in.
+    pub unsafe fn early(&self, exe: &Path) -> bool {
+        self.get(RUN, "SwiftPad")
+            .is_some_and(|c| c.starts_with(&format!("\"{}\"", exe.display())))
+    }
+    pub unsafe fn set_early(&self, exe: &Path, on: bool) -> std::io::Result<()> {
+        if on {
+            return self.set(RUN, "SwiftPad", &format!("\"{}\" {WARM}", exe.display()));
+        }
+        // Another copy may have been set up instead.
+        if self.early(exe) {
+            self.drop_value(RUN, "SwiftPad")
+        }
+        Ok(())
+    }
     unsafe fn drop_value(&self, key: &str, name: &str) {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, self.path(key).as_ptr(), w(name).as_ptr());
     }
@@ -127,6 +142,32 @@ impl Hive {
 }
 
 pub const USER: Hive = Hive("Software\\");
+
+/// Windows starts the programs listed here after signing in.
+const RUN: &str = "Microsoft\\Windows\\CurrentVersion\\Run";
+pub const WARM: &str = "--warm-up";
+
+/// Load what the first window needs and stop. Windows checks a program the first
+/// time it runs and reads it from the disk. Doing that now makes the next start fast.
+#[cfg(not(feature = "setup"))]
+pub unsafe fn warm() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    for name in ["Scintilla.dll", "Lexilla.dll"] {
+        let dll = exe.with_file_name(name);
+        let _ = std::fs::read(&dll);
+        LoadLibraryW(wide(&dll).as_ptr());
+    }
+    let _ = std::fs::read(&exe);
+    chrome::init(GetDpiForSystem() as i32);
+}
+pub unsafe fn early() -> bool {
+    std::env::current_exe().is_ok_and(|exe| USER.early(&exe))
+}
+pub unsafe fn set_early(on: bool) -> std::io::Result<()> {
+    USER.set_early(&std::env::current_exe()?, on)
+}
 
 /// Add or remove SwiftPad, then have open windows redraw their icons.
 pub unsafe fn register(on: bool) -> std::io::Result<()> {
@@ -215,6 +256,16 @@ mod tests {
             );
             is("Classes\\.txt\\OpenWithProgids", DOCUMENT, "");
             is("SwiftPad\\Capabilities\\FileAssociations", ".txt", DOCUMENT);
+            let (ours, other) = (
+                Path::new("C:\\A, b\\SwiftPad.exe"),
+                Path::new("C:\\SwiftPad.exe"),
+            );
+            test.set_early(ours, true).unwrap();
+            is(RUN, "SwiftPad", "\"C:\\A, b\\SwiftPad.exe\" --warm-up");
+            test.set_early(other, false).unwrap();
+            assert!(test.early(ours) && !test.early(other));
+            test.set_early(ours, false).unwrap();
+            assert!(!test.early(ours));
             test.remove();
             assert!(!test.has("SwiftPad") && !test.has("Classes\\SwiftPad.Document"));
             assert!(!test.has(&format!("{app}\\DefaultIcon")));

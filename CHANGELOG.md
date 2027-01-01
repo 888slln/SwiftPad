@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 - See Markdown formatted with F9, and keep typing in it. Symbols are hidden until the caret is next to them. Ctrl+B and Ctrl+I make text bold and italic, and Ctrl+click opens links.
 - SwiftPad tells you when there is a new version. Once a day it looks on GitHub, and a small box at the top offers the update. Click it and agree to update and restart, or ignore it. All tabs and unsaved text come back. It sends nothing about you or your PC, and Settings > Look for updates turns it off. Help > Check for updates looks right away.

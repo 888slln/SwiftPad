@@ -3,6 +3,9 @@
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class Box{[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr SendMessage(IntPtr h,int m,IntPtr a,StringBuilder b);[DllImport("user32.dll")]static extern IntPtr GetParent(IntPtr h);[DllImport("user32.dll")]static extern int GetDlgCtrlID(IntPtr h);[DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr h,int m,IntPtr a,IntPtr b);public static string Row(IntPtr h,int i){var b=new StringBuilder(600);SendMessage(h,0x148,(IntPtr)i,b);return b.ToString();}public static void Pick(IntPtr h,int i){SendMessage(h,0x14f,(IntPtr)1,IntPtr.Zero);SendMessage(h,0x14e,(IntPtr)i,IntPtr.Zero);foreach(int c in new[]{1,8})SendMessage(GetParent(h),0x111,(IntPtr)(GetDlgCtrlID(h)|c<<16),h);SendMessage(h,0x14f,IntPtr.Zero,IntPtr.Zero);}}'
 # Not in the temporary folder, where some programs that run tests have their own copy.
+# Windows makes a sound with the question to replace a file. This turns it off in the
+# program that is being tested.
+Add-Type 'using System;using System.Runtime.InteropServices;public class Mute{[DllImport("kernel32.dll",CharSet=CharSet.Ansi)]static extern IntPtr GetProcAddress(IntPtr m,string n);[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr LoadLibrary(string n);[DllImport("kernel32.dll")]static extern bool WriteProcessMemory(IntPtr p,IntPtr a,byte[] b,IntPtr n,IntPtr d);[DllImport("kernel32.dll")]static extern bool VirtualProtectEx(IntPtr p,IntPtr a,IntPtr n,int f,out int o);public static bool Do(IntPtr p){var a=GetProcAddress(LoadLibrary("user32.dll"),"MessageBeep");int o;var b=new byte[]{0xB8,1,0,0,0,0xC3};return VirtualProtectEx(p,a,(IntPtr)6,0x40,out o)&&WriteProcessMemory(p,a,b,(IntPtr)6,IntPtr.Zero)&&VirtualProtectEx(p,a,(IntPtr)6,o,out o);}}'
 $folder="$root\target\saving-$PID";[void][IO.Directory]::CreateDirectory($folder)
 function Open-SaveAs{
  [void][Probe]::PostMessage($h,0x8001,5,0)
@@ -32,7 +35,9 @@ try{
  Save-As $d 'note' 'note.txt'
  # Without a folder in the name, it has to be the one that the file is in.
  $d=Open-SaveAs;[Box]::Pick($types,[array]::IndexOf($rows,'Python file (*.py;*.pyw)'));Start-Sleep -Milliseconds 200
- Assert-Editor ([Probe]::Text([Probe]::Children($d,'Edit')[0]) -eq 'note.py') 'another type changes the extension'
+ # Windows leaves the extension out here when it is set to hide them.
+ $name=[Probe]::Text([Probe]::Children($d,'Edit')[0])
+ Assert-Editor ($name -in 'note.py','note') "another type changes the extension ($name)"
  Assert-Editor ((Get-Folder $d) -eq (Split-Path $folder -Leaf)) "the window opens in the folder of the file ($(Get-Folder $d))"
  Save-As $d '' 'note.py'
  $d=Open-SaveAs;Assert-Editor ((Get-Type) -like 'Python*') 'the type follows the file'
@@ -40,6 +45,15 @@ try{
  Save-As $d 'Makefile' 'Makefile'
  $d=Open-SaveAs;[Box]::Pick($types,1);Start-Sleep -Milliseconds 200
  Save-As $d 'own.log' 'own.log'
+ # Save it again under the name that is filled in, and agree to replace the file.
+ [void][Probe]::PostMessage((Get-Editor),258,98,1);Wait-App 200
+ $d=Open-SaveAs;$name=[Probe]::Text([Probe]::Children($d,'Edit')[0])
+ if(![Mute]::Do($p.Handle)){throw 'FAILED the question would make a sound'}
+ [void][Probe]::PostMessage($d,273,1,0)
+ foreach($i in 1..60){$ask=[Probe]::Popup($p.Id,'#32770');if($ask -ne 0 -and $ask -ne $d){[void][Probe]::PostMessage($ask,0x466,6,0);break};Start-Sleep -Milliseconds 50}
+ foreach($i in 1..60){if([IO.File]::ReadAllText("$folder\own.log") -match 'b'){break};Start-Sleep -Milliseconds 50}
+ $files=(Get-ChildItem $folder -Name) -join ', '
+ Assert-Editor ([IO.File]::ReadAllText("$folder\own.log") -match 'b' -and !(Test-Path "$folder\own")) "a type that isn't in the list keeps its extension ($name; there: $files)"
  Stop-Editor
  foreach($kind in 'hidden','created','stream','access'){
   $f="$folder\$kind.txt";[IO.File]::WriteAllText($f,'hello');$i=Get-Item $f

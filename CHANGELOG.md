@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1
+
+- The icons show on Windows 10. Before, they came from a font that only Windows 11 has, so Windows 10 drew empty boxes in their place.
+
 ## 0.11.0
 
 - See Markdown formatted with F9, and keep typing in it. Symbols are hidden until the caret is next to them. Ctrl+B and Ctrl+I make text bold and italic, and Ctrl+click opens links.

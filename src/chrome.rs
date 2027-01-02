@@ -129,6 +129,28 @@ pub unsafe fn font(f: &str, n: i32, weight: i32) -> HFONT {
         w(f).as_ptr(),
     )
 }
+/// Whether Windows has this font. It quietly picks another one otherwise.
+unsafe fn has_font(name: &str) -> bool {
+    let f = font(name, 12, 400);
+    let dc = GetDC(null_mut());
+    let old = SelectObject(dc, f);
+    let mut face = [0u16; 64];
+    GetTextFaceW(dc, face.len() as i32, face.as_mut_ptr());
+    SelectObject(dc, old);
+    ReleaseDC(null_mut(), dc);
+    DeleteObject(f);
+    frombuf(&face).to_string_lossy().eq_ignore_ascii_case(name)
+}
+/// The font with the icons. Windows 10 only has the older one, which draws the same
+/// icons under the same numbers.
+unsafe fn icon_font() -> &'static str {
+    let new = "Segoe Fluent Icons";
+    if has_font(new) {
+        new
+    } else {
+        "Segoe MDL2 Assets"
+    }
+}
 /// Fonts and icons for one display scale.
 #[derive(Clone, Copy)]
 struct Faces {
@@ -150,15 +172,16 @@ unsafe fn faces() -> Faces {
     if let Some(f) = FACES.with(|v| v.borrow().iter().find(|f| f.0 == dpi).map(|f| f.1)) {
         return f;
     }
+    let icons = icon_font();
     let f = Faces {
         font: font("Segoe UI", 12, 400),
         small: font("Segoe UI", 11, 400),
         strong: font("Segoe UI", 12, 600),
         hero: font("Segoe UI", 16, 600),
         head: font("Segoe UI", 14, 600),
-        sign: font("Segoe Fluent Icons", 17, 400),
-        glyph: font("Segoe Fluent Icons", 14, 400),
-        mini: font("Segoe Fluent Icons", 10, 400),
+        sign: font(icons, 17, 400),
+        glyph: font(icons, 14, 400),
+        mini: font(icons, 10, 400),
         logo: icon(16),
         big: icon(40),
     };
@@ -2035,4 +2058,17 @@ unsafe extern "system" fn landing(
         _ => return hook::next(h, m, a, l),
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn missing_fonts_are_noticed() {
+        unsafe {
+            assert!(has_font("Segoe UI"));
+            assert!(!has_font("No Such Icons"));
+            assert!(has_font(icon_font()));
+        }
+    }
 }

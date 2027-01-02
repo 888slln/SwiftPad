@@ -155,6 +155,15 @@ SwiftPad picks up where you left off. When you open it again, your tabs are back
 
 Remembered text isn't a replacement for saving. Save anything important to a file.
 
+### Coming from Notepad++
+
+The first time SwiftPad starts, it opens the tabs you had in Notepad++, in the same order and at the same place in each file. Bookmarks and unsaved text come along too, and so does the folder if Folder as Workspace was showing. Notepad++ keeps its own tabs, and nothing in its folder is changed.
+
+- **Close Notepad++ first:** it writes its list of tabs when it closes, so SwiftPad may see an older one while it's open.
+- **Only once:** this happens by itself when SwiftPad has never been used on your PC. After that, each program has its own tabs.
+- **Any time:** File > Open tabs from Notepad++ adds them to the tabs you have open. Files that are open already aren't opened twice, and a folder that is open stays.
+- **What's left out:** files that no longer exist, all but the first folder, and the tabs of a portable Notepad++. Nothing is opened if Notepad++ is set not to remember its tabs.
+
 ## Sessions and macros
 
 - **Sessions:** File > Save session keeps the folder, the open files and your place in each one. Restore session opens them again. Unsaved text isn't included.

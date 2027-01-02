@@ -877,6 +877,57 @@ impl Doc {
     }
 }
 
+/// Whether SwiftPad never ran here before. Closing it always leaves a list of
+/// tabs, and turning that off leaves settings.
+fn first() -> bool {
+    let all = ["settings.txt", "recent.txt", "tabs/tabs.txt"];
+    !all.iter().any(|f| prefs::folder().join(f).exists())
+}
+/// Write the tabs of Notepad++ as if they were open here last time. False if
+/// there are none.
+fn import(dir: &Path) -> bool {
+    let Some((files, root)) = npp::read() else {
+        return false;
+    };
+    let mut list = format!("{HEAD}\n");
+    if let Some(p) = root.as_ref().and_then(|p| p.to_str()) {
+        list += &format!("folder\t{p}\n");
+    }
+    let mut drives = Drives::default();
+    let mut number = 0;
+    for f in files {
+        let saved = Path::new(&f.path).is_absolute();
+        let mut tab = Tab {
+            active: f.active,
+            caret: f.caret,
+            anchor: f.anchor,
+            top: f.top,
+            // Other tabs get theirs from the name of the file.
+            lang: (!saved).then_some(f.lang),
+            marks: f.marks,
+            path: saved.then_some(f.path),
+            ..Default::default()
+        };
+        // Its copy of unsaved text has the encoding of the file.
+        let unsaved = f.backup.filter(|p| drives.ready(p));
+        if let Some(d) = unsaved.and_then(|p| crate::io::load(&p, 0, true).ok()) {
+            if fs::write(dir.join(named(number + 1)), &d.bytes).is_ok() {
+                number += 1;
+                tab.text = Some(number);
+                tab.enc = ENCODINGS.iter().position(|e| *e == d.enc).unwrap_or(0);
+                // Windows counts from 1601.
+                let since = (f.date as u128 * 100).checked_sub(11_644_473_600_000_000_000);
+                tab.stamp = since.filter(|_| saved);
+            }
+        }
+        if tab.path.is_some() || tab.text.is_some() {
+            list += &tab.write(true);
+            list.push('\n');
+        }
+    }
+    fs::write(dir.join("tabs.txt"), list).is_ok()
+}
+
 /// Which drives and servers can be reached, without waiting long for any.
 #[derive(Default)]
 struct Drives(Vec<(PathBuf, bool)>);
@@ -973,7 +1024,11 @@ impl App {
         let mut drives = Drives::default();
         let mut gone = 0;
         let mut active = None;
-        let (tabs, root) = Self::list(&dir);
+        let (mut tabs, mut root) = Self::list(&dir);
+        let first = !resumed && tabs.is_empty() && first();
+        if first && import(&dir) {
+            (tabs, root) = Self::list(&dir);
+        }
         let top = tabs.iter().filter_map(|t| t.text).max().unwrap_or(0);
         STORE.with(|s| s.borrow_mut().next = top + 1);
         for t in tabs {
@@ -1008,6 +1063,7 @@ impl App {
                 STORE.with(|s| s.borrow_mut().texts.push(text));
             }
         }
+        let moved = if first { self.docs.len() } else { 0 };
         // Loading isn't editing.
         EDITED.with(|v| v.borrow_mut().clear());
         if !resumed {
@@ -1030,10 +1086,91 @@ impl App {
         }
         self.i = 0;
         self.select(active.unwrap_or(0));
+        let mut news = vec![];
+        if moved > 0 {
+            news.push(format!("Opened {} from Notepad++", plural(moved, "tab")))
+        }
         if gone > 0 {
             let verb = if gone == 1 { "is" } else { "are" };
-            prefs::note(format!("{} {verb} no longer there", plural(gone, "file")))
+            news.push(format!("{} {verb} no longer there", plural(gone, "file")))
         }
+        if !news.is_empty() {
+            prefs::note(news.join(". "))
+        }
+    }
+    /// Add the tabs of Notepad++ to the ones that are open.
+    pub unsafe fn join_npp(&mut self) {
+        // Their unsaved text only stops here on its way into the tabs.
+        let dir = prefs::folder().join(format!("npp-{}", std::process::id()));
+        let found = fs::create_dir_all(&dir).is_ok() && import(&dir);
+        let (tabs, root) = if found {
+            Self::list(&dir)
+        } else {
+            Default::default()
+        };
+        let empty = self.docs.len() == 1 && self.d().path.is_none() && !self.d().dirty();
+        let old = empty.then(|| self.d().h);
+        let mut drives = Drives::default();
+        let (mut moved, mut failed, mut front) = (0, 0, None);
+        for t in &tabs {
+            let same = match t.text {
+                Some(n) => fs::read(dir.join(named(n)))
+                    .ok()
+                    .and_then(|b| self.docs.iter().find(|d| d.holds(&b))),
+                None => {
+                    let path = t.path.as_ref().map(PathBuf::from);
+                    self.docs.iter().find(|d| d.path == path)
+                }
+            };
+            let h = if let Some(d) = same {
+                d.h
+            } else if t.path.as_ref().is_none_or(|p| drives.ready(Path::new(p)))
+                && self.bring(&dir, t)
+            {
+                moved += 1;
+                let d = self.docs.last().unwrap();
+                if d.path.is_some() {
+                    plugin::note(plugin::OPENING, d.h as usize);
+                    plugin::note(plugin::OPENED, d.h as usize);
+                }
+                d.h
+            } else {
+                failed += 1;
+                continue;
+            };
+            if t.active {
+                front = Some(h)
+            }
+        }
+        let _ = fs::remove_dir_all(&dir);
+        if moved > 0 {
+            if let Some(old) = old {
+                self.docs.remove(0);
+                self.i = 0;
+                plugin::forget(old);
+                forget(old);
+                DestroyWindow(old);
+                plugin::note(plugin::CLOSED, old as usize);
+            }
+            let i = self.docs.iter().position(|d| Some(d.h) == front);
+            self.select(i.unwrap_or(self.docs.len() - 1));
+            arm(self.h);
+        }
+        // A folder that is open here stays.
+        let root = root.filter(|p| self.root.is_none() && drives.ready(p) && p.is_dir());
+        if let Some(p) = root {
+            self.folder(p)
+        }
+        let mut news = match moved {
+            0 if tabs.is_empty() => "Notepad++ has no tabs to open".into(),
+            0 if failed == 0 => "The tabs of Notepad++ are already open".into(),
+            0 => "No new tabs from Notepad++".into(),
+            n => format!("Opened {} from Notepad++", plural(n, "tab")),
+        };
+        if failed > 0 {
+            news += &format!(". {} couldn't be opened", plural(failed, "file"))
+        }
+        prefs::note(news)
     }
     /// Read a list of tabs. If it's damaged, every stored text becomes a tab.
     fn list(dir: &Path) -> (Vec<Tab>, Option<PathBuf>) {
@@ -1138,6 +1275,13 @@ impl App {
     }
 }
 impl Doc {
+    /// Whether the tab has exactly this text, and it isn't saved.
+    unsafe fn holds(&self, text: &[u8]) -> bool {
+        let n = self.get(2006);
+        self.dirty()
+            && n == text.len()
+            && (n == 0 || std::slice::from_raw_parts(self.get(2520) as *const u8, n) == text)
+    }
     /// Fill the tab with text that was never saved.
     unsafe fn unsaved(&mut self, t: &Tab, bytes: Vec<u8>) -> bool {
         let stamp = t.stamp.map(moment);

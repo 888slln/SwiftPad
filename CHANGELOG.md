@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0
+
+- Coming from Notepad++? The first time SwiftPad starts, it opens the tabs you had there, with your place in each file, bookmarks, unsaved text and the folder. Notepad++ keeps its own tabs. If you already use SwiftPad, File > Open tabs from Notepad++ does the same.
+
 ## 0.11.1
 
 - The icons show on Windows 10. Before, they came from a font that only Windows 11 has, so Windows 10 drew empty boxes in their place.

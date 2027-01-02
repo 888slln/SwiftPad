@@ -4,7 +4,6 @@ param([switch]$Full)
 . "$PSScriptRoot\probe.ps1"
 Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class Box{[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern int GetLongPathName(string a,StringBuilder b,int n);public static string Full(string a){var b=new StringBuilder(1024);return GetLongPathName(a,b,1024)>0?b.ToString():a;}}'
 $setup=if($env:SWIFTPAD_SETUP){$env:SWIFTPAD_SETUP}else{"$root\dist\SwiftPad-Setup-x64.exe"}
-$env:APPDATA=Join-Path $env:LOCALAPPDATA 'Roaming';[void][IO.Directory]::CreateDirectory($env:APPDATA)
 $dir="$env:LOCALAPPDATA\Programs\SwiftPad";$exe="$dir\SwiftPad.exe"
 $link="$env:APPDATA\Microsoft\Windows\Start Menu\Programs\SwiftPad.lnk"
 $entry='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SwiftPad'

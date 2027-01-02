@@ -13,6 +13,8 @@ $env:LOCALAPPDATA=Join-Path $work "profile-$PID"
 # Windows uses process numbers again, so an earlier test can have left something here.
 Remove-Item -LiteralPath $env:LOCALAPPDATA -Recurse -Force -ErrorAction Ignore
 [void][IO.Directory]::CreateDirectory("$env:LOCALAPPDATA\SwiftPad")
+# The first start opens the files of Notepad++, so keep away from the real ones too.
+$env:APPDATA=Join-Path $env:LOCALAPPDATA 'Roaming';[void][IO.Directory]::CreateDirectory($env:APPDATA)
 # Tests start and stop many windows, so tabs must not carry over between them.
 # session.ps1 has its own settings and checks that they do.
 [IO.File]::WriteAllText("$env:LOCALAPPDATA\SwiftPad\settings.txt",'remember=off')

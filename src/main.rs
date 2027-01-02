@@ -21,6 +21,7 @@ mod large;
 mod late;
 mod markdown;
 mod menus;
+mod npp;
 mod outline;
 mod pattern;
 mod plugin;
@@ -357,6 +358,7 @@ unsafe fn menu() {
             sep,
             (54, "Save session"),
             (55, "Restore session"),
+            (305, "Open tabs from Notepad++"),
             sep,
             (346, "Print…"),
             sep,
@@ -1867,6 +1869,7 @@ impl App {
                 }
             }
             302 => self.save_copy(),
+            305 => self.join_npp(),
             303 => self.close_many(None),
             304 => self.close_many(Some(self.d().h)),
             307 => {

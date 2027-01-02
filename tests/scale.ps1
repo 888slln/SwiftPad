@@ -1,6 +1,6 @@
 # The window follows a drag of its edge, and everything follows the scale of the display.
 . "$PSScriptRoot\probe.ps1"
-Add-Type 'using System;using System.Runtime.InteropServices;public class Edge{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,int f);[DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);[DllImport("user32.dll")]static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);[DllImport("user32.dll")]static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);public static int Aware(IntPtr h){return GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h));}public static int[] Box(IntPtr h){var r=new int[4];GetWindowRect(h,r);return new[]{r[2]-r[0],r[3]-r[1],r[0],r[1]};}}'
+Add-Type 'using System;using System.Runtime.InteropServices;public class Edge{[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int t,int f);[DllImport("user32.dll")]public static extern int GetDpiForWindow(IntPtr h);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int n);[DllImport("user32.dll")]static extern IntPtr GetWindowDpiAwarenessContext(IntPtr h);[DllImport("user32.dll")]static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);public static int Aware(IntPtr h){return GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(h));}public static int[] Box(IntPtr h){var r=new int[4];GetWindowRect(h,r);return new[]{r[2]-r[0],r[3]-r[1],r[0],r[1]};}}'
 function Get-One($class,$i=0){[Probe]::Children($h,$class)[$i]}
 $p=Start-Process $swift -ArgumentList 'src src/find.rs' -PassThru
 try{
@@ -15,6 +15,8 @@ try{
  [void][Probe]::PostMessage($h,256,27,1);Wait-App 200
  Assert-Editor ($inside -eq $gap) 'the editor follows while an edge is dragged'
  Assert-Editor ([Edge]::Aware($h) -eq 2) 'Windows never has to stretch the window'
+ # A drag that ends with the mouse at the top of the screen maximises the window.
+ [void][Edge]::ShowWindow($h,9);Wait-App 300
  # What Windows sends when the window reaches a monitor with another scale.
  function Set-Scale($dpi){[void][Probe]::PostMessage($h,0x8001,110,$dpi);Wait-App 400}
  function Get-Look {

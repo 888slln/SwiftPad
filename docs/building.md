@@ -10,7 +10,9 @@ You need [Rust](https://rustup.rs) and [PowerShell 7](https://github.com/PowerSh
 
 The build goes to `dist/SwiftPad`, and the offline version without the updater to `dist/SwiftPad-Without-Updater`. Next to them are a ZIP and a setup program for each. To build only the offline version, use `cargo build --release --features offline`. Add `-Test` to run the unit tests too.
 
-If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published builds are made that way.
+If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published x64 builds are made that way.
+
+On an Arm PC, `build.ps1` makes the Arm64 version, with `arm64` in the file names. The published ones come from the Arm machine that also tests them on GitHub.
 
 ## Test
 
@@ -67,7 +69,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |
 | `tests/` | GUI tests |
 | `benchmarks/` | Speed and memory measurements, with their results |
-| `vendor/` | Scintilla and Lexilla |
+| `vendor/` | Scintilla and Lexilla, with those for Arm in `vendor/arm64` |
 
 ## The editing engine
 
@@ -84,5 +86,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 - Text with separators can be drawn as a table. CSV files use that.
 
 `tools/build-engine.ps1` downloads the original source, checks its hash, applies the patch and builds it. Copy the result from `target/scintilla/bin` to `vendor` to use it.
+
+For Arm, extract [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20261215 to `target/llvm` and add `-Arm64`. That builds Lexilla too, which is unchanged. Copy both to `vendor/arm64`.
 
 `tests/engine.c` checks the changed engine against the original. It makes the same random edits in both and stops at the first difference. The top of the file shows how to run it.

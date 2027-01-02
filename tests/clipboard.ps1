@@ -3,7 +3,16 @@
 . "$PSScriptRoot\probe.ps1"
 Add-Type 'using System;using System.Runtime.InteropServices;public class Clip{[DllImport("kernel32.dll",CharSet=CharSet.Ansi)]static extern IntPtr GetProcAddress(IntPtr m,string n);[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr LoadLibrary(string n);[DllImport("kernel32.dll")]static extern bool WriteProcessMemory(IntPtr p,IntPtr a,byte[] b,IntPtr n,IntPtr d);[DllImport("kernel32.dll")]static extern bool ReadProcessMemory(IntPtr p,IntPtr a,byte[] b,IntPtr n,IntPtr d);[DllImport("kernel32.dll")]static extern IntPtr VirtualAllocEx(IntPtr p,IntPtr a,IntPtr n,int t,int f);[DllImport("kernel32.dll")]static extern bool VirtualProtectEx(IntPtr p,IntPtr a,IntPtr n,int f,out int o);static IntPtr at;
 static bool Put(IntPtr p,string n,byte[] b){var a=GetProcAddress(LoadLibrary("user32.dll"),n);int o;return VirtualProtectEx(p,a,(IntPtr)b.Length,0x40,out o)&&WriteProcessMemory(p,a,b,(IntPtr)b.Length,IntPtr.Zero)&&VirtualProtectEx(p,a,(IntPtr)b.Length,o,out o);}
-public static bool Do(IntPtr p){at=VirtualAllocEx(p,IntPtr.Zero,(IntPtr)4096,0x3000,4);var yes=new byte[]{0xB8,1,0,0,0,0xC3};var c=new byte[16];c[0]=0x48;c[1]=0xB8;BitConverter.GetBytes(at.ToInt64()).CopyTo(c,2);c[10]=0xFF;c[11]=0;c[12]=0x48;c[13]=0x89;c[14]=0xD0;c[15]=0xC3;
+// The same for Arm processors. The functions only jump to code in the memory at "at".
+static byte[] Code(long data,params uint[] w){var b=new byte[w.Length*4+(data==0?0:8)];Buffer.BlockCopy(w,0,b,0,w.Length*4);if(data!=0)BitConverter.GetBytes(data).CopyTo(b,w.Length*4);return b;}
+static bool Jump(IntPtr p,string n,int to,byte[] b){return WriteProcessMemory(p,at+to,b,(IntPtr)b.Length,IntPtr.Zero)&&Put(p,n,Code(at.ToInt64()+to,0x58000050,0xD61F0200));}
+static bool Arm(IntPtr p){const uint ret=0xD65F03C0,nop=0xD503201F;long a=at.ToInt64();var yes=Code(0,0x52800020,ret);
+var t=System.Text.Encoding.Unicode.GetBytes("new \0");WriteProcessMemory(p,at+64,t,(IntPtr)t.Length,IntPtr.Zero);
+return Jump(p,"OpenClipboard",256,Code(a+8,0x58000088,0xB9400100,ret,nop))
+&&Jump(p,"GetClipboardData",320,Code(a+64,0x7100341F,0x54000061,0x58000080,ret,0xD2800000,ret))
+&&Jump(p,"SetClipboardData",384,Code(a,0x580000C8,0xB9400109,0x11000529,0xB9000109,0xAA0103E0,ret))
+&&Put(p,"EmptyClipboard",yes)&&Put(p,"CloseClipboard",yes);}
+public static bool Do(IntPtr p){at=VirtualAllocEx(p,IntPtr.Zero,(IntPtr)4096,0x3000,0x40);if(RuntimeInformation.ProcessArchitecture==Architecture.Arm64){Open(p,true);return at!=IntPtr.Zero&&Arm(p);}var yes=new byte[]{0xB8,1,0,0,0,0xC3};var c=new byte[16];c[0]=0x48;c[1]=0xB8;BitConverter.GetBytes(at.ToInt64()).CopyTo(c,2);c[10]=0xFF;c[11]=0;c[12]=0x48;c[13]=0x89;c[14]=0xD0;c[15]=0xC3;
 Open(p,true);var q=new byte[13];q[0]=0x48;q[1]=0xB8;BitConverter.GetBytes(at.ToInt64()+8).CopyTo(q,2);q[10]=0x8B;q[11]=0;q[12]=0xC3;
 var t=System.Text.Encoding.Unicode.GetBytes("new \0");WriteProcessMemory(p,at+64,t,(IntPtr)t.Length,IntPtr.Zero);
 // The text above for Unicode text, and nothing for other kinds.

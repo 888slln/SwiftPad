@@ -1,6 +1,37 @@
 //! Fast search for plain text. It finds exactly what the editor's own search
 //! finds, but looks at 16 characters at a time.
+#[cfg(target_arch = "aarch64")]
+use arm::*;
+#[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
+
+/// The few instructions used here, for Arm processors.
+#[cfg(target_arch = "aarch64")]
+mod arm {
+    use std::arch::aarch64::*;
+    pub unsafe fn _mm_loadu_si128(p: *const u8) -> uint8x16_t {
+        vld1q_u8(p)
+    }
+    pub unsafe fn _mm_set1_epi8(b: i8) -> uint8x16_t {
+        vdupq_n_u8(b as u8)
+    }
+    pub unsafe fn _mm_cmpeq_epi8(a: uint8x16_t, b: uint8x16_t) -> uint8x16_t {
+        vceqq_u8(a, b)
+    }
+    pub unsafe fn _mm_or_si128(a: uint8x16_t, b: uint8x16_t) -> uint8x16_t {
+        vorrq_u8(a, b)
+    }
+    pub unsafe fn _mm_and_si128(a: uint8x16_t, b: uint8x16_t) -> uint8x16_t {
+        vandq_u8(a, b)
+    }
+    /// The highest bit of each byte.
+    pub unsafe fn _mm_movemask_epi8(a: uint8x16_t) -> i32 {
+        const PLACE: [i8; 16] = [-7, -6, -5, -4, -3, -2, -1, 0, -7, -6, -5, -4, -3, -2, -1, 0];
+        let high = vandq_u8(a, vdupq_n_u8(0x80));
+        let bits = vshlq_u8(high, vld1q_s8(PLACE.as_ptr()));
+        vaddv_u8(vget_low_u8(bits)) as i32 | (vaddv_u8(vget_high_u8(bits)) as i32) << 8
+    }
+}
 
 /// Files are searched in pieces of about this size.
 const STEP: usize = 256 * 1024;
@@ -27,7 +58,7 @@ fn edge(inside: u8, outside: u8) -> bool {
 }
 /// How far the text is plain ASCII.
 pub fn ascii(text: &[u8]) -> usize {
-    // SSE2 is part of every 64-bit x86 processor.
+    // Every 64-bit processor has these instructions.
     let mut i = 0;
     unsafe {
         while i + 16 <= text.len() {

@@ -1,5 +1,6 @@
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
+$arch=if([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq 'Arm64'){'arm64'}else{'x64'}
 Set-Location -LiteralPath $root
 Add-Type -Path "$PSScriptRoot\Probe.cs"
 $swift=if($env:SWIFTPAD){$env:SWIFTPAD}else{(Resolve-Path dist/SwiftPad/SwiftPad.exe).Path}

@@ -159,9 +159,15 @@ fn main() {
     fs::write(dir.join("text.ico"), text).unwrap();
     let version = env::var("CARGO_PKG_VERSION").unwrap();
     let setup = env::var_os("CARGO_FEATURE_SETUP").is_some();
+    let arm = env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64";
     let (about, file) = if setup {
         println!("cargo:rerun-if-changed=target/setup/files.bin");
-        ("SwiftPad Setup", "SwiftPad-Setup-x64.exe")
+        let file = if arm {
+            "SwiftPad-Setup-arm64.exe"
+        } else {
+            "SwiftPad-Setup-x64.exe"
+        };
+        ("SwiftPad Setup", file)
     } else {
         ("SwiftPad", "SwiftPad.exe")
     };
@@ -182,7 +188,8 @@ fn main() {
     let look = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
 </assembly>
-"#;
+"#
+    .replace("amd64", if arm { "arm64" } else { "amd64" });
     fs::write(dir.join("plugins.manifest"), look).unwrap();
     let extra = if setup {
         ""
@@ -198,7 +205,13 @@ fn main() {
     );
     fs::write(dir.join("app.rc"), rc).unwrap();
     let msvc = env::var("CARGO_CFG_TARGET_ENV").unwrap() == "msvc";
-    let mut command = Command::new(if msvc { "rc.exe" } else { "windres.exe" });
+    let mut command = Command::new(if msvc {
+        "rc.exe"
+    } else if arm {
+        "aarch64-w64-mingw32-windres.exe"
+    } else {
+        "windres.exe"
+    });
     let name = if msvc {
         command.args(["/nologo", "/foapp.res", "app.rc"]);
         "app.res"

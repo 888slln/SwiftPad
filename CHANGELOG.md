@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0
+
+- There is a version for Windows on Arm, as a setup program and a ZIP. It runs plugins made for Arm64. For other plugins, use the x64 version.
+
 ## 0.13.0
 
 - Change any keyboard shortcut in Settings > Shortcut mapper, as in Notepad++. Search for a command, press the keys you want, and it tells you if something else has them. You can close tabs with Esc, for example.

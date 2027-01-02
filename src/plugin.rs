@@ -211,6 +211,34 @@ thread_local! {
 
 // Calls a function of a plugin and comes back even if it crashes. Rust has no
 // `__try`, so this is a function with an exception handler written by hand.
+#[cfg(target_arch = "aarch64")]
+std::arch::global_asm!(
+    ".globl swiftpad_try",
+    ".globl swiftpad_after",
+    ".p2align 4",
+    ".seh_proc swiftpad_try",
+    "swiftpad_try:",
+    "stp x29, x30, [sp, #-16]!",
+    ".seh_save_fplr_x 16",
+    "mov x29, sp",
+    ".seh_set_fp",
+    ".seh_endprologue",
+    "mov x8, x0",
+    "mov x0, x1",
+    "mov x1, x2",
+    "mov x2, x3",
+    "blr x8",
+    "swiftpad_after:",
+    "nop",
+    ".seh_startepilogue",
+    "ldp x29, x30, [sp], #16",
+    ".seh_save_fplr_x 16",
+    ".seh_endepilogue",
+    "ret",
+    ".seh_handler swiftpad_fault, @except",
+    ".seh_endproc",
+);
+#[cfg(target_arch = "x86_64")]
 std::arch::global_asm!(
     ".globl swiftpad_try",
     ".globl swiftpad_after",
@@ -1558,7 +1586,8 @@ unsafe extern "C" fn load_file(path: *const u16) -> HMODULE {
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
     )
 }
-/// Only 64-bit files can be loaded, so say so before Windows does.
+const ARM: bool = cfg!(target_arch = "aarch64");
+/// Only files for the same processor can be loaded, so say so before Windows does.
 fn check(path: &Path) -> Result<(), String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut kind = [0u8; 6];
@@ -1572,7 +1601,14 @@ fn check(path: &Path) -> Result<(), String> {
     };
     read().map_err(|e| e.to_string())?;
     match kind {
-        [b'P', b'E', 0, 0, 0x64, 0x86] => Ok(()),
+        [b'P', b'E', 0, 0, 0x64, 0x86] if ARM => Err(
+            "It's the x64 version. This SwiftPad needs the Arm64 one, or you can use the x64 SwiftPad."
+                .into(),
+        ),
+        [b'P', b'E', 0, 0, 0x64, 0xaa] if !ARM => {
+            Err("It's the Arm64 version. This SwiftPad needs the x64 one.".into())
+        }
+        [b'P', b'E', 0, 0, 0x64, 0x86 | 0xaa] => Ok(()),
         [b'P', b'E', ..] => Err("It's the 32-bit version. SwiftPad needs the 64-bit one.".into()),
         _ => Err("This isn't a plugin file.".into()),
     }

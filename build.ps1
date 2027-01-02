@@ -3,6 +3,12 @@ $ErrorActionPreference="Stop"
 Set-Location $PSScriptRoot
 $tc="1.98.1-x86_64-pc-windows-gnu"
 $env:PATH="$PSScriptRoot\target\w64devkit\bin;$env:PATH"
+# An Arm PC builds the Arm64 version.
+$arm=[Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64'
+$arch=if($arm){'arm64'}else{'x64'}
+$vendor=if($arm){'vendor/arm64'}else{'vendor'}
+# Nobody should have to install the C++ runtime.
+if($arm){$env:RUSTFLAGS='-C target-feature=+crt-static'}
 if(Test-Path target/w64devkit/bin/gcc.exe){
   $sysroot=rustc +$tc --print sysroot
   if($LASTEXITCODE){throw "Missing Rust toolchain $tc"}
@@ -21,9 +27,9 @@ if($Test){
   cargo @toolchain test --locked
   if($LASTEXITCODE){throw 'Unit tests failed'}
 }
-Copy-Item vendor/*.dll target/release/
-Copy-Item vendor/*.dll target/offline/release/
-$also=@(Get-Item vendor/*.dll,vendor/Scintilla-License.txt)
+Copy-Item $vendor/*.dll target/release/
+Copy-Item $vendor/*.dll target/offline/release/
+$also=@(Get-Item $vendor/*.dll,vendor/Scintilla-License.txt)
 foreach($f in 'LICENSE','docs/guide.md'){if(Test-Path $f){$also+=Get-Item $f}}
 foreach($kind in '','-Without-Updater'){
   $exe=if($kind){'target/offline/release/SwiftPad.exe'}else{'target/release/SwiftPad.exe'}
@@ -45,12 +51,12 @@ foreach($kind in '','-Without-Updater'){
   [void](New-Item -ItemType Directory -Force $stage)
   Get-ChildItem $stage -File|Remove-Item
   $files|Copy-Item -Destination $stage
-  Compress-Archive -Path $stage -DestinationPath "dist/SwiftPad$kind-x64.zip" -Force
+  Compress-Archive -Path $stage -DestinationPath "dist/SwiftPad$kind-$arch.zip" -Force
   # The setup program carries the same files.
   Remove-Item target/setup/files.bin -ErrorAction SilentlyContinue
   & tools/pack.ps1 -Files $files -Out "$PSScriptRoot\target\setup\files.bin"
   $features=if($kind){'setup,offline'}else{'setup'}
   cargo @toolchain build --release --locked --features $features --target-dir target/setup
   if($LASTEXITCODE){throw 'Building the setup program failed'}
-  Copy-Item target/setup/release/SwiftPad.exe "dist/SwiftPad$kind-Setup-x64.exe"
+  Copy-Item target/setup/release/SwiftPad.exe "dist/SwiftPad$kind-Setup-$arch.exe"
 }

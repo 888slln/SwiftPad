@@ -17,7 +17,11 @@ const PAUSE: Duration = Duration::from_secs(2);
 const PAGE: &str = "https://api.github.com/repos/888slln/SwiftPad/releases/latest";
 const FILES: &str = "https://github.com/888slln/SwiftPad/releases/download/";
 /// Only this one. The offline version has a file of its own.
-const ZIP: &str = "SwiftPad-x64.zip";
+const ZIP: &str = if cfg!(target_arch = "aarch64") {
+    "SwiftPad-arm64.zip"
+} else {
+    "SwiftPad-x64.zip"
+};
 /// The program doesn't start without these.
 const NEEDED: [&str; 3] = ["SwiftPad.exe", "Scintilla.dll", "Lexilla.dll"];
 const VERSION: &str = env!("CARGO_PKG_VERSION");

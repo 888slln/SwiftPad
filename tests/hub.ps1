@@ -29,7 +29,7 @@ foreach($c in [Text.Encoding]::UTF8,[Text.Encoding]::Unicode){$text=$text.Replac
 Compress-Archive $new "$app.zip" -Force
 [Hub]::Zip=[IO.File]::ReadAllBytes("$app.zip");$sum=(Get-FileHash "$app.zip").Hash
 $port=[Hub]::Start();$env:SWIFTPAD_UPDATES="http://127.0.0.1:$port/latest"
-function Set-Release($tag,$digest=$sum,$url="http://127.0.0.1:$port/latest.zip"){[Hub]::Page="{`"tag_name`":`"$tag`",`"body`":`"a \`"quote\`"`",`"assets`":[{`"name`":`"SwiftPad-x64.zip`",`"digest`":`"sha256:$digest`",`"browser_download_url`":`"$url`"}]}"}
+function Set-Release($tag,$digest=$sum,$url="http://127.0.0.1:$port/latest.zip"){[Hub]::Page="{`"tag_name`":`"$tag`",`"body`":`"a \`"quote\`"`",`"assets`":[{`"name`":`"SwiftPad-$arch.zip`",`"digest`":`"sha256:$digest`",`"browser_download_url`":`"$url`"}]}"}
 $state="$env:LOCALAPPDATA\SwiftPad";$stamp="$state\updates.txt";$old=(Get-FileHash $exe).Hash;$fresh=(Get-FileHash "$new\SwiftPad.exe").Hash
 function Get-Now{(Get-FileHash $exe).Hash}
 function Start-It{$script:p=Start-Process $exe -PassThru;$script:h=[Probe]::Opened($p.Id);$script:e=Get-Editor;Wait-App 300}

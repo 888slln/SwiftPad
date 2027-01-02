@@ -18,7 +18,7 @@ No account, no telemetry, no administrator rights.
 </p>
 
 <p align="center">
-<img src="https://img.shields.io/badge/Windows-x64-6a4ce2" alt="Windows x64">
+<img src="https://img.shields.io/badge/Windows-x64_%7C_Arm64-6a4ce2" alt="Windows x64 and Arm64">
 <img src="https://img.shields.io/badge/download-2_MB-6a4ce2" alt="2 MB download">
 <img src="https://img.shields.io/badge/made_with-Rust-6a4ce2" alt="Made with Rust">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-6a4ce2" alt="MIT License"></a>
@@ -35,6 +35,7 @@ Not sure which one? Get this. It installs SwiftPad for your account, adds it to 
 **Other downloads**
 
 - **[Portable ZIP](https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-x64.zip):** nothing to install. Extract it anywhere and run `SwiftPad.exe`. It tells you about new versions too.
+- **Windows on Arm:** [setup](https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-Setup-arm64.exe) or [ZIP](https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-arm64.zip), for PCs with an Arm processor such as a Snapdragon. It only runs plugins made for Arm64. If you need others, use the normal download.
 - **[Without the updater](https://github.com/888slln/SwiftPad/releases/latest):** the same editor, but it never goes online by itself and won't tell you about new versions. Most people don't need this one. It comes as a setup program and a ZIP, both on the release page.
 
 When there is a new version, a small **Update available** box appears at the top. Click it and agree to update and restart, or ignore it. Open tabs and unsaved text come back. To update the version without the updater, run its newer setup, or extract its newer ZIP over the old files.

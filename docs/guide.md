@@ -7,6 +7,8 @@ SwiftPad is a text editor for 64-bit Windows. There are two ways to get it:
 
 Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad`. Removing the program leaves that folder, so delete it as well if you don't want to keep them.
 
+If your PC has an Arm processor, such as a Snapdragon, get the files with `arm64` in their name instead of `x64`. Plugins are the only reason not to, see [Which plugins work](#which-plugins-work).
+
 Each of them also comes without the updater, with `Without-Updater` in its file name (`Offline` in 0.11 and 0.12). That version never goes online by itself and won't tell you about new versions. See [Updates](#updates).
 
 - [The window](#the-window)
@@ -199,6 +201,8 @@ These have been tried in SwiftPad, and most of their commands do the same as in 
 - **Scripts and tools:** HEX-Editor, jN, LuaScript, NppExec, Python Script
 
 Others may work too, and support for more will come over time. Plugins that draw on top of the text or change Notepad++'s own windows are the most likely to have trouble. 32-bit plugins don't work.
+
+The Arm64 version of SwiftPad only runs plugins made for Arm64, and many plugins don't have one. If you need one of the others on an Arm PC, use the x64 version of SwiftPad.
 
 ### If a plugin crashes
 

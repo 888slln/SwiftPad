@@ -15,8 +15,17 @@ concurrency:
 
 jobs:
   windows:
-    runs-on: windows-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+          - arch: arm64
+            os: windows-11-arm
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
@@ -41,19 +50,19 @@ jobs:
         run: |
           ./tests/run.ps1 'offline.ps1' -Exe dist/SwiftPad-Without-Updater/SwiftPad.exe
           if ($LASTEXITCODE) { exit 1 }
-          $env:SWIFTPAD_SETUP = "$PWD/dist/SwiftPad-Without-Updater-Setup-x64.exe"
+          $env:SWIFTPAD_SETUP = "$PWD/dist/SwiftPad-Without-Updater-Setup-${{ matrix.arch }}.exe"
           ./tests/run.ps1 'setup.ps1 -Full' -Exe dist/SwiftPad-Without-Updater/SwiftPad.exe
       - name: Keep test logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-logs
+          name: test-logs-${{ matrix.arch }}
           path: target/logs
       - uses: actions/upload-artifact@v7
         with:
-          name: SwiftPad-x64
+          name: SwiftPad-${{ matrix.arch }}
           path: |
-            dist/SwiftPad-x64.zip
-            dist/SwiftPad-Setup-x64.exe
-            dist/SwiftPad-Without-Updater-x64.zip
-            dist/SwiftPad-Without-Updater-Setup-x64.exe
+            dist/SwiftPad-${{ matrix.arch }}.zip
+            dist/SwiftPad-Setup-${{ matrix.arch }}.exe
+            dist/SwiftPad-Without-Updater-${{ matrix.arch }}.zip
+            dist/SwiftPad-Without-Updater-Setup-${{ matrix.arch }}.exe

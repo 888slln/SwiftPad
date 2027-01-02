@@ -2,6 +2,10 @@
 
 ## 0.14.0
 
+- SwiftPad is available in Brazilian Portuguese and Simplified Chinese. It uses the language of Windows if it has it, and English if not. Settings > SwiftPad language picks another. You can [add a language](docs/translating.md) with a text file. Thanks to Joe-rq for the Chinese texts.
+- Folders in the folder panel have an arrow that shows what is inside, without leaving the folder you are in.
+- Make your own theme with Themes > Make your own theme, or put a theme of Notepad++ in the themes folder.
+- There is a theme with the usual colors of Notepad++.
 - A new tab recognizes the language of the code you put in it and colors it. Click the language in the status bar to choose another.
 - There is a version for Windows on Arm, as a setup program and a ZIP. It runs plugins made for Arm64. For other plugins, use the x64 version.
 

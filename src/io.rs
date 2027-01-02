@@ -402,6 +402,8 @@ pub fn replace_page(
         verify()
     })
 }
+/// The name of the row for the folder above.
+pub const PARENT: &str = "..   Parent folder";
 /// A row of the folder panel.
 #[derive(Default)]
 pub struct Entry {
@@ -412,6 +414,9 @@ pub struct Entry {
     pub line: bool,
     pub path: PathBuf,
     pub dir: bool,
+    /// Whether what is in this folder shows below it, and how many folders this is in.
+    pub open: bool,
+    pub level: u16,
     pub name: String,
     /// Matches found, when the search counted them.
     pub count: usize,
@@ -482,7 +487,7 @@ pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
             Entry {
                 path: p.into(),
                 dir: true,
-                name: "..   Parent folder".into(),
+                name: PARENT.into(),
                 ..Default::default()
             },
         );

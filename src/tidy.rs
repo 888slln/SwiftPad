@@ -992,7 +992,8 @@ impl Doc {
         self.s(2232, line, 0);
         self.s(2160, at, end as _);
         self.get(2169);
-        note(format!("Line {}: {say}", group(line + 1)));
+        let say = &locale::text(say);
+        note(locale::fill("Line {}: {say}", &[&group(line + 1), say]));
         if compare::has(self.h) {
             // The rows under the lines are in use.
             return;

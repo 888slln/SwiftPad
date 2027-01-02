@@ -602,10 +602,10 @@ unsafe fn menu(h: HWND) {
         .enumerate()
     {
         let flag = if i == side { MF_CHECKED } else { 0 };
-        AppendMenuW(m, MF_STRING | flag, i + 1, w(name).as_ptr());
+        AppendMenuW(m, MF_STRING | flag, i + 1, w(&locale::text(name)).as_ptr());
     }
     AppendMenuW(m, MF_SEPARATOR, 0, null());
-    AppendMenuW(m, MF_STRING, 10, w("Close").as_ptr());
+    AppendMenuW(m, MF_STRING, 10, w(locale::word("Close")).as_ptr());
     let mut at = zeroed();
     GetCursorPos(&mut at);
     let pick = menus::track(main_of(), m, 0, at.x, at.y);

@@ -916,7 +916,7 @@ impl App {
                 }
                 .to_string_lossy();
                 d.s(2420, s.len(), s.as_ptr() as _);
-                note(format!("Copied  {s}"));
+                note(locale::fill("Copied  {s}", &[&s]));
             }
             331..=333 => {
                 d.s(2500, MARKED, 0);
@@ -1068,7 +1068,10 @@ impl App {
         match digest(kind, &data) {
             Some(s) => {
                 d.s(2420, s.len(), s.as_ptr() as _);
-                note(format!("Copied {name} of {what}:  {s}"));
+                note(locale::fill(
+                    "Copied {name} of {what}:  {s}",
+                    &[name, locale::word(what), &s],
+                ));
             }
             None => note(format!("{name} is unavailable")),
         }

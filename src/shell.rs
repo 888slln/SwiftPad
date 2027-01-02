@@ -98,7 +98,7 @@ impl Hive {
     /// Add "Edit with SwiftPad" to the menu of every file.
     pub unsafe fn add_menu(&self, exe: &Path) -> std::io::Result<()> {
         let exe = exe.display();
-        self.set(MENU, "", "Edit with SwiftPad")?;
+        self.set(MENU, "", locale::word("Edit with SwiftPad"))?;
         self.set(MENU, "Icon", &format!("\"{exe}\",-1"))?;
         // Without this, Windows leaves it out when more than 15 files are selected.
         self.set(MENU, "MultiSelectModel", "Player")?;
@@ -123,10 +123,18 @@ impl Hive {
             self.set(&format!("{open}\\command"), "", &command)?;
         }
         self.add_menu(path)?;
-        self.set(&format!("Classes\\{DOCUMENT}"), "", "Text document")?;
+        self.set(
+            &format!("Classes\\{DOCUMENT}"),
+            "",
+            locale::word("Text document"),
+        )?;
         let about = "SwiftPad\\Capabilities";
         self.set(about, "ApplicationName", "SwiftPad")?;
-        self.set(about, "ApplicationDescription", "Text and code editor")?;
+        self.set(
+            about,
+            "ApplicationDescription",
+            locale::word("Text and code editor"),
+        )?;
         self.set(about, "ApplicationIcon", &format!("\"{exe}\",-1"))?;
         for t in TYPES {
             self.set(

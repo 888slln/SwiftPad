@@ -19,6 +19,8 @@ pub fn write(name: &str, text: &str) {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
     pub font: String,
+    /// The language of SwiftPad, or nothing to follow Windows.
+    pub language: String,
     pub size: i32,
     pub tab: i32,
     pub spaces: bool,
@@ -45,6 +47,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             font: "Cascadia Mono".into(),
+            language: String::new(),
             size: 10,
             tab: 4,
             spaces: false,
@@ -91,6 +94,7 @@ impl Prefs {
             let v = v.trim();
             match key.trim() {
                 "font" if !v.is_empty() && v.len() < 32 => p.font = v.into(),
+                "language" if v.len() < 32 => p.language = v.into(),
                 "size" => p.size = v.parse().unwrap_or(p.size).clamp(6, 40),
                 "tab" => p.tab = v.parse().unwrap_or(p.tab).clamp(1, 16),
                 key => {
@@ -107,6 +111,9 @@ impl Prefs {
     fn write(&self) -> String {
         let mut p = self.clone();
         let mut out = format!("font={}\nsize={}\ntab={}\n", p.font, p.size, p.tab);
+        if !p.language.is_empty() {
+            out += &format!("language={}\n", p.language)
+        }
         for (name, flag) in p.switches() {
             out += &format!("{name}={}\n", if *flag { "on" } else { "off" });
         }
@@ -131,7 +138,7 @@ pub fn change(f: impl FnOnce(&mut Prefs)) {
 pub fn note(s: impl Into<String>) {
     UI.with(|u| {
         let mut u = u.borrow_mut();
-        u.skin.note = s.into();
+        u.skin.note = locale::text(&s.into());
         u.noted = Some(Instant::now());
         u.status.clear();
     });
@@ -184,11 +191,11 @@ pub unsafe fn fill_recent() {
             menu,
             MF_STRING | MF_GRAYED,
             0,
-            w("No recent files").as_ptr(),
+            w(locale::word("No recent files")).as_ptr(),
         );
     } else {
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        AppendMenuW(menu, MF_STRING, 360, w("Clear list").as_ptr());
+        AppendMenuW(menu, MF_STRING, 360, w(locale::word("Clear list")).as_ptr());
     }
 }
 #[cfg(test)]

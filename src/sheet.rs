@@ -56,6 +56,13 @@ pub unsafe fn soften(h: HWND, small: bool) -> bool {
 fn look() -> chrome::Colors {
     UI.with(|u| chrome::colors(u.borrow().dark))
 }
+/// The width of a text in the language of SwiftPad.
+unsafe fn broad(s: &'static str) -> i32 {
+    let dc = GetDC(null_mut());
+    let n = chrome::extent(dc, UI.with(|u| u.borrow().font), locale::word(s));
+    ReleaseDC(null_mut(), dc);
+    n
+}
 unsafe fn measure(f: HFONT, s: &str, width: i32) -> i32 {
     let dc = GetDC(null_mut());
     let old = SelectObject(dc, f);
@@ -90,7 +97,7 @@ unsafe fn put(
 }
 unsafe fn words(h: HWND, s: &str, f: HFONT, id: usize, at: (i32, i32, i32, i32)) -> HWND {
     // 0x2080: show & as typed, and break long paths anywhere.
-    let c = put(h, "STATIC", s, 0x2080, id, at);
+    let c = put(h, "STATIC", &locale::text(s), 0x2080, id, at);
     send(c, WM_SETFONT, f as _, 0);
     c
 }
@@ -100,7 +107,14 @@ unsafe fn shorten(c: HWND) {
     SetWindowLongPtrW(c, GWL_STYLE, style & !0x2000 | 0x8000);
 }
 unsafe fn press(h: HWND, s: &str, kind: isize, id: usize, at: (i32, i32, i32, i32)) -> HWND {
-    let c = put(h, "BUTTON", s, WS_TABSTOP | BS_OWNERDRAW as u32, id, at);
+    let c = put(
+        h,
+        "BUTTON",
+        &locale::text(s),
+        WS_TABSTOP | BS_OWNERDRAW as u32,
+        id,
+        at,
+    );
     SetWindowLongPtrW(c, GWLP_USERDATA, kind);
     hook::add(c, button_proc, 1, 0);
     c
@@ -265,6 +279,15 @@ struct Plan<'a> {
 }
 /// Show a popup and wait for an answer. Escape gives the last button's id.
 unsafe fn run(owner: HWND, plan: Plan, fill: impl FnOnce(HWND), handler: Handler) -> i32 {
+    let labels: Vec<_> = plan.buttons.iter().map(|b| locale::text(b.1)).collect();
+    let named = plan.buttons.iter().zip(&labels);
+    let named: Vec<_> = named.map(|(b, l)| (b.0, l.as_str())).collect();
+    let title = locale::text(plan.title);
+    let plan = Plan {
+        title: &title,
+        buttons: &named,
+        ..plan
+    };
     let owner = if owner.is_null() {
         owner
     } else {
@@ -458,6 +481,7 @@ pub unsafe fn choose(
         let u = u.borrow();
         (u.font, u.skin.head)
     });
+    let (title, body) = (&locale::text(title), &locale::text(body));
     let width = px(420);
     let left = px(PAD + 46);
     let room = width - left - px(PAD);
@@ -566,7 +590,7 @@ pub unsafe fn about(owner: HWND) {
         let u = u.borrow();
         (u.font, u.skin.hero)
     });
-    let body = "A fast, compact text and code editor for Windows.\n\nText editing by Scintilla and Lexilla. MIT License.";
+    let body = &locale::text("A fast, compact text and code editor for Windows.\n\nText editing by Scintilla and Lexilla. MIT License.");
     let (width, left) = (px(380), px(PAD + 54));
     let room = width - left - px(PAD);
     let rest = measure(font, body, room);
@@ -795,6 +819,7 @@ pub unsafe fn font(owner: HWND, name: &str, points: i32) -> Option<(String, i32)
     let (width, height) = (p(440), p(430));
     let room = width - p(PAD * 2);
     let list_at = (p(PAD), p(54), room, p(180));
+    let size_at = p(PAD) + (broad("Size") + p(8)).max(p(36));
     let show = (p(PAD), p(284), room, p(80));
     let head = UI.with(|u| u.borrow().skin.head);
     let chosen = RefCell::new((name.to_string(), points));
@@ -814,8 +839,14 @@ pub unsafe fn font(owner: HWND, name: &str, points: i32) -> Option<(String, i32)
             let list = list_box(h, list_at, p(28));
             fill_list(list, &even(only), name);
             let f = UI.with(|u| u.borrow().font);
-            words(h, "Size", f, LABEL, (p(PAD), p(250), p(34), p(18)));
-            stepper(h, p(PAD + 36), p(245), points);
+            words(
+                h,
+                "Size",
+                f,
+                LABEL,
+                (p(PAD), p(250), size_at - p(PAD + 2), p(18)),
+            );
+            stepper(h, size_at, p(245), points);
             let at = (width - p(PAD + 150), p(245), p(150), p(28));
             let kind = TOGGLE | if only { ON } else { 0 };
             press(h, "Code fonts only", kind, FIRST, at);
@@ -825,7 +856,7 @@ pub unsafe fn font(owner: HWND, name: &str, points: i32) -> Option<(String, i32)
                 WM_PRINTCLIENT => {
                     let dc = a as HDC;
                     frame(dc, list_at);
-                    frame(dc, (p(PAD + 68), p(245), p(40), p(28)));
+                    frame(dc, (size_at + p(32), p(245), p(40), p(28)));
                     frame(dc, show);
                     let (name, n) = chosen.borrow().clone();
                     let f = chrome::font(&name, n * 96 / 72, 400);
@@ -920,7 +951,7 @@ pub unsafe fn shortcuts(owner: HWND) {
                 None => "Changed. Usually without a shortcut.".into(),
             },
         };
-        title(GetDlgItem(h, BODY as _), &text);
+        title(GetDlgItem(h, BODY as _), &locale::text(&text));
         let on = |id: usize, on: bool| {
             EnableWindow(GetDlgItem(h, id as _), on as _);
         };
@@ -934,7 +965,8 @@ pub unsafe fn shortcuts(owner: HWND) {
         let list = GetDlgItem(h, LIST as _);
         let typed = value(GetDlgItem(h, NUMBER as _)).to_lowercase();
         let hit = |r: &keys::Row| {
-            let all = format!("{} {} {}", r.group, r.name, words_of(r)).to_lowercase();
+            let all =
+                format!("{} {} {}", locale::text(&r.group), r.name, words_of(r)).to_lowercase();
             typed.split_whitespace().all(|t| all.contains(t))
         };
         let top = send(list, LB_GETTOPINDEX, 0, 0);
@@ -953,7 +985,7 @@ pub unsafe fn shortcuts(owner: HWND) {
             }
             seen.borrow_mut().push(i);
             // Screen readers read this.
-            let text = format!("{} > {}  {}", r.group, r.name, words_of(r));
+            let text = format!("{} > {}  {}", locale::text(&r.group), r.name, words_of(r));
             send(list, LB_ADDSTRING, 0, w(&text).as_ptr() as _);
         }
         send(
@@ -1049,7 +1081,8 @@ pub unsafe fn shortcuts(owner: HWND) {
                     let left = edge - chrome::extent(dc, font, &keys);
                     let (x, y) = (r.left + p(10), r.top);
                     let name = x + p(78);
-                    chrome::text(dc, font, &row.group, x, y, name, r.bottom, c.sub, false);
+                    let group = locale::text(&row.group);
+                    chrome::text(dc, font, &group, x, y, name, r.bottom, c.sub, false);
                     let ink = if on { c.accent } else { c.ink };
                     let end = left - p(12);
                     chrome::text(dc, font, &row.name, name, y, end, r.bottom, ink, false);
@@ -1154,7 +1187,7 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
     let field = (p(PAD), p(50), room, p(38));
     let (head, font) = UI.with(|u| (u.borrow().skin.head, u.borrow().font));
     let chosen: Cell<Option<keys::Keys>> = Cell::new(None);
-    let name = format!("Shortcut for {}", row.name);
+    let name = locale::fill("Shortcut for {}", &[&row.name]);
     let answer = run(
         owner,
         Plan {
@@ -1217,7 +1250,7 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
                         no.into()
                     };
                     title(GetDlgItem(h, NUMBER as _), &keys::shown(keys));
-                    title(GetDlgItem(h, BODY as _), &text);
+                    title(GetDlgItem(h, BODY as _), &locale::text(&text));
                     return Some(0);
                 }
                 _ => {}
@@ -1336,9 +1369,11 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
             toggle(h, SECOND, selected);
             EnableWindow(GetDlgItem(h, SECOND as _), selected as _);
             let x = width - p(PAD + 104);
-            words(h, "Copies", font, LABEL, (x - p(50), p(213), p(46), p(18)));
+            let n = broad("Copies").max(p(46));
+            words(h, "Copies", font, LABEL, (x - n - p(4), p(213), n, p(18)));
             stepper(h, x, p(208), 1);
-            let at = (p(PAD), p(248), p(124), p(28));
+            let n = (broad("Printer settings") + p(24)).max(p(124));
+            let at = (p(PAD), p(248), n, p(28));
             press(h, "Printer settings", 0, SETUP, at);
         },
         &|h, m, a, l| {

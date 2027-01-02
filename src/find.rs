@@ -600,8 +600,8 @@ impl App {
         UI.with(|u| {
             let mut u = u.borrow_mut();
             u.folder = match keys::now(43, "F5") {
-                k if k.is_empty() => "Searching…".into(),
-                k => format!("Searching…   {k} cancels"),
+                k if k.is_empty() => locale::text("Searching…"),
+                k => locale::fill("Searching…   {k} cancels", &[&k]),
             };
             u.rows.clear();
             u.entries.clear()
@@ -611,12 +611,14 @@ impl App {
     /// Say how much a finished search found. The files are listed in the panel.
     pub unsafe fn found(&self, files: usize, matches: usize) {
         let missed = self.missed.load(Ordering::Relaxed);
-        let mut text = format!("{} in {}", plural(matches, "match"), plural(files, "file"));
+        let text = format!("{} in {}", plural(matches, "match"), plural(files, "file"));
+        let mut text = locale::text(&text);
         if files == 0 {
-            text = "No matches in this folder".into();
+            text = locale::text("No matches in this folder");
         }
         if missed > 0 {
-            text += &format!(". {} couldn't be read", plural(missed, "item"));
+            text += locale::word(". ");
+            text += &locale::text(&format!("{} couldn't be read", plural(missed, "item")));
         }
         prompt::say(text);
     }

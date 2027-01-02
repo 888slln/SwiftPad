@@ -6,7 +6,7 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
 if(!$Tests){
- $Tests=@('smoke.ps1','extended.ps1','session.ps1','npp.ps1','links.ps1','guess.ps1','shortcuts.ps1','long-text.ps1','design.ps1','popups.ps1','search.ps1','scale.ps1','tidy.ps1','table.ps1','languages.ps1','markdown.ps1','compare.ps1','replace.ps1','plugins.ps1','saving.ps1','themes.ps1','updates.ps1','update-text.ps1 -Part tabs','update-text.ps1 -Part wait','update-text.ps1 -Part carry','clipboard.ps1')
+ $Tests=@('smoke.ps1','extended.ps1','session.ps1','npp.ps1','links.ps1','guess.ps1','tree.ps1','translation.ps1','shortcuts.ps1','long-text.ps1','design.ps1','popups.ps1','search.ps1','scale.ps1','tidy.ps1','table.ps1','languages.ps1','markdown.ps1','compare.ps1','replace.ps1','plugins.ps1','saving.ps1','themes.ps1','updates.ps1','update-text.ps1 -Part tabs','update-text.ps1 -Part wait','update-text.ps1 -Part carry','clipboard.ps1')
  $Tests+='edit','files','menu','keys','outline','column','replace'|ForEach-Object{"features.ps1 -Part $_"}
 }
 $env:SWIFTPAD=(Resolve-Path $Exe).Path

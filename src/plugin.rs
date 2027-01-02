@@ -1373,7 +1373,7 @@ fn file_of(name: &str) -> PathBuf {
 /// Show a plugin in the menu that isn't loaded.
 unsafe fn list_missing(name: &str, why: &str) {
     let id = host(|v| v.known.iter().position(|k| k.name == name)).unwrap_or(0);
-    entry(0, MANAGE + id, &format!("{name} ({why})"))
+    entry(0, MANAGE + id, &format!("{name} ({})", locale::text(why)))
 }
 /// Take such a plugin out of the menu, and the separator after the last one.
 unsafe fn unlist(i: usize) {
@@ -1535,7 +1535,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
     if count > 0 {
         AppendMenuW(sub, MF_SEPARATOR, 0, null());
     }
-    let label = w("Turn off or remove…");
+    let label = w(locale::word("Turn off or remove…"));
     AppendMenuW(sub, MF_STRING, MANAGE + manage, label.as_ptr());
     entry(MF_POPUP, sub as usize, &shown);
     for id in ticks {
@@ -1778,7 +1778,8 @@ unsafe fn add(h: HWND) {
     }
 }
 unsafe fn pick(h: HWND) -> Option<PathBuf> {
-    ask_file(h, "Plugins (*.dll, *.zip)\0*.dll;*.zip\0", false, "", false).pop()
+    let filter = locale::text("Plugins") + " (*.dll, *.zip)\0*.dll;*.zip\0";
+    ask_file(h, &filter, false, "", false).pop()
 }
 /// Copy a plugin next to where it will be, and find out its name.
 unsafe fn unpack(from: &Path) -> Result<(String, PathBuf), String> {

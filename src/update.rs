@@ -87,7 +87,7 @@ fn known() -> Option<String> {
 }
 /// The box in the title row. Empty texts take it away.
 unsafe fn offer(h: HWND, label: &str, tip: &str) {
-    UI.with(|u| u.borrow_mut().skin.offer = (label.into(), tip.into()));
+    UI.with(|u| u.borrow_mut().skin.offer = (locale::text(label), locale::text(tip)));
     InvalidateRect(h, null(), 0);
 }
 unsafe fn available(h: HWND, version: &str) {
@@ -171,13 +171,13 @@ pub unsafe fn accept(app: &App) {
         "SwiftPad downloads it, then closes for a moment and opens again."
     }
     .to_owned();
-    body += " Your tabs and unsaved text come back.";
-    body += "\n\nThis doesn't come back: what you can undo";
+    body = locale::text(&body) + locale::word(" Your tabs and unsaved text come back.") + "\n\n";
+    body += locale::word("This doesn't come back: what you can undo");
     for (i, what) in lost.iter().enumerate() {
-        body += if i + 1 == lost.len() { " and " } else { ", " };
-        body += what;
+        body += locale::word(if i + 1 == lost.len() { " and " } else { ", " });
+        body += locale::word(what);
     }
-    body += ".";
+    body += locale::word(".");
     let (title, yes) = if ready {
         (format!("Restart to use SwiftPad {v}?"), "Restart")
     } else {

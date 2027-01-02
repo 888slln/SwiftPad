@@ -1,0 +1,2586 @@
+# The texts of SwiftPad in Brazilian Portuguese. How this works is in docs/translating.md.
+msgid ""
+msgstr ""
+"Language: pt-BR\n"
+"X-Name: Português (Brasil)\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "File"
+msgstr "Arquivo"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Search"
+msgstr "Localizar"
+
+msgid "View"
+msgstr "Exibir"
+
+msgid "Encoding"
+msgstr "Codificação"
+
+msgid "Language"
+msgstr "Linguagem"
+
+msgid "Settings"
+msgstr "Configurações"
+
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgid "Macro"
+msgstr "Macro"
+
+msgid "Plugins"
+msgstr "Plugins"
+
+msgid "Themes"
+msgstr "Temas"
+
+msgid "Help"
+msgstr "Ajuda"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "All open tabs"
+msgstr "Todas as abas abertas"
+
+msgid "New"
+msgstr "Novo"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "Save all"
+msgstr "Salvar tudo"
+
+msgid "Folder panel"
+msgstr "Painel de pastas"
+
+msgid "Close folder panel"
+msgstr "Fechar painel de pastas"
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Redo"
+msgstr "Refazer"
+
+msgid "Cut"
+msgstr "Recortar"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Paste"
+msgstr "Colar"
+
+msgid "Find"
+msgstr "Localizar"
+
+msgid "Replace"
+msgstr "Substituir"
+
+msgid "Word wrap"
+msgstr "Quebra automática de linha"
+
+msgid "Show whitespace"
+msgstr "Mostrar espaços em branco"
+
+msgid "Indent guides"
+msgstr "Guias de recuo"
+
+msgid "CSV columns"
+msgstr "Colunas CSV"
+
+msgid "Formatted Markdown"
+msgstr "Markdown formatado"
+
+msgid "Document map"
+msgstr "Mapa do documento"
+
+msgid "Function list"
+msgstr "Lista de funções"
+
+msgid "Close function list"
+msgstr "Fechar lista de funções"
+
+msgid "Split view"
+msgstr "Dividir exibição"
+
+msgid "Stop comparing"
+msgstr "Parar comparação"
+
+msgid "Next difference"
+msgstr "Próxima diferença"
+
+msgid "Previous difference"
+msgstr "Diferença anterior"
+
+msgid "Zoom in"
+msgstr "Ampliar"
+
+msgid "Zoom out"
+msgstr "Reduzir"
+
+msgid "Stop recording"
+msgstr "Parar gravação"
+
+msgid "Record macro"
+msgstr "Gravar macro"
+
+msgid "Play macro"
+msgstr "Reproduzir macro"
+
+msgid "Light theme"
+msgstr "Tema claro"
+
+msgid "Dark theme"
+msgstr "Tema escuro"
+
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Find in files"
+msgstr "Localizar em arquivos"
+
+msgid "Filter files"
+msgstr "Filtrar arquivos"
+
+msgid "Show this folder"
+msgstr "Mostrar esta pasta"
+
+msgid "Previous page"
+msgstr "Página anterior"
+
+msgid "Next page"
+msgstr "Próxima página"
+
+msgid "Jump to page"
+msgstr "Ir para a página"
+
+msgid "Go to line"
+msgstr "Ir para a linha"
+
+msgid "Reset zoom"
+msgstr "Restaurar zoom"
+
+msgid "Insert or overwrite"
+msgstr "Inserir ou sobrescrever"
+
+msgid "Line endings"
+msgstr "Fins de linha"
+
+msgid "Large file options"
+msgstr "Opções de arquivo grande"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Large file"
+msgstr "Arquivo grande"
+
+msgid "Functions"
+msgstr "Funções"
+
+msgid "● Recording"
+msgstr "● Gravando"
+
+msgid "Open file"
+msgstr "Abrir arquivo"
+
+msgid "Start typing, or drop files here"
+msgstr "Comece a digitar ou solte arquivos aqui"
+
+msgid "Recent"
+msgstr "Recentes"
+
+msgid "This document is read-only"
+msgstr "Este documento é somente leitura"
+
+msgid "Start and step must be whole numbers"
+msgstr "O início e o passo devem ser números inteiros"
+
+msgid "These numbers are too large"
+msgstr "Estes números são grandes demais"
+
+msgid "Type the text to insert first"
+msgstr "Digite primeiro o texto a inserir"
+
+msgid "This only works with valid UTF-8 text"
+msgstr "Isto só funciona com texto UTF-8 válido"
+
+msgid "Changed {}"
+msgstr "Alterado: {}"
+
+msgid "Files over 64 MiB can't be compared"
+msgstr "Arquivos com mais de 64 MiB não podem ser comparados"
+
+msgid "Only the line endings differ"
+msgstr "Só os fins de linha são diferentes"
+
+msgid "There are no differences"
+msgstr "Não há diferenças"
+
+msgid "Back at the first difference"
+msgstr "De volta à primeira diferença"
+
+msgid "On to the last difference"
+msgstr "Agora na última diferença"
+
+msgid "Only line endings differ"
+msgstr "Só os fins de linha diferem"
+
+msgid "No differences"
+msgstr "Sem diferenças"
+
+msgid "{} of {}"
+msgstr "{} de {}"
+
+msgid "That's the same file"
+msgstr "É o mesmo arquivo"
+
+msgid "Open a file first, then compare it with another one"
+msgstr "Abra um arquivo primeiro e depois compare-o com outro"
+
+msgid "Choose a file…"
+msgstr "Escolher um arquivo…"
+
+msgid "{name} (saved)"
+msgstr "{name} (salvo)"
+
+msgid "Left"
+msgstr "Esquerda"
+
+msgid "Right"
+msgstr "Direita"
+
+msgid "Top"
+msgstr "Acima"
+
+msgid "Bottom"
+msgstr "Abaixo"
+
+msgid "Own window"
+msgstr "Janela própria"
+
+msgid "No bookmarked lines"
+msgstr "Nenhuma linha com marcador"
+
+msgid "Copied {} bookmarked lines"
+msgstr "{} linhas com marcador copiadas"
+
+msgid "Removed {} bookmarked lines"
+msgstr "{} linhas com marcador removidas"
+
+msgid "Copied  {s}"
+msgstr "Copiado:  {s}"
+
+msgid "The caret is not next to a matching bracket"
+msgstr "O cursor não está ao lado de um parêntese ou colchete com par"
+
+msgid "{} has no block comments"
+msgstr "{} não tem comentários de bloco"
+
+msgid "Lines"
+msgstr "Linhas"
+
+msgid "Words"
+msgstr "Palavras"
+
+msgid "Characters"
+msgstr "Caracteres"
+
+msgid "Bytes"
+msgstr "Bytes"
+
+msgid "Selected words"
+msgstr "Palavras selecionadas"
+
+msgid "Selected characters"
+msgstr "Caracteres selecionados"
+
+msgid "Copied {name} of {what}:  {s}"
+msgstr "{name} copiado ({what}):  {s}"
+
+msgid "selection"
+msgstr "seleção"
+
+msgid "text"
+msgstr "texto"
+
+msgid "{name} is unavailable"
+msgstr "{name} não está disponível"
+
+msgid "There's no macro yet"
+msgstr "Ainda não há macro"
+
+msgid "No saved session yet"
+msgstr "Ainda não há sessão salva"
+
+msgid "Session saved. Unsaved text is not included"
+msgstr "Sessão salva. O texto não salvo não está incluído"
+
+msgid "Couldn't save the session"
+msgstr "Não foi possível salvar a sessão"
+
+msgid "Start recording in the Macro menu and make some edits."
+msgstr "Comece a gravação no menu Macro e faça algumas edições."
+
+msgid "Press {k}, make some edits, then press it again to stop."
+msgstr "Pressione {k}, faça algumas edições e pressione de novo para parar."
+
+msgid "{} in {}"
+msgstr "{} em {}"
+
+msgid "No matches in this folder"
+msgstr "Nenhuma ocorrência nesta pasta"
+
+msgid "Searching…"
+msgstr "Pesquisando…"
+
+msgid "Searching…   {k} cancels"
+msgstr "Pesquisando…   {k} cancela"
+
+msgid "It looks for a new version on GitHub once a day."
+msgstr "Ele procura uma nova versão no GitHub uma vez por dia."
+
+msgid "This is the offline version. It never looks for updates."
+msgstr "Esta é a versão offline. Ela nunca procura atualizações."
+
+msgid "Text and code editor"
+msgstr "Editor de texto e código"
+
+msgid "This copy wasn't installed"
+msgstr "Esta cópia não foi instalada"
+
+msgid "It came from the ZIP file. To remove it, close SwiftPad and delete its folder."
+msgstr "Ela veio do arquivo ZIP. Para removê-la, feche o SwiftPad e exclua a pasta dele."
+
+msgid "This removes the program, its Start menu entry and its place in Open with. Your files, settings and remembered tabs stay."
+msgstr "Isto remove o programa, sua entrada no menu Iniciar e seu lugar em Abrir com. Seus arquivos, configurações e abas lembradas permanecem."
+
+msgid "Remove SwiftPad?"
+msgstr "Remover o SwiftPad?"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Keep"
+msgstr "Manter"
+
+msgid "Try again"
+msgstr "Tentar novamente"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "SwiftPad is still open"
+msgstr "O SwiftPad ainda está aberto"
+
+msgid "Close its windows, then try again. Your tabs are remembered."
+msgstr "Feche as janelas dele e tente novamente. Suas abas serão lembradas."
+
+msgid "Settings and remembered tabs are still in {}. Delete that folder if you don't need them."
+msgstr "As configurações e as abas lembradas ainda estão em {}. Exclua essa pasta se não precisar delas."
+
+msgid "SwiftPad was removed"
+msgstr "O SwiftPad foi removido"
+
+msgid "Couldn't remove SwiftPad"
+msgstr "Não foi possível remover o SwiftPad"
+
+msgid "Couldn't install SwiftPad"
+msgstr "Não foi possível instalar o SwiftPad"
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "Install"
+msgstr "Instalar"
+
+msgid "Your settings and open tabs stay as they are."
+msgstr "Suas configurações e abas abertas continuam como estão."
+
+msgid "It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files."
+msgstr "Ele fica na sua própria pasta de usuário, então você não precisa ser administrador. Você o encontrará no menu Iniciar e em Abrir com para arquivos de texto."
+
+msgid "SwiftPad is up to date"
+msgstr "O SwiftPad está atualizado"
+
+msgid "SwiftPad is installed"
+msgstr "O SwiftPad está instalado"
+
+msgid "An older version is still open. Close it and open SwiftPad again to use the new one. Your tabs are remembered."
+msgstr "Uma versão mais antiga ainda está aberta. Feche-a e abra o SwiftPad de novo para usar a nova. Suas abas serão lembradas."
+
+msgid "To open text files with a double-click, make SwiftPad the default app for them in Windows Settings."
+msgstr "Para abrir arquivos de texto com um clique duplo, torne o SwiftPad o aplicativo padrão deles nas Configurações do Windows."
+
+msgid "Open SwiftPad"
+msgstr "Abrir o SwiftPad"
+
+msgid "Default apps"
+msgstr "Apps padrão"
+
+msgid "8-bit / binary"
+msgstr "8 bits / binário"
+
+msgid "Files over 2 GB can only be opened one page at a time."
+msgstr "Arquivos com mais de 2 GB só podem ser abertos uma página por vez."
+
+msgid "The file changed while it was being read. Try again."
+msgstr "O arquivo mudou enquanto era lido. Tente novamente."
+
+msgid "The file ends in the middle of a UTF-16 character."
+msgstr "O arquivo termina no meio de um caractere UTF-16."
+
+msgid "This isn't valid UTF-16 text."
+msgstr "Este não é um texto UTF-16 válido."
+
+msgid "This is a symbolic link. Open the original file, or use Save as."
+msgstr "Este é um link simbólico. Abra o arquivo original ou use Salvar como."
+
+msgid "ANSI can't store some of the characters in this file. Choose Encoding > UTF-8, then save again."
+msgstr "ANSI não consegue guardar alguns dos caracteres deste arquivo. Escolha Codificação > UTF-8 e salve de novo."
+
+msgid "Another program changed this file, so SwiftPad didn't save over it."
+msgstr "Outro programa alterou este arquivo, então o SwiftPad não salvou por cima dele."
+
+msgid "Word left"
+msgstr "Palavra à esquerda"
+
+msgid "Select word left"
+msgstr "Selecionar palavra à esquerda"
+
+msgid "Word right"
+msgstr "Palavra à direita"
+
+msgid "Select word right"
+msgstr "Selecionar palavra à direita"
+
+msgid "Part of a word left"
+msgstr "Parte de uma palavra à esquerda"
+
+msgid "Select part of a word left"
+msgstr "Selecionar parte de uma palavra à esquerda"
+
+msgid "Part of a word right"
+msgstr "Parte de uma palavra à direita"
+
+msgid "Select part of a word right"
+msgstr "Selecionar parte de uma palavra à direita"
+
+msgid "Paragraph up"
+msgstr "Parágrafo acima"
+
+msgid "Select paragraph up"
+msgstr "Selecionar parágrafo acima"
+
+msgid "Paragraph down"
+msgstr "Parágrafo abaixo"
+
+msgid "Select paragraph down"
+msgstr "Selecionar parágrafo abaixo"
+
+msgid "Start of the file"
+msgstr "Início do arquivo"
+
+msgid "Select to the start of the file"
+msgstr "Selecionar até o início do arquivo"
+
+msgid "End of the file"
+msgstr "Fim do arquivo"
+
+msgid "Select to the end of the file"
+msgstr "Selecionar até o fim do arquivo"
+
+msgid "Scroll up"
+msgstr "Rolar para cima"
+
+msgid "Scroll down"
+msgstr "Rolar para baixo"
+
+msgid "Scroll the caret to the middle"
+msgstr "Rolar o cursor para o meio"
+
+msgid "Delete word left"
+msgstr "Excluir palavra à esquerda"
+
+msgid "Delete word right"
+msgstr "Excluir palavra à direita"
+
+msgid "Delete to the start of the line"
+msgstr "Excluir até o início da linha"
+
+msgid "Delete to the end of the line"
+msgstr "Excluir até o fim da linha"
+
+msgid "Cut line"
+msgstr "Recortar linha"
+
+msgid "Copy line"
+msgstr "Copiar linha"
+
+msgid "Swap with the line above"
+msgstr "Trocar com a linha de cima"
+
+msgid "Select column up"
+msgstr "Selecionar coluna acima"
+
+msgid "Select column down"
+msgstr "Selecionar coluna abaixo"
+
+msgid "Select column left"
+msgstr "Selecionar coluna à esquerda"
+
+msgid "Select column right"
+msgstr "Selecionar coluna à direita"
+
+msgid "Start of the text on the line"
+msgstr "Início do texto na linha"
+
+msgid "Select to the start of the text"
+msgstr "Selecionar até o início do texto"
+
+msgid "End of the line"
+msgstr "Fim da linha"
+
+msgid "Select to the end of the line"
+msgstr "Selecionar até o fim da linha"
+
+msgid "Bold in formatted Markdown"
+msgstr "Negrito no Markdown formatado"
+
+msgid "Italic in formatted Markdown"
+msgstr "Itálico no Markdown formatado"
+
+msgid "This key can't be used"
+msgstr "Esta tecla não pode ser usada"
+
+msgid "You need this key for typing. Add Ctrl or Alt."
+msgstr "Você precisa desta tecla para digitar. Acrescente Ctrl ou Alt."
+
+msgid "Caret"
+msgstr "Cursor"
+
+msgid "Plain text"
+msgstr "Texto simples"
+
+msgid "Batch"
+msgstr "Lote"
+
+msgid "Diff"
+msgstr "Diff"
+
+msgid "There isn't enough memory to load the whole file."
+msgstr "Não há memória suficiente para carregar o arquivo inteiro."
+
+msgid "Only part of the file could be read."
+msgstr "Só parte do arquivo pôde ser lida."
+
+msgid "SwiftPad couldn't read the text in this tab."
+msgstr "O SwiftPad não conseguiu ler o texto desta aba."
+
+msgid "Edit this page"
+msgstr "Editar esta página"
+
+msgid "Load whole file"
+msgstr "Carregar arquivo inteiro"
+
+msgid "Jump to page…"
+msgstr "Ir para a página…"
+
+msgid "First page"
+msgstr "Primeira página"
+
+msgid "Last page"
+msgstr "Última página"
+
+msgid "UPPERCASE"
+msgstr "MAIÚSCULAS"
+
+msgid "lowercase"
+msgstr "minúsculas"
+
+msgid "Title Case"
+msgstr "Iniciais Maiúsculas"
+
+msgid "Invert case"
+msgstr "Inverter maiúsculas e minúsculas"
+
+msgid "Duplicate line or selection"
+msgstr "Duplicar linha ou seleção"
+
+msgid "Delete line"
+msgstr "Excluir linha"
+
+msgid "Move up"
+msgstr "Mover para cima"
+
+msgid "Move down"
+msgstr "Mover para baixo"
+
+msgid "Join lines"
+msgstr "Juntar linhas"
+
+msgid "Sort ascending"
+msgstr "Classificar em ordem crescente"
+
+msgid "Sort descending"
+msgstr "Classificar em ordem decrescente"
+
+msgid "Sort by number"
+msgstr "Classificar por número"
+
+msgid "Reverse order"
+msgstr "Inverter a ordem"
+
+msgid "Remove duplicate lines"
+msgstr "Remover linhas duplicadas"
+
+msgid "Remove blank lines"
+msgstr "Remover linhas em branco"
+
+msgid "Trim trailing space"
+msgstr "Remover espaços no fim"
+
+msgid "Trim leading space"
+msgstr "Remover espaços no início"
+
+msgid "Tabs to spaces"
+msgstr "Tabulações em espaços"
+
+msgid "Leading spaces to tabs"
+msgstr "Espaços iniciais em tabulações"
+
+msgid "Toggle line comment"
+msgstr "Alternar comentário de linha"
+
+msgid "Toggle block comment"
+msgstr "Alternar comentário de bloco"
+
+msgid "Full path"
+msgstr "Caminho completo"
+
+msgid "File name"
+msgstr "Nome do arquivo"
+
+msgid "Folder path"
+msgstr "Caminho da pasta"
+
+msgid "Toggle bookmark"
+msgstr "Alternar marcador"
+
+msgid "Next bookmark"
+msgstr "Próximo marcador"
+
+msgid "Previous bookmark"
+msgstr "Marcador anterior"
+
+msgid "Clear all bookmarks"
+msgstr "Limpar todos os marcadores"
+
+msgid "Copy bookmarked lines"
+msgstr "Copiar linhas com marcador"
+
+msgid "Remove bookmarked lines"
+msgstr "Remover linhas com marcador"
+
+msgid "Switch between light and dark"
+msgstr "Alternar entre claro e escuro"
+
+msgid "Open new window"
+msgstr "Abrir nova janela"
+
+msgid "Open…"
+msgstr "Abrir…"
+
+msgid "Open folder…"
+msgstr "Abrir pasta…"
+
+msgid "Recent files"
+msgstr "Arquivos recentes"
+
+msgid "Reopen closed tab"
+msgstr "Reabrir aba fechada"
+
+msgid "Save as…"
+msgstr "Salvar como…"
+
+msgid "Save a copy as…"
+msgstr "Salvar uma cópia como…"
+
+msgid "Reload from disk"
+msgstr "Recarregar do disco"
+
+msgid "Show in File Explorer"
+msgstr "Mostrar no Explorador de Arquivos"
+
+msgid "Open in default app"
+msgstr "Abrir no aplicativo padrão"
+
+msgid "Open PowerShell here"
+msgstr "Abrir o PowerShell aqui"
+
+msgid "Save session"
+msgstr "Salvar sessão"
+
+msgid "Restore session"
+msgstr "Restaurar sessão"
+
+msgid "Open tabs from Notepad++"
+msgstr "Abrir abas do Notepad++"
+
+msgid "Print…"
+msgstr "Imprimir…"
+
+msgid "Close all"
+msgstr "Fechar tudo"
+
+msgid "Close all but this"
+msgstr "Fechar tudo menos esta"
+
+msgid "Exit"
+msgstr "Sair"
+
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+msgid "Select next occurrence"
+msgstr "Selecionar próxima ocorrência"
+
+msgid "Column editor…"
+msgstr "Editor de colunas…"
+
+msgid "Convert case"
+msgstr "Converter maiúsculas/minúsculas"
+
+msgid "Comment"
+msgstr "Comentário"
+
+msgid "Blank space"
+msgstr "Espaços em branco"
+
+msgid "Complete word"
+msgstr "Completar palavra"
+
+msgid "Insert date and time"
+msgstr "Inserir data e hora"
+
+msgid "Copy to clipboard"
+msgstr "Copiar para a área de transferência"
+
+msgid "Read-only"
+msgstr "Somente leitura"
+
+msgid "Find…"
+msgstr "Localizar…"
+
+msgid "Replace…"
+msgstr "Substituir…"
+
+msgid "Find in files…"
+msgstr "Localizar em arquivos…"
+
+msgid "Replace in files…"
+msgstr "Substituir em arquivos…"
+
+msgid "Undo replace in files…"
+msgstr "Desfazer substituição em arquivos…"
+
+msgid "Find next"
+msgstr "Localizar próxima"
+
+msgid "Find previous"
+msgstr "Localizar anterior"
+
+msgid "Find selected word"
+msgstr "Localizar palavra selecionada"
+
+msgid "Find selected word backwards"
+msgstr "Localizar palavra selecionada para trás"
+
+msgid "Count matches"
+msgstr "Contar ocorrências"
+
+msgid "Mark all matches"
+msgstr "Marcar todas as ocorrências"
+
+msgid "Clear marks"
+msgstr "Limpar marcas"
+
+msgid "Go to line…"
+msgstr "Ir para a linha…"
+
+msgid "Go to matching bracket"
+msgstr "Ir para o parêntese correspondente"
+
+msgid "Select to matching bracket"
+msgstr "Selecionar até o parêntese correspondente"
+
+msgid "Bookmarks"
+msgstr "Marcadores"
+
+msgid "Filter files by name…"
+msgstr "Filtrar arquivos por nome…"
+
+msgid "Refresh folder"
+msgstr "Atualizar pasta"
+
+msgid "Show line endings"
+msgstr "Mostrar fins de linha"
+
+msgid "Show indent guides"
+msgstr "Mostrar guias de recuo"
+
+msgid "Show line numbers"
+msgstr "Mostrar números de linha"
+
+msgid "Show CSV columns"
+msgstr "Mostrar colunas CSV"
+
+msgid "Show formatted Markdown"
+msgstr "Mostrar Markdown formatado"
+
+msgid "Fold all"
+msgstr "Recolher tudo"
+
+msgid "Unfold all"
+msgstr "Expandir tudo"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Next tab"
+msgstr "Próxima aba"
+
+msgid "Previous tab"
+msgstr "Aba anterior"
+
+msgid "Follow file changes"
+msgstr "Acompanhar mudanças no arquivo"
+
+msgid "Always on top"
+msgstr "Sempre visível"
+
+msgid "Full screen"
+msgstr "Tela cheia"
+
+msgid "UTF-8 with BOM"
+msgstr "UTF-8 com BOM"
+
+msgid "UTF-16 BE with BOM"
+msgstr "UTF-16 BE com BOM"
+
+msgid "UTF-16 LE with BOM"
+msgstr "UTF-16 LE com BOM"
+
+msgid "Editor font…"
+msgstr "Fonte do editor…"
+
+msgid "Larger text"
+msgstr "Texto maior"
+
+msgid "Smaller text"
+msgstr "Texto menor"
+
+msgid "Tab width"
+msgstr "Largura da tabulação"
+
+msgid "Insert spaces for tabs"
+msgstr "Inserir espaços em vez de tabulações"
+
+msgid "Auto-indent"
+msgstr "Recuo automático"
+
+msgid "Suggest words while typing"
+msgstr "Sugerir palavras ao digitar"
+
+msgid "Close brackets and quotes"
+msgstr "Fechar parênteses e aspas"
+
+msgid "Remember tabs and unsaved text"
+msgstr "Lembrar abas e texto não salvo"
+
+msgid "Get ready when Windows starts"
+msgstr "Preparar ao iniciar o Windows"
+
+msgid "Look for updates"
+msgstr "Procurar atualizações"
+
+msgid "Text files in Windows…"
+msgstr "Arquivos de texto no Windows…"
+
+msgid "Compare two files…"
+msgstr "Comparar dois arquivos…"
+
+msgid "Compare with the saved version"
+msgstr "Comparar com a versão salva"
+
+msgid "Ignore spaces when comparing"
+msgstr "Ignorar espaços ao comparar"
+
+msgid "Tidy JSON or XML"
+msgstr "Organizar JSON ou XML"
+
+msgid "Minify JSON or XML"
+msgstr "Minificar JSON ou XML"
+
+msgid "Check JSON or XML"
+msgstr "Verificar JSON ou XML"
+
+msgid "Document summary"
+msgstr "Resumo do documento"
+
+msgid "Copy MD5"
+msgstr "Copiar MD5"
+
+msgid "Copy SHA-1"
+msgstr "Copiar SHA-1"
+
+msgid "Copy SHA-256"
+msgstr "Copiar SHA-256"
+
+msgid "Copy SHA-512"
+msgstr "Copiar SHA-512"
+
+msgid "Start or stop recording"
+msgstr "Iniciar ou parar gravação"
+
+msgid "Play once"
+msgstr "Reproduzir uma vez"
+
+msgid "Play ten times"
+msgstr "Reproduzir dez vezes"
+
+msgid "Add plugin…"
+msgstr "Adicionar plugin…"
+
+msgid "Open plugins folder"
+msgstr "Abrir pasta de plugins"
+
+msgid "Check for updates…"
+msgstr "Procurar atualizações…"
+
+msgid "About SwiftPad"
+msgstr "Sobre o SwiftPad"
+
+msgid "You have unsaved text."
+msgstr "Você tem texto não salvo."
+
+msgid "Part of the file didn't load"
+msgstr "Parte do arquivo não foi carregada"
+
+msgid "Saving is turned off so the original stays intact."
+msgstr "O salvamento está desativado para que o original continue intacto."
+
+msgid "Page"
+msgstr "Página"
+
+msgid "Ln {}   Col {}"
+msgstr "Ln {}   Col {}"
+
+msgid "   Sel {} | {}"
+msgstr "   Sel {} | {}"
+
+msgid "OVR"
+msgstr "SOB"
+
+msgid "INS"
+msgstr "INS"
+
+msgid "Not saved yet"
+msgstr "Ainda não salvo"
+
+msgid "Reload from disk?"
+msgstr "Recarregar do disco?"
+
+msgid "You'll lose your unsaved changes."
+msgstr "Você perderá as alterações não salvas."
+
+msgid "Reload"
+msgstr "Recarregar"
+
+msgid "Files over 8 MiB are shown without syntax colours"
+msgstr "Arquivos com mais de 8 MiB são mostrados sem cores de sintaxe"
+
+msgid "Reload it to see the new version."
+msgstr "Recarregue-o para ver a nova versão."
+
+msgid " You'll lose your unsaved changes."
+msgstr " Você perderá as alterações não salvas."
+
+msgid "Another program changed this file"
+msgstr "Outro programa alterou este arquivo"
+
+msgid "Keep mine"
+msgstr "Manter o meu"
+
+msgid "Load the whole file first"
+msgstr "Carregue o arquivo inteiro primeiro"
+
+msgid "Saved a copy to {}"
+msgstr "Cópia salva em {}"
+
+msgid "Couldn't save the copy"
+msgstr "Não foi possível salvar a cópia"
+
+msgid "That file is open in another tab"
+msgstr "Esse arquivo está aberto em outra aba"
+
+msgid "Close its tab first, or pick another name."
+msgstr "Feche a aba dele primeiro ou escolha outro nome."
+
+msgid "{} no longer exists"
+msgstr "{} não existe mais"
+
+msgid "Formatted text is for Markdown files"
+msgstr "O texto formatado é para arquivos Markdown"
+
+msgid "Showing formatted text"
+msgstr "Mostrando texto formatado"
+
+msgid "Showing the Markdown source"
+msgstr "Mostrando o código Markdown"
+
+msgid "Columns are for CSV and TSV files"
+msgstr "As colunas são para arquivos CSV e TSV"
+
+msgid "Showing columns"
+msgstr "Mostrando colunas"
+
+msgid "Showing plain text"
+msgstr "Mostrando texto simples"
+
+msgid "Following changes to this file"
+msgstr "Acompanhando as mudanças deste arquivo"
+
+msgid "Tabs and unsaved text are stored on this PC, without encryption"
+msgstr "As abas e o texto não salvo ficam guardados neste PC, sem criptografia"
+
+msgid "Nothing is kept when you close SwiftPad"
+msgstr "Nada é mantido quando você fecha o SwiftPad"
+
+msgid "SwiftPad tells you when there is a new version"
+msgstr "O SwiftPad avisa quando há uma nova versão"
+
+msgid "SwiftPad only looks for updates when you ask"
+msgstr "O SwiftPad só procura atualizações quando você pede"
+
+msgid "The first start after signing in will be faster"
+msgstr "A primeira abertura após entrar no Windows será mais rápida"
+
+msgid "SwiftPad no longer gets ready when Windows starts"
+msgstr "O SwiftPad não se prepara mais ao iniciar o Windows"
+
+msgid "Couldn't change the Windows settings: {e}"
+msgstr "Não foi possível alterar as configurações do Windows: {e}"
+
+msgid "Couldn't open a new window: {e}"
+msgstr "Não foi possível abrir uma nova janela: {e}"
+
+msgid "Copy full path"
+msgstr "Copiar caminho completo"
+
+msgid "Copy file name"
+msgstr "Copiar nome do arquivo"
+
+msgid "Compare with…"
+msgstr "Comparar com…"
+
+msgid "Toggle comment"
+msgstr "Alternar comentário"
+
+msgid "Couldn't open a new tab"
+msgstr "Não foi possível abrir uma nova aba"
+
+msgid "Close some tabs or restart SwiftPad, then try again."
+msgstr "Feche algumas abas ou reinicie o SwiftPad e tente novamente."
+
+msgid "Couldn't open the file"
+msgstr "Não foi possível abrir o arquivo"
+
+msgid "Loading…"
+msgstr "Carregando…"
+
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "Couldn't read the folder"
+msgstr "Não foi possível ler a pasta"
+
+msgid "This page is read-only"
+msgstr "Esta página é somente leitura"
+
+msgid "Use File > Large file to edit this page or load the whole file. Save As needs the whole file."
+msgstr "Use Arquivo > Arquivo grande para editar esta página ou carregar o arquivo inteiro. Salvar como precisa do arquivo inteiro."
+
+msgid "Replace the newer version?"
+msgstr "Substituir a versão mais nova?"
+
+msgid "Another program changed this file after you opened it. Saving replaces those changes."
+msgstr "Outro programa alterou este arquivo depois que você o abriu. Salvar substitui essas alterações."
+
+msgid "Couldn't save the file"
+msgstr "Não foi possível salvar o arquivo"
+
+msgid "Saved, but couldn't show the page again"
+msgstr "Salvo, mas não foi possível mostrar a página de novo"
+
+msgid "Save changes to {}?"
+msgstr "Salvar as alterações em {}?"
+
+msgid "If you don't save, your changes will be lost."
+msgstr "Se você não salvar, suas alterações serão perdidas."
+
+msgid "Don't save"
+msgstr "Não salvar"
+
+msgid "Still replacing text in files. Try again in a moment."
+msgstr "Ainda substituindo texto em arquivos. Tente novamente em instantes."
+
+msgid "Couldn't store your unsaved text"
+msgstr "Não foi possível guardar o texto não salvo"
+
+msgid "Save it before you close SwiftPad."
+msgstr "Salve-o antes de fechar o SwiftPad."
+
+msgid "This page can't be edited"
+msgstr "Esta página não pode ser editada"
+
+msgid "Editing one page at a time only works with UTF-8 text."
+msgstr "Editar uma página por vez só funciona com texto UTF-8."
+
+msgid "This page has unsaved edits"
+msgstr "Esta página tem edições não salvas"
+
+msgid "Save or undo them before you go to another page."
+msgstr "Salve-as ou desfaça-as antes de ir para outra página."
+
+msgid "Load all {} MiB?"
+msgstr "Carregar todos os {} MiB?"
+
+msgid "You can then edit the whole file. It can use several times the file's size in memory."
+msgstr "Depois você poderá editar o arquivo inteiro. Isso pode usar várias vezes o tamanho do arquivo em memória."
+
+msgid "Load file"
+msgstr "Carregar arquivo"
+
+msgid "Couldn't read the file"
+msgstr "Não foi possível ler o arquivo"
+
+msgid "SwiftPad can't start"
+msgstr "O SwiftPad não pode iniciar"
+
+msgid "Scintilla.dll is missing. Extract the whole ZIP file and keep its files together."
+msgstr "Falta o Scintilla.dll. Extraia o arquivo ZIP inteiro e mantenha os arquivos juntos."
+
+msgid "Stop comparing first"
+msgstr "Pare a comparação primeiro"
+
+msgid "Stop comparing first, with {k}"
+msgstr "Pare a comparação primeiro, com {k}"
+
+msgid "Shortcut mapper…"
+msgstr "Mapeador de atalhos…"
+
+msgid "Another program is using the clipboard. Please try again."
+msgstr "Outro programa está usando a área de transferência. Tente novamente."
+
+msgid "Rename…"
+msgstr "Renomear…"
+
+msgid "new {i}"
+msgstr "novo {i}"
+
+msgid "Ctrl+click opens {url}"
+msgstr "Ctrl+clique abre {url}"
+
+msgid "Only web and mail links can be opened from here"
+msgstr "Só links da web e de e-mail podem ser abertos daqui"
+
+msgid "Windows couldn't open this link"
+msgstr "O Windows não conseguiu abrir este link"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Move"
+msgstr "Mover"
+
+msgid "Size"
+msgstr "Tamanho"
+
+msgid "Minimize"
+msgstr "Minimizar"
+
+msgid "Maximize"
+msgstr "Maximizar"
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "This file is too large to list"
+msgstr "Este arquivo é grande demais para listar"
+
+msgid "Nothing to list in this language"
+msgstr "Nada para listar nesta linguagem"
+
+msgid "Nothing found in this file"
+msgstr "Nada encontrado neste arquivo"
+
+msgid "There's nothing to repeat before *, +, ? or {."
+msgstr "Não há nada para repetir antes de *, +, ? ou {."
+
+msgid "There are too many groups inside each other."
+msgstr "Há grupos demais uns dentro dos outros."
+
+msgid "In { } the smaller number comes first."
+msgstr "Em { } o número menor vem primeiro."
+
+msgid "After (? comes one of :, =, !, <= or <!."
+msgstr "Depois de (? vem um destes: :, =, !, <= ou <!."
+
+msgid "A ( has no closing )."
+msgstr "Um ( não tem o ) de fechamento."
+
+msgid "\\x needs 2 and \\u needs 4 hexadecimal digits."
+msgstr "\\x precisa de 2 e \\u precisa de 4 dígitos hexadecimais."
+
+msgid "That \\u number isn't a character."
+msgstr "Esse número \\u não é um caractere."
+
+msgid "\\{c} has no meaning here."
+msgstr "\\{c} não tem significado aqui."
+
+msgid "The \\ at the end needs a character after it."
+msgstr "A \\ no fim precisa de um caractere depois dela."
+
+msgid "There's no group {n} before \\{n}."
+msgstr "Não há grupo {n} antes de \\{n}."
+
+msgid "A [ has no closing ]."
+msgstr "Um [ não tem o ] de fechamento."
+
+msgid "A range such as a-z starts with the lower character."
+msgstr "Um intervalo como a-z começa com o caractere menor."
+
+msgid "A range such as a-z needs one character on each side."
+msgstr "Um intervalo como a-z precisa de um caractere de cada lado."
+
+msgid "[:{name}:] isn't a known class."
+msgstr "[:{name}:] não é uma classe conhecida."
+
+msgid "A ) has no ( before it."
+msgstr "Um ) não tem ( antes dele."
+
+msgid "This pattern is too long."
+msgstr "Este padrão é longo demais."
+
+msgid "The pattern has no group {number}."
+msgstr "O padrão não tem o grupo {number}."
+
+msgid "{name} stopped working"
+msgstr "{name} parou de funcionar"
+
+msgid "SwiftPad turned the plugin off until you open SwiftPad again. Your files are fine."
+msgstr "O SwiftPad desativou o plugin até você abrir o SwiftPad de novo. Seus arquivos estão bem."
+
+msgid "{name} had a problem"
+msgstr "{name} teve um problema"
+
+msgid "The command stopped halfway, so check your text before you save it. A newer version of the plugin may help."
+msgstr "O comando parou no meio, então confira seu texto antes de salvar. Uma versão mais nova do plugin pode ajudar."
+
+msgid "{name} is turned off"
+msgstr "{name} está desativado"
+
+msgid "SwiftPad closed while it was loading this plugin. You can turn it on again in the Plugins menu."
+msgstr "O SwiftPad fechou enquanto carregava este plugin. Você pode ativá-lo de novo no menu Plugins."
+
+msgid "not loaded"
+msgstr "não carregado"
+
+msgid "Some plugins couldn't be loaded"
+msgstr "Não foi possível carregar alguns plugins"
+
+msgid "It stopped working while it was loading."
+msgstr "Ele parou de funcionar enquanto carregava."
+
+msgid "It needs another file that isn't there. Many plugins need the Microsoft Visual C++ Redistributable."
+msgstr "Ele precisa de outro arquivo que não está aqui. Muitos plugins precisam do Microsoft Visual C++ Redistributable."
+
+msgid "It needs a newer version of Windows or of another file."
+msgstr "Ele precisa de uma versão mais nova do Windows ou de outro arquivo."
+
+msgid "This isn't a Notepad++ plugin."
+msgstr "Este não é um plugin do Notepad++."
+
+msgid "It's too old. SwiftPad needs a version that supports Unicode."
+msgstr "Ele é antigo demais. O SwiftPad precisa de uma versão compatível com Unicode."
+
+msgid "It stopped working while it was starting."
+msgstr "Ele parou de funcionar enquanto iniciava."
+
+msgid "There are too many plugins."
+msgstr "Há plugins demais."
+
+msgid "Turn off or remove…"
+msgstr "Desativar ou remover…"
+
+msgid "It's the 32-bit version. SwiftPad needs the 64-bit one."
+msgstr "É a versão de 32 bits. O SwiftPad precisa da versão de 64 bits."
+
+msgid "This isn't a plugin file."
+msgstr "Este não é um arquivo de plugin."
+
+msgid "Turn off"
+msgstr "Desativar"
+
+msgid "This takes effect when you open SwiftPad again."
+msgstr "Isto passa a valer quando você abrir o SwiftPad de novo."
+
+msgid "Turn on"
+msgstr "Ativar"
+
+msgid "SwiftPad doesn't load this plugin."
+msgstr "O SwiftPad não carrega este plugin."
+
+msgid "{name} is off from the next start"
+msgstr "{name} ficará desativado a partir da próxima abertura"
+
+msgid "{name} stays on"
+msgstr "{name} continua ativado"
+
+msgid "Remove {name}?"
+msgstr "Remover {name}?"
+
+msgid "This deletes {}. Its settings stay."
+msgstr "Isto exclui {}. As configurações dele permanecem."
+
+msgid "Removed {name}"
+msgstr "{name} removido"
+
+msgid "{name} will be gone when you open SwiftPad again"
+msgstr "{name} terá sumido quando você abrir o SwiftPad de novo"
+
+msgid "{name} is ready in the Plugins menu"
+msgstr "{name} está pronto no menu Plugins"
+
+msgid "Couldn't load {name}"
+msgstr "Não foi possível carregar {name}"
+
+msgid "Add {name}?"
+msgstr "Adicionar {name}?"
+
+msgid "Only add plugins you trust. A plugin can do anything your account can."
+msgstr "Só adicione plugins em que você confia. Um plugin pode fazer tudo o que a sua conta pode."
+
+msgid "Add plugin"
+msgstr "Adicionar plugin"
+
+msgid "Couldn't add the plugin"
+msgstr "Não foi possível adicionar o plugin"
+
+msgid "The ZIP file couldn't be opened."
+msgstr "Não foi possível abrir o arquivo ZIP."
+
+msgid "Pick a plugin's .dll file, or the .zip file it came in."
+msgstr "Escolha o arquivo .dll de um plugin ou o arquivo .zip em que ele veio."
+
+msgid "There is no plugin in this file."
+msgstr "Não há plugin neste arquivo."
+
+msgid "Open SwiftPad again to finish updating {name}"
+msgstr "Abra o SwiftPad de novo para terminar de atualizar {name}"
+
+msgid "No recent files"
+msgstr "Nenhum arquivo recente"
+
+msgid "Clear list"
+msgstr "Limpar lista"
+
+msgid "In files"
+msgstr "Em arquivos"
+
+msgid "Find all"
+msgstr "Localizar tudo"
+
+msgid "Insert text"
+msgstr "Inserir texto"
+
+msgid "Go"
+msgstr "Ir"
+
+msgid "Next"
+msgstr "Próxima"
+
+msgid "Insert numbers"
+msgstr "Inserir números"
+
+msgid "Replace all"
+msgstr "Substituir tudo"
+
+msgid "All tabs"
+msgstr "Todas as abas"
+
+msgid "Mark all"
+msgstr "Marcar tudo"
+
+msgid "Match case"
+msgstr "Diferenciar maiúsculas"
+
+msgid "Whole words"
+msgstr "Palavras inteiras"
+
+msgid "Regular expression"
+msgstr "Expressão regular"
+
+msgid "Use \\n and \\t"
+msgstr "Usar \\n e \\t"
+
+msgid "Only in selection"
+msgstr "Só na seleção"
+
+msgid "Wrap around"
+msgstr "Voltar ao início"
+
+msgid "Keep capitals"
+msgstr "Manter maiúsculas"
+
+msgid "Dot matches line ends"
+msgstr "Ponto inclui fim de linha"
+
+msgid "Leading zeros"
+msgstr "Zeros à esquerda"
+
+msgid "Enter"
+msgstr "Enter"
+
+msgid "Previous match"
+msgstr "Ocorrência anterior"
+
+msgid "Replace this one and go to the next"
+msgstr "Substituir esta e ir para a próxima"
+
+msgid "Replace in all open tabs. You see how many first"
+msgstr "Substituir em todas as abas abertas. Antes você vê quantas são"
+
+msgid "Select all matches, to type in all places at once"
+msgstr "Selecionar todas as ocorrências, para digitar em todos os lugares de uma vez"
+
+msgid "Mark all matches until you clear the marks"
+msgstr "Marcar todas as ocorrências até você limpar as marcas"
+
+msgid "\\n finds a line break and \\t a tab"
+msgstr "\\n encontra uma quebra de linha e \\t uma tabulação"
+
+msgid "one, One and ONE become two, Two and TWO"
+msgstr "um, Um e UM viram dois, Dois e DOIS"
+
+msgid "For regular expressions"
+msgstr "Para expressões regulares"
+
+msgid "Give all numbers the same length"
+msgstr "Dar a todos os números o mesmo comprimento"
+
+msgid "More"
+msgstr "Mais"
+
+msgid "Swap both texts"
+msgstr "Trocar os dois textos"
+
+msgid "Earlier searches"
+msgstr "Pesquisas anteriores"
+
+msgid "Earlier replacements"
+msgstr "Substituições anteriores"
+
+msgid "Line"
+msgstr "Linha"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Text"
+msgstr "Texto"
+
+msgid "Numbers"
+msgstr "Números"
+
+msgid "Insert in a column"
+msgstr "Inserir em coluna"
+
+msgid "Select lines first, or it goes from the caret down"
+msgstr "Selecione linhas primeiro, ou a inserção vai do cursor para baixo"
+
+msgid "In {}"
+msgstr "Em {}"
+
+msgid "Select some text first, then search in it"
+msgstr "Selecione algum texto primeiro e depois pesquise nele"
+
+msgid "Type the text to find first"
+msgstr "Digite primeiro o texto a localizar"
+
+msgid "Went on from the top"
+msgstr "Continuou a partir do início"
+
+msgid "Went on from the end"
+msgstr "Continuou a partir do fim"
+
+msgid "No match for “{}”"
+msgstr "Nenhuma ocorrência de “{}”"
+
+msgid "“{}” becomes “{}”"
+msgstr "“{}” vira “{}”"
+
+msgid "This text can't be changed here"
+msgstr "Este texto não pode ser alterado aqui"
+
+msgid "No match in any open tab"
+msgstr "Nenhuma ocorrência nas abas abertas"
+
+msgid "Nothing was changed"
+msgstr "Nada foi alterado"
+
+msgid "Selected the first 10,000 matches"
+msgstr "As primeiras 10.000 ocorrências foram selecionadas"
+
+msgid "Selected {}"
+msgstr "Selecionado: {}"
+
+msgid "Bookmarked {}. The Search menu can copy or remove them"
+msgstr "Marcador em {}. O menu Localizar pode copiá-las ou removê-las"
+
+msgid "Select all matches"
+msgstr "Selecionar todas as ocorrências"
+
+msgid "Bookmark lines with a match"
+msgstr "Pôr marcador nas linhas com ocorrência"
+
+msgid "Nothing here yet. Texts you search for show up here"
+msgstr "Nada aqui ainda. Os textos que você pesquisar aparecem aqui"
+
+msgid "Clear both lists"
+msgstr "Limpar as duas listas"
+
+msgid "Not valid"
+msgstr "Inválido"
+
+msgid "No results"
+msgstr "Sem resultados"
+
+msgid "{total} found"
+msgstr "{total} no total"
+
+msgid "This pattern takes too long here. Try a simpler one"
+msgstr "Este padrão demora demais aqui. Tente um mais simples"
+
+msgid "Rename"
+msgstr "Renomear"
+
+msgid "Rename tab"
+msgstr "Renomear aba"
+
+msgid "Only tabs without a file can be renamed"
+msgstr "Só abas sem arquivo podem ser renomeadas"
+
+msgid "Type a name first"
+msgstr "Digite um nome primeiro"
+
+msgid "Another tab has this name"
+msgstr "Outra aba tem este nome"
+
+msgid "step"
+msgstr "passo"
+
+msgid "This pattern takes too long here"
+msgstr "Este padrão demora demais aqui"
+
+msgid "Too large"
+msgstr "Grande demais"
+
+msgid "Another program is changing this file"
+msgstr "Outro programa está alterando este arquivo"
+
+msgid "SwiftPad couldn't make safety copies: {e}"
+msgstr "O SwiftPad não conseguiu fazer cópias de segurança: {e}"
+
+msgid "“{find}” will be deleted."
+msgstr "“{find}” será excluído."
+
+msgid "“{find}” becomes “{with}”."
+msgstr "“{find}” vira “{with}”."
+
+msgid "Both texts are the same"
+msgstr "Os dois textos são iguais"
+
+msgid "No matches found"
+msgstr "Nenhuma ocorrência encontrada"
+
+msgid "Save the open files first"
+msgstr "Salve os arquivos abertos primeiro"
+
+msgid " Capital letters must match."
+msgstr " As maiúsculas precisam coincidir."
+
+msgid "Skipped because of unsaved changes:"
+msgstr "Ignorados por terem alterações não salvas:"
+
+msgid "Also skipped: {} over 128 MiB or not readable."
+msgstr "Também ignorado: {} com mais de 128 MiB ou sem leitura possível."
+
+msgid "Replacing…"
+msgstr "Substituindo…"
+
+msgid "Replaced {} in {}"
+msgstr "Substituído: {} em {}"
+
+msgid "{} couldn't be changed"
+msgstr "Não foi possível alterar {}"
+
+msgid "The original text is still there."
+msgstr "O texto original ainda está lá."
+
+msgid "Put back the original text of {}?"
+msgstr "Restaurar o texto original de {}?"
+
+msgid "Files that changed again since the replacement are left alone."
+msgstr "Arquivos que mudaram de novo depois da substituição não são tocados."
+
+msgid "Put back"
+msgstr "Restaurar"
+
+msgid "Restored {}"
+msgstr "Restaurado: {}"
+
+msgid "{} couldn't be put back"
+msgstr "Não foi possível restaurar {}"
+
+msgid "They changed again or couldn't be written."
+msgstr "Eles mudaram de novo ou não puderam ser gravados."
+
+msgid "The backup stopped unexpectedly."
+msgstr "O backup parou inesperadamente."
+
+msgid "Couldn't store unsaved text: {e}"
+msgstr "Não foi possível guardar o texto não salvo: {e}"
+
+msgid "Opened {} from Notepad++"
+msgstr "Aberto do Notepad++: {}"
+
+msgid "Notepad++ has no tabs to open"
+msgstr "O Notepad++ não tem abas para abrir"
+
+msgid "The tabs of Notepad++ are already open"
+msgstr "As abas do Notepad++ já estão abertas"
+
+msgid "No new tabs from Notepad++"
+msgstr "Nenhuma aba nova do Notepad++"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "A fast, compact text and code editor for Windows."
+msgstr "Um editor de texto e código rápido e compacto para Windows."
+
+msgid "Text editing by Scintilla and Lexilla. MIT License."
+msgstr "Edição de texto por Scintilla e Lexilla. Licença MIT."
+
+msgid "Website"
+msgstr "Site"
+
+msgid "Editor font"
+msgstr "Fonte do editor"
+
+msgid "Use font"
+msgstr "Usar fonte"
+
+msgid "Code fonts only"
+msgstr "Só fontes de código"
+
+msgid "No printer found"
+msgstr "Nenhuma impressora encontrada"
+
+msgid "Add one in Windows Settings under Bluetooth & devices > Printers & scanners."
+msgstr "Adicione uma nas Configurações do Windows em Bluetooth e dispositivos > Impressoras e scanners."
+
+msgid "Print"
+msgstr "Imprimir"
+
+msgid "Whole file"
+msgstr "Tudo"
+
+msgid "Selection"
+msgstr "Seleção"
+
+msgid "Copies"
+msgstr "Cópias"
+
+msgid "Printer settings"
+msgstr "Opções de impressão"
+
+msgid "Couldn't open the printer"
+msgstr "Não foi possível abrir a impressora"
+
+msgid "{name} isn't available right now."
+msgstr "{name} não está disponível agora."
+
+msgid "Couldn't open the folder picker"
+msgstr "Não foi possível abrir o seletor de pastas"
+
+msgid "Open a folder in SwiftPad"
+msgstr "Abrir uma pasta no SwiftPad"
+
+msgid "Shortcut mapper"
+msgstr "Mapeador de atalhos"
+
+msgid "Done"
+msgstr "Concluído"
+
+msgid "Search for a command or a shortcut"
+msgstr "Pesquise um comando ou um atalho"
+
+msgid "Change…"
+msgstr "Alterar…"
+
+msgid "Clear"
+msgstr "Limpar"
+
+msgid "Reset"
+msgstr "Redefinir"
+
+msgid "Reset all"
+msgstr "Redefinir tudo"
+
+msgid "Nothing found"
+msgstr "Nada encontrado"
+
+msgid "Changed. Usually {}."
+msgstr "Alterado. Normalmente {}."
+
+msgid "Changed. Usually without a shortcut."
+msgstr "Alterado. Normalmente sem atalho."
+
+msgid "Reset all shortcuts?"
+msgstr "Redefinir todos os atalhos?"
+
+msgid "Every shortcut goes back to what it was when you installed SwiftPad."
+msgstr "Cada atalho volta a ser o que era quando você instalou o SwiftPad."
+
+msgid "{} loses this shortcut."
+msgstr "{} perde este atalho."
+
+msgid "{keys} is in use"
+msgstr "{keys} já está em uso"
+
+msgid "Reset anyway"
+msgstr "Redefinir mesmo assim"
+
+msgid "Shortcut for {}"
+msgstr "Atalho para {}"
+
+msgid "Press the keys you want. Esc counts as well, so use the Cancel button to leave."
+msgstr "Pressione as teclas que você quer. Esc também conta, então use o botão Cancelar para sair."
+
+msgid "This opens a menu now, and no longer does when you save."
+msgstr "Isto abre um menu agora e deixa de abrir quando você salvar."
+
+msgid "Nothing else uses this shortcut."
+msgstr "Nada mais usa este atalho."
+
+msgid "Text document"
+msgstr "Documento de texto"
+
+msgid "Set up"
+msgstr "Configurar"
+
+msgid "Text files in Windows"
+msgstr "Arquivos de texto no Windows"
+
+msgid "Couldn't change the Windows settings"
+msgstr "Não foi possível alterar as configurações do Windows"
+
+msgid "Text files are set up"
+msgstr "Os arquivos de texto estão configurados"
+
+msgid "To open them with a double-click, choose SwiftPad as the default app in Windows Settings."
+msgstr "Para abri-los com um clique duplo, escolha o SwiftPad como aplicativo padrão nas Configurações do Windows."
+
+msgid "Open Settings"
+msgstr "Abrir Configurações"
+
+msgid "SwiftPad is in Open with and in the right-click menu of files, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder."
+msgstr "O SwiftPad está em Abrir com e no menu do botão direito dos arquivos, e os arquivos de texto que ele abre têm um ícone próprio. Atualize isto se você moveu a pasta do SwiftPad."
+
+msgid "This adds SwiftPad to Open with, puts Edit with SwiftPad in the right-click menu of files, and gives the text files it opens their own icon. You can remove it here later."
+msgstr "Isto adiciona o SwiftPad a Abrir com, põe Editar com o SwiftPad no menu do botão direito dos arquivos e dá um ícone próprio aos arquivos de texto que ele abre. Você pode remover isto aqui depois."
+
+msgid "Removed SwiftPad from Open with and the right-click menu"
+msgstr "SwiftPad removido de Abrir com e do menu do botão direito"
+
+msgid "Edit with SwiftPad"
+msgstr "Editar com o SwiftPad"
+
+msgid "\\u needs four digits or letters from a to f after it"
+msgstr "\\u precisa de quatro dígitos ou letras de a a f depois dele"
+
+msgid "This text has no closing quote"
+msgstr "Este texto não tem aspas de fechamento"
+
+msgid "\\{c} has no meaning in JSON. Write \\\\ for a backslash"
+msgstr "\\{c} não tem significado em JSON. Escreva \\\\ para uma barra invertida"
+
+msgid "Write \\t for a tab inside text"
+msgstr "Escreva \\t para uma tabulação dentro do texto"
+
+msgid "There's an invisible control character here"
+msgstr "Há um caractere de controle invisível aqui"
+
+msgid "A number can't start with 0"
+msgstr "Um número não pode começar com 0"
+
+msgid "{} isn't a number in JSON"
+msgstr "{} não é um número em JSON"
+
+msgid "Text needs double quotes instead of single ones"
+msgstr "O texto precisa de aspas duplas em vez de simples"
+
+msgid "Text needs double quotes: \"{}\""
+msgstr "O texto precisa de aspas duplas: \"{}\""
+
+msgid "{w} isn't a value in JSON. Use {better}"
+msgstr "{w} não é um valor em JSON. Use {better}"
+
+msgid "Comments aren't allowed in JSON"
+msgstr "Comentários não são permitidos em JSON"
+
+msgid "This comment has no closing */"
+msgstr "Este comentário não tem o */ de fechamento"
+
+msgid "This {} was never opened"
+msgstr "Este {} nunca foi aberto"
+
+msgid "This {} doesn't close the {} from line {}"
+msgstr "Este {} não fecha o {} da linha {}"
+
+msgid "There's a comma too many before the {}"
+msgstr "Há uma vírgula a mais antes do {}"
+
+msgid "A colon and a value are missing after this name"
+msgstr "Faltam dois-pontos e um valor depois deste nome"
+
+msgid "A value is missing after this colon"
+msgstr "Falta um valor depois destes dois-pontos"
+
+msgid "There's more text after the end of the JSON"
+msgstr "Há mais texto depois do fim do JSON"
+
+msgid "This colon doesn't belong here"
+msgstr "Estes dois-pontos não deveriam estar aqui"
+
+msgid "A comma is missing after this"
+msgstr "Falta uma vírgula depois disto"
+
+msgid "A colon is missing after this name"
+msgstr "Faltam dois-pontos depois deste nome"
+
+msgid "There's a comma too many"
+msgstr "Há uma vírgula a mais"
+
+msgid "Something is missing before this comma"
+msgstr "Falta algo antes desta vírgula"
+
+msgid "Names need double quotes instead of single ones"
+msgstr "Os nomes precisam de aspas duplas em vez de simples"
+
+msgid "Names need double quotes: \"{}\""
+msgstr "Os nomes precisam de aspas duplas: \"{}\""
+
+msgid "This {} is never closed"
+msgstr "Este {} nunca é fechado"
+
+msgid "Write &amp; for an & in the text"
+msgstr "Escreva &amp; para um & no texto"
+
+msgid "&{name}; isn't defined in this file"
+msgstr "&{name}; não está definido neste arquivo"
+
+msgid "Write &lt; for a < that doesn't start a tag"
+msgstr "Escreva &lt; para um < que não começa uma tag"
+
+msgid "This tag has no closing >"
+msgstr "Esta tag não tem o > de fechamento"
+
+msgid "This {c} doesn't belong in a tag"
+msgstr "Este {c} não pertence a uma tag"
+
+msgid "A space is missing before this attribute"
+msgstr "Falta um espaço antes deste atributo"
+
+msgid "{} needs a value: {0}=\"…\""
+msgstr "{} precisa de um valor: {0}=\"…\""
+
+msgid "The value of {} needs quotes"
+msgstr "O valor de {} precisa de aspas"
+
+msgid "This value has no closing quote"
+msgstr "Este valor não tem aspas de fechamento"
+
+msgid "Write &lt; for a < inside a value"
+msgstr "Escreva &lt; para um < dentro de um valor"
+
+msgid "{} is in this tag twice"
+msgstr "{} aparece duas vezes nesta tag"
+
+msgid "Text has to be inside a tag"
+msgstr "O texto precisa estar dentro de uma tag"
+
+msgid "This comment has no closing -->"
+msgstr "Este comentário não tem o --> de fechamento"
+
+msgid "-- isn't allowed inside a comment"
+msgstr "-- não é permitido dentro de um comentário"
+
+msgid "This CDATA section has no closing ]]>"
+msgstr "Esta seção CDATA não tem o ]]> de fechamento"
+
+msgid "This has no closing ?>"
+msgstr "Isto não tem o ?> de fechamento"
+
+msgid "The <?xml … ?> line has to be at the very start"
+msgstr "A linha <?xml … ?> precisa estar bem no início"
+
+msgid "This has no closing >"
+msgstr "Isto não tem o > de fechamento"
+
+msgid "This closing tag isn't complete"
+msgstr "Esta tag de fechamento não está completa"
+
+msgid "</{}> was never opened"
+msgstr "</{}> nunca foi aberta"
+
+msgid "</{}> doesn't close <{}> from line {}"
+msgstr "</{}> não fecha a <{}> da linha {}"
+
+msgid "Everything has to be inside one outer tag"
+msgstr "Tudo precisa estar dentro de uma única tag externa"
+
+msgid "<{}> is never closed"
+msgstr "<{}> nunca é fechada"
+
+msgid "There's no tag in this file"
+msgstr "Não há tags neste arquivo"
+
+msgid "There's no text here yet"
+msgstr "Ainda não há texto aqui"
+
+msgid "This looks like HTML, where space matters. Only JSON and XML can be tidied"
+msgstr "Isto parece HTML, em que os espaços importam. Só JSON e XML podem ser organizados"
+
+msgid "This doesn't look like JSON or XML"
+msgstr "Isto não parece JSON nem XML"
+
+msgid "Load the whole file first with File > Large file"
+msgstr "Carregue primeiro o arquivo inteiro com Arquivo > Arquivo grande"
+
+msgid "This file isn't text"
+msgstr "Este arquivo não é texto"
+
+msgid "Valid JSON lines: {} values"
+msgstr "Linhas JSON válidas: {} valores"
+
+msgid "Valid {kind}"
+msgstr "{kind} válido"
+
+msgid "{kind} tidied"
+msgstr "{kind} organizado"
+
+msgid "{kind} minified from {} to {} bytes"
+msgstr "{kind} minificado de {} para {} bytes"
+
+msgid "Line {}: {say}"
+msgstr "Linha {}: {say}"
+
+msgid "Update to SwiftPad {version} and restart"
+msgstr "Atualizar para o SwiftPad {version} e reiniciar"
+
+msgid "Update available"
+msgstr "Atualização disponível"
+
+msgid "SwiftPad was updated to version {VERSION}"
+msgstr "O SwiftPad foi atualizado para a versão {VERSION}"
+
+msgid "Looking for an update…"
+msgstr "Procurando uma atualização…"
+
+msgid "the comparison"
+msgstr "a comparação"
+
+msgid "the split view"
+msgstr "a exibição dividida"
+
+msgid "the recorded macro"
+msgstr "a macro gravada"
+
+msgid "the search results"
+msgstr "os resultados da pesquisa"
+
+msgid "the way back from the last replace in files"
+msgstr "o retorno da última substituição em arquivos"
+
+msgid "It is installed already. SwiftPad closes for a moment and opens again."
+msgstr "Ela já está instalada. O SwiftPad fecha por um momento e abre de novo."
+
+msgid "SwiftPad downloads it, then closes for a moment and opens again."
+msgstr "O SwiftPad a baixa, depois fecha por um momento e abre de novo."
+
+msgid " Your tabs and unsaved text come back."
+msgstr " Suas abas e o texto não salvo voltam."
+
+msgid " and "
+msgstr " e "
+
+msgid "Restart to use SwiftPad {v}?"
+msgstr "Reiniciar para usar o SwiftPad {v}?"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Update to SwiftPad {v}?"
+msgstr "Atualizar para o SwiftPad {v}?"
+
+msgid "Update and restart"
+msgstr "Atualizar e reiniciar"
+
+msgid "Not now"
+msgstr "Agora não"
+
+msgid "Updating…"
+msgstr "Atualizando…"
+
+msgid "SwiftPad restarts when the new version is here"
+msgstr "O SwiftPad reinicia quando a nova versão chegar"
+
+msgid "SwiftPad {v} is installed. Click to restart"
+msgstr "O SwiftPad {v} está instalado. Clique para reiniciar"
+
+msgid "Restart to update"
+msgstr "Reiniciar para atualizar"
+
+msgid "You have version {VERSION}, which is the newest one."
+msgstr "Você tem a versão {VERSION}, que é a mais nova."
+
+msgid "Couldn't update SwiftPad"
+msgstr "Não foi possível atualizar o SwiftPad"
+
+msgid "Updates are turned off on this PC."
+msgstr "As atualizações estão desativadas neste PC."
+
+msgid "This copy was built from source, so it isn't replaced."
+msgstr "Esta cópia foi compilada a partir do código-fonte, então não é substituída."
+
+msgid "The download is damaged or isn't the file that was published."
+msgstr "O download está danificado ou não é o arquivo que foi publicado."
+
+msgid "The download has another version than GitHub says."
+msgstr "O download tem uma versão diferente da que o GitHub informa."
+
+msgid "The new files couldn't be saved. {e}"
+msgstr "Não foi possível salvar os novos arquivos. {e}"
+
+msgid "GitHub's answer doesn't describe a release."
+msgstr "A resposta do GitHub não descreve uma versão."
+
+msgid "GitHub can't be reached. Check your internet connection."
+msgstr "Não foi possível acessar o GitHub. Verifique sua conexão com a internet."
+
+msgid "The connection to GitHub isn't secure, so it was stopped."
+msgstr "A conexão com o GitHub não é segura, então foi interrompida."
+
+msgid "The download failed. {e}"
+msgstr "O download falhou. {e}"
+
+msgid "Wrong address."
+msgstr "Endereço errado."
+
+msgid "GitHub answered with error {code}. Try again later."
+msgstr "O GitHub respondeu com o erro {code}. Tente mais tarde."
+
+msgid "The download is too large."
+msgstr "O download é grande demais."
+
+msgid "The ZIP file isn't complete."
+msgstr "O arquivo ZIP não está completo."
+
+msgid "Sent {} to the printer"
+msgstr "Enviado para a impressora: {}"
+
+msgid "Printing failed"
+msgstr "A impressão falhou"
+
+msgid "Windows has no app for this file type"
+msgstr "O Windows não tem aplicativo para este tipo de arquivo"
+
+msgid "Press {k} to leave full screen"
+msgstr "Pressione {k} para sair da tela cheia"
+
+msgid ". "
+msgstr ". "
+
+msgid "."
+msgstr "."
+
+msgid ", "
+msgstr ", "
+
+msgid "{} bytes   {}"
+msgstr "{} bytes   {}"
+
+msgid "{} line"
+msgstr "{} linha"
+
+msgid "{} lines"
+msgstr "{} linhas"
+
+msgid "{} difference"
+msgstr "{} diferença"
+
+msgid "{} differences"
+msgstr "{} diferenças"
+
+msgid "{} match"
+msgstr "{} ocorrência"
+
+msgid "{} matches"
+msgstr "{} ocorrências"
+
+msgid "{} file"
+msgstr "{} arquivo"
+
+msgid "{} files"
+msgstr "{} arquivos"
+
+msgid "{} item"
+msgstr "{} item"
+
+msgid "{} items"
+msgstr "{} itens"
+
+msgid "{} replacement"
+msgstr "{} substituição"
+
+msgid "{} replacements"
+msgstr "{} substituições"
+
+msgid "{} tab"
+msgstr "{} aba"
+
+msgid "{} tabs"
+msgstr "{} abas"
+
+msgid "{} page"
+msgstr "{} página"
+
+msgid "{} pages"
+msgstr "{} páginas"
+
+msgid "{} match marked"
+msgstr "{} ocorrência marcada"
+
+msgid "{} matches marked"
+msgstr "{} ocorrências marcadas"
+
+msgid "{} couldn't be read"
+msgstr "Não foi possível ler {}"
+
+msgid "{} couldn't be opened"
+msgstr "Não foi possível abrir {}"
+
+msgid "{} on this page"
+msgstr "{} nesta página"
+
+msgid "file"
+msgstr "arquivo"
+
+msgid "All types"
+msgstr "Todos os tipos"
+
+msgid "All files"
+msgstr "Todos os arquivos"
+
+msgid "Text files"
+msgstr "Arquivos de texto"
+
+msgid "{k} returns"
+msgstr "{k} volta"
+
+msgid "Editing {} / {}"
+msgstr "Editando {} / {}"
+
+msgid "Page {} / {}"
+msgstr "Página {} / {}"
+
+msgid "No match for “{}” in the selected text"
+msgstr "Nenhuma ocorrência de “{}” no texto selecionado"
+
+msgid "No match for “{}”. Tick “Use \\n and \\t” to find line breaks and tabs"
+msgstr "Nenhuma ocorrência de “{}”. Marque “Usar \\n e \\t” para localizar quebras de linha e tabulações"
+
+msgid "…and {} more"
+msgstr "…e mais {}"
+
+msgid "Subfolders are included. You can undo this from the Search menu until you close SwiftPad."
+msgstr "As subpastas estão incluídas. Você pode desfazer isto no menu Localizar até fechar o SwiftPad."
+
+msgid "You can undo this in each tab."
+msgstr "Você pode desfazer isto em cada aba."
+
+msgid "Replace {} in {}?"
+msgstr "Substituir {} em {}?"
+
+msgid "{} is no longer there"
+msgstr "{} não está mais lá"
+
+msgid "{} are no longer there"
+msgstr "{} não estão mais lá"
+
+msgid "This doesn't come back: what you can undo"
+msgstr "Isto não volta: o que você pode desfazer"
+
+msgid "This {kind} is already tidy"
+msgstr "Este {kind} já está organizado"
+
+msgid "This {kind} is already as small as it gets"
+msgstr "Este {kind} já está no menor tamanho possível"
+
+msgid "{all} has this shortcut now, and loses it when you save."
+msgstr "{all} tem este atalho agora e o perde quando você salvar."
+
+msgid "{all} have this shortcut now, and lose it when you save."
+msgstr "{all} têm este atalho agora e o perdem quando você salvar."
+
+msgid "Version {}"
+msgstr "Versão {}"
+
+msgid "Version {}, offline"
+msgstr "Versão {}, offline"
+
+msgid "Install SwiftPad {}?"
+msgstr "Instalar o SwiftPad {}?"
+
+msgid "Your version still works. You can also get the new one from github.com/888slln/SwiftPad/releases."
+msgstr "Sua versão ainda funciona. Você também pode obter a nova em github.com/888slln/SwiftPad/releases."
+
+msgid "It's the x64 version. This SwiftPad needs the Arm64 one, or you can use the x64 SwiftPad."
+msgstr "É a versão x64. Este SwiftPad precisa da versão Arm64, ou você pode usar o SwiftPad x64."
+
+msgid "It's the Arm64 version. This SwiftPad needs the x64 one."
+msgstr "É a versão Arm64. Este SwiftPad precisa da versão x64."
+
+msgid "Same as Windows"
+msgstr "Igual ao Windows"
+
+msgid "SwiftPad language"
+msgstr "Idioma do SwiftPad"
+
+msgid "SwiftPad uses this language from the next start"
+msgstr "O SwiftPad usa este idioma a partir da próxima abertura"
+
+msgid "Make your own theme…"
+msgstr "Criar seu próprio tema…"
+
+msgid "Open themes folder"
+msgstr "Abrir pasta de temas"
+
+msgid "Couldn't make the theme"
+msgstr "Não foi possível criar o tema"
+
+msgid "Change a color and save this file to see it. The name of the file is the name of the theme."
+msgstr "Mude uma cor e salve este arquivo para ver o resultado. O nome do arquivo é o nome do tema."
+
+msgid "You can delete lines. Those colors then come from SwiftPad Dark or SwiftPad Light."
+msgstr "Você pode excluir linhas. Essas cores então vêm do SwiftPad Dark ou do SwiftPad Light."
+
+msgid "Windows (CR LF)"
+msgstr "Windows (CR LF)"
+
+msgid "Old Mac (CR)"
+msgstr "Mac antigo (CR)"
+
+msgid "Normal text file"
+msgstr "Arquivo de texto normal"
+
+msgid "Flash ActionScript file"
+msgstr "Arquivo Flash ActionScript"
+
+msgid "Ada file"
+msgstr "Arquivo Ada"
+
+msgid "Assembly language source file"
+msgstr "Código-fonte Assembly"
+
+msgid "Abstract Syntax Notation One file"
+msgstr "Arquivo ASN.1"
+
+msgid "Active Server Pages script file"
+msgstr "Script ASP"
+
+msgid "AviSynth scripts files"
+msgstr "Scripts AviSynth"
+
+msgid "BaanC file"
+msgstr "Arquivo BaanC"
+
+msgid "Unix script file"
+msgstr "Script Unix"
+
+msgid "Batch file"
+msgstr "Arquivo em lote"
+
+msgid "BlitzBasic file"
+msgstr "Arquivo BlitzBasic"
+
+msgid "C source file"
+msgstr "Código-fonte C"
+
+msgid "Categorical Abstract Machine Language"
+msgstr "Arquivo Caml"
+
+msgid "CMake file"
+msgstr "Arquivo CMake"
+
+msgid "Common Business Oriented Language"
+msgstr "Arquivo COBOL"
+
+msgid "Csound file"
+msgstr "Arquivo Csound"
+
+msgid "CoffeeScript file"
+msgstr "Arquivo CoffeeScript"
+
+msgid "Comma-separated values"
+msgstr "Valores separados por vírgula"
+
+msgid "C++ source file"
+msgstr "Código-fonte C++"
+
+msgid "C# source file"
+msgstr "Código-fonte C#"
+
+msgid "Cascade Style Sheets file"
+msgstr "Folha de estilos CSS"
+
+msgid "D programming language"
+msgstr "Linguagem D"
+
+msgid "Diff file"
+msgstr "Arquivo Diff"
+
+msgid "Erlang file"
+msgstr "Arquivo Erlang"
+
+msgid "ESCRIPT file"
+msgstr "Arquivo ESCRIPT"
+
+msgid "Forth file"
+msgstr "Arquivo Forth"
+
+msgid "Fortran free form source file"
+msgstr "Código-fonte Fortran de formato livre"
+
+msgid "Fortran fixed form source file"
+msgstr "Código-fonte Fortran de formato fixo"
+
+msgid "FreeBasic file"
+msgstr "Arquivo FreeBasic"
+
+msgid "Gui4Cli file"
+msgstr "Arquivo Gui4Cli"
+
+msgid "Hyper Text Markup Language file"
+msgstr "Arquivo HTML"
+
+msgid "MS ini file"
+msgstr "Arquivo INI"
+
+msgid "Inno Setup script"
+msgstr "Script Inno Setup"
+
+msgid "Intel HEX binary data"
+msgstr "Dados binários Intel HEX"
+
+msgid "Java source file"
+msgstr "Código-fonte Java"
+
+msgid "JavaScript file"
+msgstr "Arquivo JavaScript"
+
+msgid "JSON file"
+msgstr "Arquivo JSON"
+
+msgid "JavaServer Pages script file"
+msgstr "Script JSP"
+
+msgid "KiXtart file"
+msgstr "Arquivo KiXtart"
+
+msgid "Kotlin file"
+msgstr "Arquivo Kotlin"
+
+msgid "List Processing language file"
+msgstr "Arquivo Lisp"
+
+msgid "LaTeX file"
+msgstr "Arquivo LaTeX"
+
+msgid "Lua source file"
+msgstr "Código-fonte Lua"
+
+msgid "MATrix LABoratory"
+msgstr "Arquivo MATLAB"
+
+msgid "MMIXAL file"
+msgstr "Arquivo MMIXAL"
+
+msgid "Extended crontab file"
+msgstr "Arquivo crontab estendido"
+
+msgid "MSDOS Style/ASCII Art"
+msgstr "Arte ASCII/estilo MS-DOS"
+
+msgid "Nullsoft Scriptable Install System script file"
+msgstr "Script NSIS"
+
+msgid "OScript source file"
+msgstr "Código-fonte OScript"
+
+msgid "Objective-C source file"
+msgstr "Código-fonte Objective-C"
+
+msgid "Pascal source file"
+msgstr "Código-fonte Pascal"
+
+msgid "Perl source file"
+msgstr "Código-fonte Perl"
+
+msgid "PHP Hypertext Preprocessor file"
+msgstr "Arquivo PHP"
+
+msgid "PostScript file"
+msgstr "Arquivo PostScript"
+
+msgid "Properties file"
+msgstr "Arquivo de propriedades"
+
+msgid "PureBasic file"
+msgstr "Arquivo PureBasic"
+
+msgid "Python file"
+msgstr "Arquivo Python"
+
+msgid "R programming language"
+msgstr "Linguagem R"
+
+msgid "REBOL file"
+msgstr "Arquivo REBOL"
+
+msgid "Registry file"
+msgstr "Arquivo de registro"
+
+msgid "Windows Resource file"
+msgstr "Arquivo de recursos do Windows"
+
+msgid "Ruby file"
+msgstr "Arquivo Ruby"
+
+msgid "Rust file"
+msgstr "Arquivo Rust"
+
+msgid "Scheme file"
+msgstr "Arquivo Scheme"
+
+msgid "Smalltalk file"
+msgstr "Arquivo Smalltalk"
+
+msgid "Spice file"
+msgstr "Arquivo Spice"
+
+msgid "Structured Query Language file"
+msgstr "Arquivo SQL"
+
+msgid "Motorola S-Record binary data"
+msgstr "Dados binários Motorola S-Record"
+
+msgid "Swift file"
+msgstr "Arquivo Swift"
+
+msgid "Tool Command Language file"
+msgstr "Arquivo Tcl"
+
+msgid "Tektronix extended HEX binary data"
+msgstr "Dados binários Tektronix HEX estendido"
+
+msgid "TeX file"
+msgstr "Arquivo TeX"
+
+msgid "Visual Basic file"
+msgstr "Arquivo Visual Basic"
+
+msgid "txt2tags file"
+msgstr "Arquivo txt2tags"
+
+msgid "Verilog file"
+msgstr "Arquivo Verilog"
+
+msgid "VHSIC Hardware Description Language file"
+msgstr "Arquivo VHDL"
+
+msgid "Visual Prolog file"
+msgstr "Arquivo Visual Prolog"
+
+msgid "eXtensible Markup Language file"
+msgstr "Arquivo XML"
+
+msgid "YAML Ain't Markup Language"
+msgstr "Arquivo YAML"
+
+msgid "Go source file"
+msgstr "Código-fonte Go"
+
+msgid "Hollywood script"
+msgstr "Script Hollywood"
+
+msgid "JSON5 file"
+msgstr "Arquivo JSON5"
+
+msgid "Microsoft Transact-SQL (SQL Server) file"
+msgstr "Arquivo Microsoft Transact-SQL (SQL Server)"
+
+msgid "Nim file"
+msgstr "Arquivo Nim"
+
+msgid "GDScript file"
+msgstr "Arquivo GDScript"
+
+msgid "Raku source file"
+msgstr "Código-fonte Raku"
+
+msgid "SAS file"
+msgstr "Arquivo SAS"
+
+msgid "Tom's Obvious Minimal Language file"
+msgstr "Arquivo TOML"
+
+msgid "TypeScript file"
+msgstr "Arquivo TypeScript"

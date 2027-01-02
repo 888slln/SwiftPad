@@ -669,10 +669,10 @@ impl App {
         let Some(c) = &self.compare else { return };
         let n = c.diff.spots.len();
         let count = match here {
-            _ if c.ends => "Only line endings differ".into(),
-            _ if n == 0 => "No differences".into(),
-            Some(i) => format!("{} of {}", group(i + 1), group(n)),
-            None => plural(n, "difference"),
+            _ if c.ends => locale::text("Only line endings differ"),
+            _ if n == 0 => locale::text("No differences"),
+            Some(i) => locale::fill("{} of {}", &[&group(i + 1), &group(n)]),
+            None => locale::text(&plural(n, "difference")),
         };
         let names = c.h.map(|h| {
             self.doc(h).map_or_else(Default::default, |d| {
@@ -804,7 +804,7 @@ impl App {
             return;
         }
         let h = saved.h;
-        saved.title = Some(format!("{name} (saved)"));
+        saved.title = Some(locale::fill("{name} (saved)", &[&name]));
         saved.picked = true;
         saved.set_lang(lang);
         saved.set_data(data);

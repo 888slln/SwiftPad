@@ -43,7 +43,7 @@ const BACK: usize = 21;
 const MARK: usize = 331;
 const COUNT_ALL: usize = 333;
 /// The first command for an earlier text, and how many there are for each field.
-const PICK: usize = 160;
+pub const PICK: usize = 160;
 const KEPT: usize = 15;
 
 pub const TIMER: usize = 8;
@@ -142,7 +142,7 @@ fn searches(mode: usize) -> bool {
     matches!(mode, FIND | REPLACE | FILES)
 }
 fn label(mode: usize, id: usize) -> &'static str {
-    match id {
+    locale::word(match id {
         FIND => "Find",
         REPLACE => "Replace",
         FILES => "In files",
@@ -170,7 +170,7 @@ fn label(mode: usize, id: usize) -> &'static str {
         DOT => "Dot matches line ends",
         ZEROS => "Leading zeros",
         _ => "",
-    }
+    })
 }
 fn option(id: usize) -> bool {
     matches!(
@@ -251,7 +251,7 @@ fn redraw() {
 }
 /// Show a message in the popup, or in the status bar when it's closed.
 pub fn say(s: impl Into<String>) {
-    let s = s.into();
+    let s = locale::text(&s.into());
     let open = LOOK.with(|l| {
         let mut l = l.borrow_mut();
         l.say.clone_from(&s);
@@ -407,7 +407,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, l: isize) -> isize {
             let id = HOT.get();
             let r = LOOK.with(|v| v.borrow().buttons.iter().find(|b| b.0 == id).map(|b| b.1));
             if let (Some(r), 0) = (r, PRESS.get()) {
-                chrome::show_tip(h, hint(id), r)
+                chrome::show_tip(h, &locale::text(hint(id)), r)
             }
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
@@ -726,12 +726,6 @@ impl App {
             FILES => &[[CASE, REGEX], [WORD, ESCAPES], [CAPITALS, 0]],
             _ => &[],
         };
-        let wide = px(match mode {
-            FIND | REPLACE | FILES => 440,
-            COLUMN => 380,
-            _ => 320,
-        });
-        let (pad, start) = (px(PAD), px(PAD + 60));
         let area = |x, y, width, height| RECT {
             left: x,
             top: y,
@@ -740,7 +734,33 @@ impl App {
         };
         let (font, strong) = UI.with(|u| (u.borrow().font, u.borrow().skin.strong));
         let dc = GetDC(null_mut());
+        let title = locale::word(title);
         let long = |id| px(30).max(chrome::extent(dc, font, label(mode, id)) + px(24));
+        // Some languages need more room than English does.
+        let pad = px(PAD);
+        let name = |i: usize| chrome::extent(dc, font, locale::word(fields[i].1)) + px(8);
+        let first = (0..fields.len()).filter(|&i| fields[i].0 < 3).map(name);
+        let start = pad + first.fold(px(60), i32::max);
+        let step = if mode == COLUMN {
+            (name(2) + px(8)).max(px(38))
+        } else {
+            0
+        };
+        let both = left.iter().chain(right);
+        let row: i32 = both.map(|&id| long(id) + px(6)).sum();
+        let mut wide = (row + pad * 2).max(px(match mode {
+            FIND | REPLACE | FILES => 440,
+            COLUMN => 380,
+            _ => 320,
+        }));
+        if mode == COLUMN {
+            let zeros = chrome::extent(dc, font, label(mode, ZEROS)) + px(26);
+            wide = wide.max(start + px(70 * 2 + 14) + step + zeros + pad);
+        }
+        for id in options.iter().flatten().filter(|&&id| id != 0) {
+            let half = chrome::extent(dc, font, label(mode, *id)) + px(26);
+            wide = wide.max(start + pad + half * 2);
+        }
         let (mut boxes, mut labels, mut buttons) = (vec![], vec![], vec![]);
         let mut x = px(6);
         if searches(mode) {
@@ -767,10 +787,14 @@ impl App {
             let mut spot = area(start, y, end - start, high);
             let mut from = pad;
             if i > 1 {
-                spot = area(start + px(108) * (i as i32 - 2), y, px(70), high);
-                from = if i == 2 { pad } else { spot.left - px(30) };
+                spot = area(start + (px(70) + step) * (i as i32 - 2), y, px(70), high);
+                from = if i == 2 {
+                    pad
+                } else {
+                    spot.left - step + px(8)
+                };
             }
-            labels.push((area(from, y, spot.left - from, high), name));
+            labels.push((area(from, y, spot.left - from, high), locale::word(name)));
             let mut inner = spot.right - spot.left - px(12);
             if i < 2 && searches(mode) {
                 let r = area(spot.right - px(23), y + px(2), px(21), high - px(4));
@@ -887,7 +911,7 @@ impl App {
         self.layout_prompt();
         say(match (id, &self.root) {
             (COLUMN, _) => "Select lines first, or it goes from the caret down".into(),
-            (FILES, Some(root)) => format!("In {}", root.display()),
+            (FILES, Some(root)) => locale::fill("In {}", &[&root.display().to_string()]),
             _ => String::new(),
         });
         ShowWindow(window(), SW_SHOW);
@@ -1087,16 +1111,17 @@ impl App {
         }
     }
     fn nothing(&self, query: &Query) -> String {
-        let mut s = format!("No match for \u{201c}{}\u{201d}", short(&query.find));
-        if self.prompt.has(SCOPE) {
-            s += " in the selected text"
+        let form = if self.prompt.has(SCOPE) {
+            "No match for \u{201c}{}\u{201d} in the selected text"
         } else if !query.regex
             && !query.escapes
             && ["\\n", "\\t"].iter().any(|v| query.find.contains(v))
         {
-            s += ". Tick \u{201c}Use \\n and \\t\u{201d} to find line breaks and tabs"
-        }
-        s
+            "No match for \u{201c}{}\u{201d}. Tick \u{201c}Use \\n and \\t\u{201d} to find line breaks and tabs"
+        } else {
+            "No match for \u{201c}{}\u{201d}"
+        };
+        locale::fill(form, &[&short(&query.find)])
     }
     /// Say what this match turns into, when that isn't simply the typed text.
     unsafe fn preview(&self, q: &Finder, with: &Template) {
@@ -1107,10 +1132,9 @@ impl App {
         }
         if let Some(new) = d.new_text(q, with, (a, b)) {
             let old = String::from_utf8_lossy(&d.slice(a, b)).into_owned();
-            say(format!(
+            say(locale::fill(
                 "\u{201c}{}\u{201d} becomes \u{201c}{}\u{201d}",
-                short(&old),
-                short(&new)
+                &[&short(&old), &short(&new)],
             ))
         }
     }
@@ -1632,7 +1656,7 @@ impl App {
         let count = &self.prompt.count;
         if count.finder.is_none() {
             let wrong = !count.query.find.is_empty();
-            return self.say_count(if wrong { "Not valid" } else { "" }.into(), wrong);
+            return self.say_count(locale::text(if wrong { "Not valid" } else { "" }), wrong);
         }
         if !count.done {
             return;
@@ -1644,9 +1668,11 @@ impl App {
         let total = group(count.total);
         let at = count.starts.binary_search(&(a as u32));
         let text = match at {
-            _ if count.total == 0 => "No results".into(),
-            Ok(i) if self.prompt.hit == Some((a, b)) => format!("{} of {total}", group(i + 1)),
-            _ => format!("{total} found"),
+            _ if count.total == 0 => locale::text("No results"),
+            Ok(i) if self.prompt.hit == Some((a, b)) => {
+                locale::fill("{} of {}", &[&group(i + 1), &total])
+            }
+            _ => locale::fill("{total} found", &[&total]),
         };
         self.say_count(text, count.total == 0)
     }

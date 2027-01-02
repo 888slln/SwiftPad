@@ -1,0 +1,2587 @@
+# The texts of SwiftPad in Simplified Chinese. How this works is in docs/translating.md.
+# Translated by Joe-rq.
+msgid ""
+msgstr ""
+"Language: zh-CN\n"
+"X-Name: 简体中文\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "File"
+msgstr "文件"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "View"
+msgstr "视图"
+
+msgid "Encoding"
+msgstr "编码"
+
+msgid "Language"
+msgstr "语言"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Macro"
+msgstr "宏"
+
+msgid "Plugins"
+msgstr "插件"
+
+msgid "Themes"
+msgstr "主题"
+
+msgid "Help"
+msgstr "帮助"
+
+msgid "Menu"
+msgstr "菜单"
+
+msgid "All open tabs"
+msgstr "所有已打开的标签页"
+
+msgid "New"
+msgstr "新建"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save all"
+msgstr "全部保存"
+
+msgid "Folder panel"
+msgstr "文件夹面板"
+
+msgid "Close folder panel"
+msgstr "关闭文件夹面板"
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Redo"
+msgstr "重做"
+
+msgid "Cut"
+msgstr "剪切"
+
+msgid "Copy"
+msgstr "复制"
+
+msgid "Paste"
+msgstr "粘贴"
+
+msgid "Find"
+msgstr "查找"
+
+msgid "Replace"
+msgstr "替换"
+
+msgid "Word wrap"
+msgstr "自动换行"
+
+msgid "Show whitespace"
+msgstr "显示空白字符"
+
+msgid "Indent guides"
+msgstr "缩进参考线"
+
+msgid "CSV columns"
+msgstr "CSV 列"
+
+msgid "Formatted Markdown"
+msgstr "Markdown 预览"
+
+msgid "Document map"
+msgstr "文档缩略图"
+
+msgid "Function list"
+msgstr "函数列表"
+
+msgid "Close function list"
+msgstr "关闭函数列表"
+
+msgid "Split view"
+msgstr "分屏"
+
+msgid "Stop comparing"
+msgstr "停止比较"
+
+msgid "Next difference"
+msgstr "下一处差异"
+
+msgid "Previous difference"
+msgstr "上一处差异"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Zoom out"
+msgstr "缩小"
+
+msgid "Stop recording"
+msgstr "停止录制"
+
+msgid "Record macro"
+msgstr "录制宏"
+
+msgid "Play macro"
+msgstr "播放宏"
+
+msgid "Light theme"
+msgstr "浅色主题"
+
+msgid "Dark theme"
+msgstr "深色主题"
+
+msgid "Open folder"
+msgstr "打开文件夹"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Find in files"
+msgstr "在文件中查找"
+
+msgid "Filter files"
+msgstr "筛选文件"
+
+msgid "Show this folder"
+msgstr "显示此文件夹"
+
+msgid "Previous page"
+msgstr "上一页"
+
+msgid "Next page"
+msgstr "下一页"
+
+msgid "Jump to page"
+msgstr "转到页"
+
+msgid "Go to line"
+msgstr "转到行"
+
+msgid "Reset zoom"
+msgstr "重置缩放"
+
+msgid "Insert or overwrite"
+msgstr "插入/改写"
+
+msgid "Line endings"
+msgstr "换行符"
+
+msgid "Large file options"
+msgstr "大文件选项"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Large file"
+msgstr "大文件"
+
+msgid "Functions"
+msgstr "函数"
+
+msgid "● Recording"
+msgstr "● 录制中"
+
+msgid "Open file"
+msgstr "打开文件"
+
+msgid "Start typing, or drop files here"
+msgstr "开始输入，或将文件拖放到此处"
+
+msgid "Recent"
+msgstr "最近"
+
+msgid "This document is read-only"
+msgstr "此文档为只读"
+
+msgid "Start and step must be whole numbers"
+msgstr "起始值和步长必须是整数"
+
+msgid "These numbers are too large"
+msgstr "这些数字太大"
+
+msgid "Type the text to insert first"
+msgstr "请先输入要插入的文本"
+
+msgid "This only works with valid UTF-8 text"
+msgstr "此操作仅适用于有效的 UTF-8 文本"
+
+msgid "Changed {}"
+msgstr "已更改 {}"
+
+msgid "Files over 64 MiB can't be compared"
+msgstr "超过 64 MiB 的文件无法比较"
+
+msgid "Only the line endings differ"
+msgstr "仅换行符不同"
+
+msgid "There are no differences"
+msgstr "没有差异"
+
+msgid "Back at the first difference"
+msgstr "已回到第一处差异"
+
+msgid "On to the last difference"
+msgstr "已到最后一处差异"
+
+msgid "Only line endings differ"
+msgstr "仅换行符不同"
+
+msgid "No differences"
+msgstr "无差异"
+
+msgid "{} of {}"
+msgstr "第 {} 处，共 {} 处"
+
+msgid "That's the same file"
+msgstr "这是同一个文件"
+
+msgid "Open a file first, then compare it with another one"
+msgstr "请先打开一个文件，再与另一个文件比较"
+
+msgid "Choose a file…"
+msgstr "选择文件…"
+
+msgid "{name} (saved)"
+msgstr "{name}（已保存）"
+
+msgid "Left"
+msgstr "左侧"
+
+msgid "Right"
+msgstr "右侧"
+
+msgid "Top"
+msgstr "顶部"
+
+msgid "Bottom"
+msgstr "底部"
+
+msgid "Own window"
+msgstr "独立窗口"
+
+msgid "No bookmarked lines"
+msgstr "没有书签行"
+
+msgid "Copied {} bookmarked lines"
+msgstr "已复制 {} 行书签"
+
+msgid "Removed {} bookmarked lines"
+msgstr "已删除 {} 行书签"
+
+msgid "Copied  {s}"
+msgstr "已复制  {s}"
+
+msgid "The caret is not next to a matching bracket"
+msgstr "光标不在匹配的括号旁边"
+
+msgid "{} has no block comments"
+msgstr "{} 没有块注释"
+
+msgid "Lines"
+msgstr "行"
+
+msgid "Words"
+msgstr "词数"
+
+msgid "Characters"
+msgstr "字符数"
+
+msgid "Bytes"
+msgstr "字节数"
+
+msgid "Selected words"
+msgstr "选中的词数"
+
+msgid "Selected characters"
+msgstr "选中的字符数"
+
+msgid "Copied {name} of {what}:  {s}"
+msgstr "已复制 {name}（{what}）：  {s}"
+
+msgid "selection"
+msgstr "选区"
+
+msgid "text"
+msgstr "文本"
+
+msgid "{name} is unavailable"
+msgstr "{name} 不可用"
+
+msgid "There's no macro yet"
+msgstr "尚未录制宏"
+
+msgid "No saved session yet"
+msgstr "尚未保存会话"
+
+msgid "Session saved. Unsaved text is not included"
+msgstr "会话已保存（不包含未保存的文本）"
+
+msgid "Couldn't save the session"
+msgstr "无法保存会话"
+
+msgid "Start recording in the Macro menu and make some edits."
+msgstr "在「宏」菜单中开始录制，然后进行一些编辑。"
+
+msgid "Press {k}, make some edits, then press it again to stop."
+msgstr "按 {k} 开始录制，进行一些编辑，再按一次即可停止。"
+
+msgid "{} in {}"
+msgstr "在 {1} 中找到 {0}"
+
+msgid "No matches in this folder"
+msgstr "此文件夹中没有匹配项"
+
+msgid "Searching…"
+msgstr "正在搜索…"
+
+msgid "Searching…   {k} cancels"
+msgstr "正在搜索…   {k} 取消"
+
+msgid "It looks for a new version on GitHub once a day."
+msgstr "它每天在 GitHub 上检查一次新版本。"
+
+msgid "This is the offline version. It never looks for updates."
+msgstr "这是离线版本，从不检查更新。"
+
+msgid "Text and code editor"
+msgstr "文本与代码编辑器"
+
+msgid "This copy wasn't installed"
+msgstr "此副本不是通过安装程序安装的"
+
+msgid "It came from the ZIP file. To remove it, close SwiftPad and delete its folder."
+msgstr "它来自 ZIP 压缩包。要移除它，请关闭 SwiftPad 并删除其文件夹。"
+
+msgid "This removes the program, its Start menu entry and its place in Open with. Your files, settings and remembered tabs stay."
+msgstr "这将移除程序、开始菜单项以及「打开方式」中的关联。你的文件、设置和记住的标签页都会保留。"
+
+msgid "Remove SwiftPad?"
+msgstr "移除 SwiftPad？"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Keep"
+msgstr "保留"
+
+msgid "Try again"
+msgstr "重试"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "SwiftPad is still open"
+msgstr "SwiftPad 仍在运行"
+
+msgid "Close its windows, then try again. Your tabs are remembered."
+msgstr "请关闭其窗口后重试。你的标签页已被记住。"
+
+msgid "Settings and remembered tabs are still in {}. Delete that folder if you don't need them."
+msgstr "设置和记住的标签页仍保存在 {} 中。如果不需要，请删除该文件夹。"
+
+msgid "SwiftPad was removed"
+msgstr "SwiftPad 已移除"
+
+msgid "Couldn't remove SwiftPad"
+msgstr "无法移除 SwiftPad"
+
+msgid "Couldn't install SwiftPad"
+msgstr "无法安装 SwiftPad"
+
+msgid "Update"
+msgstr "更新"
+
+msgid "Install"
+msgstr "安装"
+
+msgid "Your settings and open tabs stay as they are."
+msgstr "你的设置和已打开的标签页保持不变。"
+
+msgid "It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files."
+msgstr "它将安装到你的用户文件夹中，无需管理员权限。你可以在开始菜单和文本文件的「打开方式」中找到它。"
+
+msgid "SwiftPad is up to date"
+msgstr "SwiftPad 已是最新版本"
+
+msgid "SwiftPad is installed"
+msgstr "SwiftPad 已安装"
+
+msgid "An older version is still open. Close it and open SwiftPad again to use the new one. Your tabs are remembered."
+msgstr "较旧的版本仍在运行。请关闭它并重新打开 SwiftPad 以使用新版本。你的标签页已被记住。"
+
+msgid "To open text files with a double-click, make SwiftPad the default app for them in Windows Settings."
+msgstr "要双击打开文本文件，请在 Windows 设置中将 SwiftPad 设为它们的默认应用。"
+
+msgid "Open SwiftPad"
+msgstr "打开 SwiftPad"
+
+msgid "Default apps"
+msgstr "默认应用"
+
+msgid "8-bit / binary"
+msgstr "8 位/二进制"
+
+msgid "Files over 2 GB can only be opened one page at a time."
+msgstr "超过 2 GB 的文件只能逐页打开。"
+
+msgid "The file changed while it was being read. Try again."
+msgstr "读取过程中文件发生了变化，请重试。"
+
+msgid "The file ends in the middle of a UTF-16 character."
+msgstr "文件在一个 UTF-16 字符中间结束。"
+
+msgid "This isn't valid UTF-16 text."
+msgstr "这不是有效的 UTF-16 文本。"
+
+msgid "This is a symbolic link. Open the original file, or use Save as."
+msgstr "这是一个符号链接。请打开原文件，或使用「另存为」。"
+
+msgid "ANSI can't store some of the characters in this file. Choose Encoding > UTF-8, then save again."
+msgstr "ANSI 无法保存此文件中的部分字符。请选择「编码」>「UTF-8」后重新保存。"
+
+msgid "Another program changed this file, so SwiftPad didn't save over it."
+msgstr "其他程序修改了此文件，因此 SwiftPad 没有覆盖它。"
+
+msgid "Word left"
+msgstr "向左移动一个词"
+
+msgid "Select word left"
+msgstr "向左选中一个词"
+
+msgid "Word right"
+msgstr "向右移动一个词"
+
+msgid "Select word right"
+msgstr "向右选中一个词"
+
+msgid "Part of a word left"
+msgstr "向左移动词内一部分"
+
+msgid "Select part of a word left"
+msgstr "向左选中词内一部分"
+
+msgid "Part of a word right"
+msgstr "向右移动词内一部分"
+
+msgid "Select part of a word right"
+msgstr "向右选中词内一部分"
+
+msgid "Paragraph up"
+msgstr "向上移动一段"
+
+msgid "Select paragraph up"
+msgstr "向上选中一段"
+
+msgid "Paragraph down"
+msgstr "向下移动一段"
+
+msgid "Select paragraph down"
+msgstr "向下选中一段"
+
+msgid "Start of the file"
+msgstr "文件开头"
+
+msgid "Select to the start of the file"
+msgstr "选中到文件开头"
+
+msgid "End of the file"
+msgstr "文件末尾"
+
+msgid "Select to the end of the file"
+msgstr "选中到文件末尾"
+
+msgid "Scroll up"
+msgstr "向上滚动"
+
+msgid "Scroll down"
+msgstr "向下滚动"
+
+msgid "Scroll the caret to the middle"
+msgstr "将光标滚动到中间"
+
+msgid "Delete word left"
+msgstr "删除左侧一个词"
+
+msgid "Delete word right"
+msgstr "删除右侧一个词"
+
+msgid "Delete to the start of the line"
+msgstr "删除到行首"
+
+msgid "Delete to the end of the line"
+msgstr "删除到行尾"
+
+msgid "Cut line"
+msgstr "剪切行"
+
+msgid "Copy line"
+msgstr "复制行"
+
+msgid "Swap with the line above"
+msgstr "与上一行交换"
+
+msgid "Select column up"
+msgstr "向上选中一列"
+
+msgid "Select column down"
+msgstr "向下选中一列"
+
+msgid "Select column left"
+msgstr "向左选中一列"
+
+msgid "Select column right"
+msgstr "向右选中一列"
+
+msgid "Start of the text on the line"
+msgstr "行内文本开头"
+
+msgid "Select to the start of the text"
+msgstr "选中到行内文本开头"
+
+msgid "End of the line"
+msgstr "行尾"
+
+msgid "Select to the end of the line"
+msgstr "选中到行尾"
+
+msgid "Bold in formatted Markdown"
+msgstr "Markdown 预览中加粗"
+
+msgid "Italic in formatted Markdown"
+msgstr "Markdown 预览中斜体"
+
+msgid "This key can't be used"
+msgstr "此按键不可用作快捷键"
+
+msgid "You need this key for typing. Add Ctrl or Alt."
+msgstr "输入需要这个按键，请加上 Ctrl 或 Alt。"
+
+msgid "Caret"
+msgstr "光标"
+
+msgid "Plain text"
+msgstr "纯文本"
+
+msgid "Batch"
+msgstr "批处理"
+
+msgid "Diff"
+msgstr "差异"
+
+msgid "There isn't enough memory to load the whole file."
+msgstr "内存不足，无法加载整个文件。"
+
+msgid "Only part of the file could be read."
+msgstr "只能读取文件的一部分。"
+
+msgid "SwiftPad couldn't read the text in this tab."
+msgstr "SwiftPad 无法读取此标签页中的文本。"
+
+msgid "Edit this page"
+msgstr "编辑此页"
+
+msgid "Load whole file"
+msgstr "加载整个文件"
+
+msgid "Jump to page…"
+msgstr "转到页…"
+
+msgid "First page"
+msgstr "第一页"
+
+msgid "Last page"
+msgstr "最后一页"
+
+msgid "UPPERCASE"
+msgstr "大写"
+
+msgid "lowercase"
+msgstr "小写"
+
+msgid "Title Case"
+msgstr "首字母大写"
+
+msgid "Invert case"
+msgstr "反转大小写"
+
+msgid "Duplicate line or selection"
+msgstr "复制行或选区"
+
+msgid "Delete line"
+msgstr "删除行"
+
+msgid "Move up"
+msgstr "上移"
+
+msgid "Move down"
+msgstr "下移"
+
+msgid "Join lines"
+msgstr "合并行"
+
+msgid "Sort ascending"
+msgstr "升序排序"
+
+msgid "Sort descending"
+msgstr "降序排序"
+
+msgid "Sort by number"
+msgstr "按数字排序"
+
+msgid "Reverse order"
+msgstr "反转顺序"
+
+msgid "Remove duplicate lines"
+msgstr "删除重复行"
+
+msgid "Remove blank lines"
+msgstr "删除空行"
+
+msgid "Trim trailing space"
+msgstr "删除行尾空格"
+
+msgid "Trim leading space"
+msgstr "删除行首空格"
+
+msgid "Tabs to spaces"
+msgstr "制表符转空格"
+
+msgid "Leading spaces to tabs"
+msgstr "行首空格转制表符"
+
+msgid "Toggle line comment"
+msgstr "切换行注释"
+
+msgid "Toggle block comment"
+msgstr "切换块注释"
+
+msgid "Full path"
+msgstr "完整路径"
+
+msgid "File name"
+msgstr "文件名"
+
+msgid "Folder path"
+msgstr "文件夹路径"
+
+msgid "Toggle bookmark"
+msgstr "切换书签"
+
+msgid "Next bookmark"
+msgstr "下一个书签"
+
+msgid "Previous bookmark"
+msgstr "上一个书签"
+
+msgid "Clear all bookmarks"
+msgstr "清除所有书签"
+
+msgid "Copy bookmarked lines"
+msgstr "复制书签行"
+
+msgid "Remove bookmarked lines"
+msgstr "删除书签行"
+
+msgid "Switch between light and dark"
+msgstr "切换浅色/深色主题"
+
+msgid "Open new window"
+msgstr "新建窗口"
+
+msgid "Open…"
+msgstr "打开…"
+
+msgid "Open folder…"
+msgstr "打开文件夹…"
+
+msgid "Recent files"
+msgstr "最近打开的文件"
+
+msgid "Reopen closed tab"
+msgstr "重新打开关闭的标签页"
+
+msgid "Save as…"
+msgstr "另存为…"
+
+msgid "Save a copy as…"
+msgstr "另存副本为…"
+
+msgid "Reload from disk"
+msgstr "从磁盘重新加载"
+
+msgid "Show in File Explorer"
+msgstr "在文件资源管理器中显示"
+
+msgid "Open in default app"
+msgstr "用默认应用打开"
+
+msgid "Open PowerShell here"
+msgstr "在此处打开 PowerShell"
+
+msgid "Save session"
+msgstr "保存会话"
+
+msgid "Restore session"
+msgstr "恢复会话"
+
+msgid "Open tabs from Notepad++"
+msgstr "导入 Notepad++ 的标签页"
+
+msgid "Print…"
+msgstr "打印…"
+
+msgid "Close all"
+msgstr "全部关闭"
+
+msgid "Close all but this"
+msgstr "关闭其他标签页"
+
+msgid "Exit"
+msgstr "退出"
+
+msgid "Select all"
+msgstr "全选"
+
+msgid "Select next occurrence"
+msgstr "选择下一个匹配项"
+
+msgid "Column editor…"
+msgstr "列编辑…"
+
+msgid "Convert case"
+msgstr "转换大小写"
+
+msgid "Comment"
+msgstr "注释"
+
+msgid "Blank space"
+msgstr "空白"
+
+msgid "Complete word"
+msgstr "补全单词"
+
+msgid "Insert date and time"
+msgstr "插入日期和时间"
+
+msgid "Copy to clipboard"
+msgstr "复制到剪贴板"
+
+msgid "Read-only"
+msgstr "只读"
+
+msgid "Find…"
+msgstr "查找…"
+
+msgid "Replace…"
+msgstr "替换…"
+
+msgid "Find in files…"
+msgstr "在文件中查找…"
+
+msgid "Replace in files…"
+msgstr "在文件中替换…"
+
+msgid "Undo replace in files…"
+msgstr "撤销在文件中的替换…"
+
+msgid "Find next"
+msgstr "查找下一个"
+
+msgid "Find previous"
+msgstr "查找上一个"
+
+msgid "Find selected word"
+msgstr "查找选中的词"
+
+msgid "Find selected word backwards"
+msgstr "向上查找选中的词"
+
+msgid "Count matches"
+msgstr "统计匹配数"
+
+msgid "Mark all matches"
+msgstr "标记所有匹配项"
+
+msgid "Clear marks"
+msgstr "清除标记"
+
+msgid "Go to line…"
+msgstr "转到行…"
+
+msgid "Go to matching bracket"
+msgstr "转到匹配的括号"
+
+msgid "Select to matching bracket"
+msgstr "选中到匹配的括号"
+
+msgid "Bookmarks"
+msgstr "书签"
+
+msgid "Filter files by name…"
+msgstr "按名称筛选文件…"
+
+msgid "Refresh folder"
+msgstr "刷新文件夹"
+
+msgid "Show line endings"
+msgstr "显示换行符"
+
+msgid "Show indent guides"
+msgstr "显示缩进参考线"
+
+msgid "Show line numbers"
+msgstr "显示行号"
+
+msgid "Show CSV columns"
+msgstr "显示 CSV 列"
+
+msgid "Show formatted Markdown"
+msgstr "显示 Markdown 预览"
+
+msgid "Fold all"
+msgstr "全部折叠"
+
+msgid "Unfold all"
+msgstr "全部展开"
+
+msgid "Zoom"
+msgstr "缩放"
+
+msgid "Next tab"
+msgstr "下一个标签页"
+
+msgid "Previous tab"
+msgstr "上一个标签页"
+
+msgid "Follow file changes"
+msgstr "跟随文件变化"
+
+msgid "Always on top"
+msgstr "窗口置顶"
+
+msgid "Full screen"
+msgstr "全屏"
+
+msgid "UTF-8 with BOM"
+msgstr "UTF-8（带 BOM）"
+
+msgid "UTF-16 BE with BOM"
+msgstr "UTF-16 BE（带 BOM）"
+
+msgid "UTF-16 LE with BOM"
+msgstr "UTF-16 LE（带 BOM）"
+
+msgid "Editor font…"
+msgstr "编辑器字体…"
+
+msgid "Larger text"
+msgstr "增大字号"
+
+msgid "Smaller text"
+msgstr "减小字号"
+
+msgid "Tab width"
+msgstr "制表符宽度"
+
+msgid "Insert spaces for tabs"
+msgstr "用空格代替制表符"
+
+msgid "Auto-indent"
+msgstr "自动缩进"
+
+msgid "Suggest words while typing"
+msgstr "输入时提示单词"
+
+msgid "Close brackets and quotes"
+msgstr "自动闭合括号和引号"
+
+msgid "Remember tabs and unsaved text"
+msgstr "记住标签页和未保存的文本"
+
+msgid "Get ready when Windows starts"
+msgstr "随 Windows 启动"
+
+msgid "Look for updates"
+msgstr "检查更新"
+
+msgid "Text files in Windows…"
+msgstr "Windows 中的文本文件…"
+
+msgid "Compare two files…"
+msgstr "比较两个文件…"
+
+msgid "Compare with the saved version"
+msgstr "与已保存的版本比较"
+
+msgid "Ignore spaces when comparing"
+msgstr "比较时忽略空格"
+
+msgid "Tidy JSON or XML"
+msgstr "整理 JSON 或 XML"
+
+msgid "Minify JSON or XML"
+msgstr "压缩 JSON 或 XML"
+
+msgid "Check JSON or XML"
+msgstr "检查 JSON 或 XML"
+
+msgid "Document summary"
+msgstr "文档摘要"
+
+msgid "Copy MD5"
+msgstr "复制 MD5"
+
+msgid "Copy SHA-1"
+msgstr "复制 SHA-1"
+
+msgid "Copy SHA-256"
+msgstr "复制 SHA-256"
+
+msgid "Copy SHA-512"
+msgstr "复制 SHA-512"
+
+msgid "Start or stop recording"
+msgstr "开始/停止录制"
+
+msgid "Play once"
+msgstr "播放一次"
+
+msgid "Play ten times"
+msgstr "播放十次"
+
+msgid "Add plugin…"
+msgstr "添加插件…"
+
+msgid "Open plugins folder"
+msgstr "打开插件文件夹"
+
+msgid "Check for updates…"
+msgstr "检查更新…"
+
+msgid "About SwiftPad"
+msgstr "关于 SwiftPad"
+
+msgid "You have unsaved text."
+msgstr "有未保存的文本。"
+
+msgid "Part of the file didn't load"
+msgstr "文件未完全加载"
+
+msgid "Saving is turned off so the original stays intact."
+msgstr "已禁用保存，以保持原文件不变。"
+
+msgid "Page"
+msgstr "页"
+
+msgid "Ln {}   Col {}"
+msgstr "行 {}   列 {}"
+
+msgid "   Sel {} | {}"
+msgstr "   选区 {} | {}"
+
+msgid "OVR"
+msgstr "改写"
+
+msgid "INS"
+msgstr "插入"
+
+msgid "Not saved yet"
+msgstr "尚未保存"
+
+msgid "Reload from disk?"
+msgstr "从磁盘重新加载？"
+
+msgid "You'll lose your unsaved changes."
+msgstr "未保存的更改将会丢失。"
+
+msgid "Reload"
+msgstr "重新加载"
+
+msgid "Files over 8 MiB are shown without syntax colours"
+msgstr "超过 8 MiB 的文件不显示语法高亮"
+
+msgid "Reload it to see the new version."
+msgstr "重新加载即可查看新版本。"
+
+msgid " You'll lose your unsaved changes."
+msgstr " 未保存的更改将会丢失。"
+
+msgid "Another program changed this file"
+msgstr "其他程序修改了此文件"
+
+msgid "Keep mine"
+msgstr "保留我的版本"
+
+msgid "Load the whole file first"
+msgstr "请先加载整个文件"
+
+msgid "Saved a copy to {}"
+msgstr "已保存副本到 {}"
+
+msgid "Couldn't save the copy"
+msgstr "无法保存副本"
+
+msgid "That file is open in another tab"
+msgstr "该文件已在另一个标签页中打开"
+
+msgid "Close its tab first, or pick another name."
+msgstr "请先关闭它的标签页，或另选一个名称。"
+
+msgid "{} no longer exists"
+msgstr "{} 已不存在"
+
+msgid "Formatted text is for Markdown files"
+msgstr "格式化显示仅适用于 Markdown 文件"
+
+msgid "Showing formatted text"
+msgstr "正在显示格式化文本"
+
+msgid "Showing the Markdown source"
+msgstr "正在显示 Markdown 源文"
+
+msgid "Columns are for CSV and TSV files"
+msgstr "列对齐仅适用于 CSV 和 TSV 文件"
+
+msgid "Showing columns"
+msgstr "正在显示列对齐"
+
+msgid "Showing plain text"
+msgstr "正在显示纯文本"
+
+msgid "Following changes to this file"
+msgstr "正在跟随此文件的变化"
+
+msgid "Tabs and unsaved text are stored on this PC, without encryption"
+msgstr "标签页和未保存的文本存储在本机，未加密"
+
+msgid "Nothing is kept when you close SwiftPad"
+msgstr "关闭 SwiftPad 后不保留任何内容"
+
+msgid "SwiftPad tells you when there is a new version"
+msgstr "SwiftPad 有新版本时会通知你"
+
+msgid "SwiftPad only looks for updates when you ask"
+msgstr "SwiftPad 仅在你要求时检查更新"
+
+msgid "The first start after signing in will be faster"
+msgstr "登录后首次启动会更快"
+
+msgid "SwiftPad no longer gets ready when Windows starts"
+msgstr "SwiftPad 不再随 Windows 启动而预加载"
+
+msgid "Couldn't change the Windows settings: {e}"
+msgstr "无法更改 Windows 设置：{e}"
+
+msgid "Couldn't open a new window: {e}"
+msgstr "无法打开新窗口：{e}"
+
+msgid "Copy full path"
+msgstr "复制完整路径"
+
+msgid "Copy file name"
+msgstr "复制文件名"
+
+msgid "Compare with…"
+msgstr "与…比较"
+
+msgid "Toggle comment"
+msgstr "切换注释"
+
+msgid "Couldn't open a new tab"
+msgstr "无法打开新标签页"
+
+msgid "Close some tabs or restart SwiftPad, then try again."
+msgstr "请关闭一些标签页或重启 SwiftPad 后再试。"
+
+msgid "Couldn't open the file"
+msgstr "无法打开文件"
+
+msgid "Loading…"
+msgstr "正在加载…"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "Couldn't read the folder"
+msgstr "无法读取文件夹"
+
+msgid "This page is read-only"
+msgstr "本页为只读"
+
+msgid "Use File > Large file to edit this page or load the whole file. Save As needs the whole file."
+msgstr "请通过「文件 > 大文件」编辑此页或加载整个文件。另存为需要加载整个文件。"
+
+msgid "Replace the newer version?"
+msgstr "替换较新的版本？"
+
+msgid "Another program changed this file after you opened it. Saving replaces those changes."
+msgstr "你打开此文件后，另一个程序修改了它。保存将覆盖这些更改。"
+
+msgid "Couldn't save the file"
+msgstr "无法保存文件"
+
+msgid "Saved, but couldn't show the page again"
+msgstr "已保存，但无法再次显示该页"
+
+msgid "Save changes to {}?"
+msgstr "是否保存对 {} 的更改？"
+
+msgid "If you don't save, your changes will be lost."
+msgstr "如果不保存，你的更改将丢失。"
+
+msgid "Don't save"
+msgstr "不保存"
+
+msgid "Still replacing text in files. Try again in a moment."
+msgstr "仍在替换文件中的文本，请稍后再试。"
+
+msgid "Couldn't store your unsaved text"
+msgstr "无法保存未保存的文本"
+
+msgid "Save it before you close SwiftPad."
+msgstr "请在关闭 SwiftPad 前保存。"
+
+msgid "This page can't be edited"
+msgstr "无法编辑此页"
+
+msgid "Editing one page at a time only works with UTF-8 text."
+msgstr "逐页编辑仅支持 UTF-8 文本。"
+
+msgid "This page has unsaved edits"
+msgstr "本页有未保存的编辑"
+
+msgid "Save or undo them before you go to another page."
+msgstr "转到其他页之前，请保存或撤销这些编辑。"
+
+msgid "Load all {} MiB?"
+msgstr "加载全部 {} MiB？"
+
+msgid "You can then edit the whole file. It can use several times the file's size in memory."
+msgstr "之后即可编辑整个文件。它占用的内存可能是文件大小的数倍。"
+
+msgid "Load file"
+msgstr "加载文件"
+
+msgid "Couldn't read the file"
+msgstr "无法读取文件"
+
+msgid "SwiftPad can't start"
+msgstr "SwiftPad 无法启动"
+
+msgid "Scintilla.dll is missing. Extract the whole ZIP file and keep its files together."
+msgstr "缺少 Scintilla.dll。请解压整个 ZIP 文件并保持所有文件在一起。"
+
+msgid "Stop comparing first"
+msgstr "请先停止比较"
+
+msgid "Stop comparing first, with {k}"
+msgstr "请先停止比较，按 {k}"
+
+msgid "Shortcut mapper…"
+msgstr "快捷键映射…"
+
+msgid "Another program is using the clipboard. Please try again."
+msgstr "其他程序正在使用剪贴板，请重试。"
+
+msgid "Rename…"
+msgstr "重命名…"
+
+msgid "new {i}"
+msgstr "新建 {i}"
+
+msgid "Ctrl+click opens {url}"
+msgstr "Ctrl+单击打开 {url}"
+
+msgid "Only web and mail links can be opened from here"
+msgstr "此处只能打开网页和邮件链接"
+
+msgid "Windows couldn't open this link"
+msgstr "Windows 无法打开此链接"
+
+msgid "Restore"
+msgstr "还原"
+
+msgid "Move"
+msgstr "移动"
+
+msgid "Size"
+msgstr "大小"
+
+msgid "Minimize"
+msgstr "最小化"
+
+msgid "Maximize"
+msgstr "最大化"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "This file is too large to list"
+msgstr "文件过大，无法列出"
+
+msgid "Nothing to list in this language"
+msgstr "此语言没有可列出的内容"
+
+msgid "Nothing found in this file"
+msgstr "此文件中未找到任何内容"
+
+msgid "There's nothing to repeat before *, +, ? or {."
+msgstr "*、+、? 或 { 前面没有可重复的内容。"
+
+msgid "There are too many groups inside each other."
+msgstr "嵌套的分组过多。"
+
+msgid "In { } the smaller number comes first."
+msgstr "在 { } 中应先写较小的数字。"
+
+msgid "After (? comes one of :, =, !, <= or <!."
+msgstr "(? 后面必须是 :、=、!、<= 或 <! 之一。"
+
+msgid "A ( has no closing )."
+msgstr "( 缺少对应的 )。"
+
+msgid "\\x needs 2 and \\u needs 4 hexadecimal digits."
+msgstr "\\x 需要 2 位、\\u 需要 4 位十六进制数字。"
+
+msgid "That \\u number isn't a character."
+msgstr "该 \\u 编号不是有效字符。"
+
+msgid "\\{c} has no meaning here."
+msgstr "\\{c} 在此处没有含义。"
+
+msgid "The \\ at the end needs a character after it."
+msgstr "末尾的 \\ 后面还需要一个字符。"
+
+msgid "There's no group {n} before \\{n}."
+msgstr "\\{n} 前面没有第 {n} 个分组。"
+
+msgid "A [ has no closing ]."
+msgstr "[ 缺少对应的 ]。"
+
+msgid "A range such as a-z starts with the lower character."
+msgstr "像 a-z 这样的范围应以较小的字符开头。"
+
+msgid "A range such as a-z needs one character on each side."
+msgstr "像 a-z 这样的范围两端各需要一个字符。"
+
+msgid "[:{name}:] isn't a known class."
+msgstr "[:{name}:] 不是已知的字符类。"
+
+msgid "A ) has no ( before it."
+msgstr ") 前面没有对应的 (。"
+
+msgid "This pattern is too long."
+msgstr "此正则表达式过长。"
+
+msgid "The pattern has no group {number}."
+msgstr "该正则表达式中没有第 {number} 个分组。"
+
+msgid "{name} stopped working"
+msgstr "{name} 已停止工作"
+
+msgid "SwiftPad turned the plugin off until you open SwiftPad again. Your files are fine."
+msgstr "SwiftPad 已禁用该插件，直到你再次打开 SwiftPad。你的文件未受影响。"
+
+msgid "{name} had a problem"
+msgstr "{name} 出了问题"
+
+msgid "The command stopped halfway, so check your text before you save it. A newer version of the plugin may help."
+msgstr "命令执行到一半中止了，保存前请检查文本。插件的更新版本或许能解决此问题。"
+
+msgid "{name} is turned off"
+msgstr "{name} 已关闭"
+
+msgid "SwiftPad closed while it was loading this plugin. You can turn it on again in the Plugins menu."
+msgstr "加载此插件时 SwiftPad 被关闭。你可以在「插件」菜单中重新启用它。"
+
+msgid "not loaded"
+msgstr "未加载"
+
+msgid "Some plugins couldn't be loaded"
+msgstr "部分插件无法加载"
+
+msgid "It stopped working while it was loading."
+msgstr "它在加载时停止工作。"
+
+msgid "It needs another file that isn't there. Many plugins need the Microsoft Visual C++ Redistributable."
+msgstr "它需要的另一个文件不存在。许多插件需要 Microsoft Visual C++ 可再发行组件。"
+
+msgid "It needs a newer version of Windows or of another file."
+msgstr "它需要更新版本的 Windows 或其他文件。"
+
+msgid "This isn't a Notepad++ plugin."
+msgstr "这不是 Notepad++ 插件。"
+
+msgid "It's too old. SwiftPad needs a version that supports Unicode."
+msgstr "它版本过旧。SwiftPad 需要支持 Unicode 的版本。"
+
+msgid "It stopped working while it was starting."
+msgstr "它在启动时停止工作。"
+
+msgid "There are too many plugins."
+msgstr "插件数量过多。"
+
+msgid "Turn off or remove…"
+msgstr "关闭或移除…"
+
+msgid "It's the 32-bit version. SwiftPad needs the 64-bit one."
+msgstr "这是 32 位版本，SwiftPad 需要 64 位版本。"
+
+msgid "This isn't a plugin file."
+msgstr "这不是插件文件。"
+
+msgid "Turn off"
+msgstr "关闭"
+
+msgid "This takes effect when you open SwiftPad again."
+msgstr "下次打开 SwiftPad 时生效。"
+
+msgid "Turn on"
+msgstr "启用"
+
+msgid "SwiftPad doesn't load this plugin."
+msgstr "SwiftPad 未加载此插件。"
+
+msgid "{name} is off from the next start"
+msgstr "{name} 将在下次启动时关闭"
+
+msgid "{name} stays on"
+msgstr "{name} 保持启用"
+
+msgid "Remove {name}?"
+msgstr "移除 {name}？"
+
+msgid "This deletes {}. Its settings stay."
+msgstr "这将删除 {}。其设置会保留。"
+
+msgid "Removed {name}"
+msgstr "已移除 {name}"
+
+msgid "{name} will be gone when you open SwiftPad again"
+msgstr "再次打开 SwiftPad 时 {name} 将被移除"
+
+msgid "{name} is ready in the Plugins menu"
+msgstr "{name} 已就绪，可在「插件」菜单中使用"
+
+msgid "Couldn't load {name}"
+msgstr "无法加载 {name}"
+
+msgid "Add {name}?"
+msgstr "添加 {name}？"
+
+msgid "Only add plugins you trust. A plugin can do anything your account can."
+msgstr "只添加你信任的插件。插件可以执行你的账户能做的任何操作。"
+
+msgid "Add plugin"
+msgstr "添加插件"
+
+msgid "Couldn't add the plugin"
+msgstr "无法添加插件"
+
+msgid "The ZIP file couldn't be opened."
+msgstr "无法打开该 ZIP 文件。"
+
+msgid "Pick a plugin's .dll file, or the .zip file it came in."
+msgstr "请选择插件的 .dll 文件，或它所在的 .zip 文件。"
+
+msgid "There is no plugin in this file."
+msgstr "此文件中没有插件。"
+
+msgid "Open SwiftPad again to finish updating {name}"
+msgstr "再次打开 SwiftPad 以完成 {name} 的更新"
+
+msgid "No recent files"
+msgstr "没有最近打开的文件"
+
+msgid "Clear list"
+msgstr "清空列表"
+
+msgid "In files"
+msgstr "在文件中"
+
+msgid "Find all"
+msgstr "全部查找"
+
+msgid "Insert text"
+msgstr "插入文本"
+
+msgid "Go"
+msgstr "转到"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "Insert numbers"
+msgstr "插入数字"
+
+msgid "Replace all"
+msgstr "全部替换"
+
+msgid "All tabs"
+msgstr "所有标签页"
+
+msgid "Mark all"
+msgstr "全部标记"
+
+msgid "Match case"
+msgstr "区分大小写"
+
+msgid "Whole words"
+msgstr "全词匹配"
+
+msgid "Regular expression"
+msgstr "正则表达式"
+
+msgid "Use \\n and \\t"
+msgstr "使用 \\n 和 \\t"
+
+msgid "Only in selection"
+msgstr "仅在选区内"
+
+msgid "Wrap around"
+msgstr "循环查找"
+
+msgid "Keep capitals"
+msgstr "保留大小写"
+
+msgid "Dot matches line ends"
+msgstr "点号匹配换行"
+
+msgid "Leading zeros"
+msgstr "前导零"
+
+msgid "Enter"
+msgstr "回车"
+
+msgid "Previous match"
+msgstr "上一个匹配"
+
+msgid "Replace this one and go to the next"
+msgstr "替换当前匹配并转到下一个（在第二个输入框中按回车）"
+
+msgid "Replace in all open tabs. You see how many first"
+msgstr "替换所有已打开标签页中的匹配项，先显示数量"
+
+msgid "Select all matches, to type in all places at once"
+msgstr "选中所有匹配项，可同时在所有位置输入"
+
+msgid "Mark all matches until you clear the marks"
+msgstr "标记所有匹配项，直到清除标记"
+
+msgid "\\n finds a line break and \\t a tab"
+msgstr "\\n 查找换行符，\\t 查找制表符"
+
+msgid "one, One and ONE become two, Two and TWO"
+msgstr "one、One 和 ONE 会变成 two、Two 和 TWO"
+
+msgid "For regular expressions"
+msgstr "用于正则表达式"
+
+msgid "Give all numbers the same length"
+msgstr "让所有数字长度相同"
+
+msgid "More"
+msgstr "更多"
+
+msgid "Swap both texts"
+msgstr "交换两段文本"
+
+msgid "Earlier searches"
+msgstr "之前的搜索"
+
+msgid "Earlier replacements"
+msgstr "之前的替换"
+
+msgid "Line"
+msgstr "行"
+
+msgid "Name"
+msgstr "名称"
+
+msgid "Text"
+msgstr "文本"
+
+msgid "Numbers"
+msgstr "数字"
+
+msgid "Insert in a column"
+msgstr "插入到列"
+
+msgid "Select lines first, or it goes from the caret down"
+msgstr "请先选中多行，否则将从光标处向下插入"
+
+msgid "In {}"
+msgstr "在 {} 中"
+
+msgid "Select some text first, then search in it"
+msgstr "请先选中一些文本，再在其中搜索"
+
+msgid "Type the text to find first"
+msgstr "请先输入要查找的文本"
+
+msgid "Went on from the top"
+msgstr "已从顶部继续查找"
+
+msgid "Went on from the end"
+msgstr "已从末尾继续查找"
+
+msgid "No match for “{}”"
+msgstr "找不到“{}”"
+
+msgid "“{}” becomes “{}”"
+msgstr "“{}”将变为“{}”"
+
+msgid "This text can't be changed here"
+msgstr "无法在此处修改文本"
+
+msgid "No match in any open tab"
+msgstr "所有已打开的标签页中均无匹配"
+
+msgid "Nothing was changed"
+msgstr "未做任何更改"
+
+msgid "Selected the first 10,000 matches"
+msgstr "已选中前 10,000 个匹配项"
+
+msgid "Selected {}"
+msgstr "已选中 {}"
+
+msgid "Bookmarked {}. The Search menu can copy or remove them"
+msgstr "已为 {} 添加书签。可在「搜索」菜单中复制或移除。"
+
+msgid "Select all matches"
+msgstr "选中所有匹配项"
+
+msgid "Bookmark lines with a match"
+msgstr "为匹配的行添加书签"
+
+msgid "Nothing here yet. Texts you search for show up here"
+msgstr "暂无内容。搜索过的文本会显示在这里"
+
+msgid "Clear both lists"
+msgstr "清空两个列表"
+
+msgid "Not valid"
+msgstr "无效"
+
+msgid "No results"
+msgstr "无结果"
+
+msgid "{total} found"
+msgstr "找到 {total} 个"
+
+msgid "This pattern takes too long here. Try a simpler one"
+msgstr "此模式执行时间过长，请尝试更简单的模式"
+
+msgid "Rename"
+msgstr "重命名"
+
+msgid "Rename tab"
+msgstr "重命名标签页"
+
+msgid "Only tabs without a file can be renamed"
+msgstr "只有尚未保存为文件的标签页可以重命名"
+
+msgid "Type a name first"
+msgstr "请先输入名称"
+
+msgid "Another tab has this name"
+msgstr "已有其他标签页使用此名称"
+
+msgid "step"
+msgstr "步长"
+
+msgid "This pattern takes too long here"
+msgstr "此模式在此处执行时间过长"
+
+msgid "Too large"
+msgstr "文件过大"
+
+msgid "Another program is changing this file"
+msgstr "其他程序正在修改此文件"
+
+msgid "SwiftPad couldn't make safety copies: {e}"
+msgstr "SwiftPad 无法创建安全副本：{e}"
+
+msgid "“{find}” will be deleted."
+msgstr "“{find}”将被删除。"
+
+msgid "“{find}” becomes “{with}”."
+msgstr "“{find}”将变为“{with}”。"
+
+msgid "Both texts are the same"
+msgstr "两段文本相同"
+
+msgid "No matches found"
+msgstr "未找到匹配项"
+
+msgid "Save the open files first"
+msgstr "请先保存已打开的文件"
+
+msgid " Capital letters must match."
+msgstr " 必须区分大小写。"
+
+msgid "Skipped because of unsaved changes:"
+msgstr "因有未保存的更改而跳过："
+
+msgid "Also skipped: {} over 128 MiB or not readable."
+msgstr "另外跳过：{} 个超过 128 MiB 或无法读取的文件。"
+
+msgid "Replacing…"
+msgstr "正在替换…"
+
+msgid "Replaced {} in {}"
+msgstr "已替换 {0}（{1}）"
+
+msgid "{} couldn't be changed"
+msgstr "{} 无法更改"
+
+msgid "The original text is still there."
+msgstr "原文本仍然保留。"
+
+msgid "Put back the original text of {}?"
+msgstr "还原 {} 的原文本？"
+
+msgid "Files that changed again since the replacement are left alone."
+msgstr "替换后又被修改的文件将保持不变。"
+
+msgid "Put back"
+msgstr "还原"
+
+msgid "Restored {}"
+msgstr "已还原 {}"
+
+msgid "{} couldn't be put back"
+msgstr "{} 无法还原"
+
+msgid "They changed again or couldn't be written."
+msgstr "它们又被修改了，或无法写入。"
+
+msgid "The backup stopped unexpectedly."
+msgstr "备份意外中止。"
+
+msgid "Couldn't store unsaved text: {e}"
+msgstr "无法保存未保存的文本：{e}"
+
+msgid "Opened {} from Notepad++"
+msgstr "已从 Notepad++ 打开 {}"
+
+msgid "Notepad++ has no tabs to open"
+msgstr "Notepad++ 中没有可打开的标签页"
+
+msgid "The tabs of Notepad++ are already open"
+msgstr "Notepad++ 的标签页已经全部打开"
+
+msgid "No new tabs from Notepad++"
+msgstr "Notepad++ 中没有新的标签页"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "A fast, compact text and code editor for Windows."
+msgstr "一款快速、轻量的 Windows 文本与代码编辑器。"
+
+msgid "Text editing by Scintilla and Lexilla. MIT License."
+msgstr "文本编辑由 Scintilla 和 Lexilla 提供。MIT 许可证。"
+
+msgid "Website"
+msgstr "项目主页"
+
+msgid "Editor font"
+msgstr "编辑器字体"
+
+msgid "Use font"
+msgstr "使用此字体"
+
+msgid "Code fonts only"
+msgstr "仅显示编程字体"
+
+msgid "No printer found"
+msgstr "未找到打印机"
+
+msgid "Add one in Windows Settings under Bluetooth & devices > Printers & scanners."
+msgstr "请在 Windows 设置 > 蓝牙和其他设备 > 打印机和扫描仪 中添加打印机。"
+
+msgid "Print"
+msgstr "打印"
+
+msgid "Whole file"
+msgstr "整个文件"
+
+msgid "Selection"
+msgstr "选区"
+
+msgid "Copies"
+msgstr "份数"
+
+msgid "Printer settings"
+msgstr "打印机设置"
+
+msgid "Couldn't open the printer"
+msgstr "无法打开打印机"
+
+msgid "{name} isn't available right now."
+msgstr "{name} 当前不可用。"
+
+msgid "Couldn't open the folder picker"
+msgstr "无法弹出文件夹选择窗口"
+
+msgid "Open a folder in SwiftPad"
+msgstr "在 SwiftPad 中打开文件夹"
+
+msgid "Shortcut mapper"
+msgstr "快捷键映射"
+
+msgid "Done"
+msgstr "完成"
+
+msgid "Search for a command or a shortcut"
+msgstr "搜索命令或快捷键"
+
+msgid "Change…"
+msgstr "更改…"
+
+msgid "Clear"
+msgstr "清除"
+
+msgid "Reset"
+msgstr "重置"
+
+msgid "Reset all"
+msgstr "全部重置"
+
+msgid "Nothing found"
+msgstr "未找到匹配项"
+
+msgid "Changed. Usually {}."
+msgstr "已更改。原为 {}。"
+
+msgid "Changed. Usually without a shortcut."
+msgstr "已更改。原本没有快捷键。"
+
+msgid "Reset all shortcuts?"
+msgstr "重置所有快捷键？"
+
+msgid "Every shortcut goes back to what it was when you installed SwiftPad."
+msgstr "所有快捷键都将恢复为安装 SwiftPad 时的默认设置。"
+
+msgid "{} loses this shortcut."
+msgstr "{} 将失去此快捷键。"
+
+msgid "{keys} is in use"
+msgstr "{keys} 已被占用"
+
+msgid "Reset anyway"
+msgstr "仍然重置"
+
+msgid "Shortcut for {}"
+msgstr "「{}」的快捷键"
+
+msgid "Press the keys you want. Esc counts as well, so use the Cancel button to leave."
+msgstr "请按下想要设置的按键。Esc 也会被记录，因此要退出请点击「取消」按钮。"
+
+msgid "This opens a menu now, and no longer does when you save."
+msgstr "此快捷键目前用于打开菜单，保存后将不再如此。"
+
+msgid "Nothing else uses this shortcut."
+msgstr "没有其他命令使用此快捷键。"
+
+msgid "Text document"
+msgstr "文本文档"
+
+msgid "Set up"
+msgstr "设置"
+
+msgid "Text files in Windows"
+msgstr "Windows 中的文本文件"
+
+msgid "Couldn't change the Windows settings"
+msgstr "无法更改 Windows 设置"
+
+msgid "Text files are set up"
+msgstr "文本文件已设置完成"
+
+msgid "To open them with a double-click, choose SwiftPad as the default app in Windows Settings."
+msgstr "要双击打开它们，请在 Windows 设置中选择 SwiftPad 作为默认应用。"
+
+msgid "Open Settings"
+msgstr "打开设置"
+
+msgid "SwiftPad is in Open with and in the right-click menu of files, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder."
+msgstr "SwiftPad 已加入「打开方式」和文件的右键菜单，它打开的文本文件也有自己的图标。如果移动了 SwiftPad 文件夹，请点击更新。"
+
+msgid "This adds SwiftPad to Open with, puts Edit with SwiftPad in the right-click menu of files, and gives the text files it opens their own icon. You can remove it here later."
+msgstr "这会将 SwiftPad 添加到「打开方式」，在文件右键菜单中加入「使用 SwiftPad 编辑」，并为它打开的文本文件设置专属图标。之后可以在这里移除。"
+
+msgid "Removed SwiftPad from Open with and the right-click menu"
+msgstr "已将 SwiftPad 从「打开方式」和右键菜单中移除"
+
+msgid "Edit with SwiftPad"
+msgstr "使用 SwiftPad 编辑"
+
+msgid "\\u needs four digits or letters from a to f after it"
+msgstr "\\u 后面需要四位十六进制数字（0-9、a-f）"
+
+msgid "This text has no closing quote"
+msgstr "这段文本缺少结束引号"
+
+msgid "\\{c} has no meaning in JSON. Write \\\\ for a backslash"
+msgstr "\\{c} 在 JSON 中没有含义。反斜杠请写成 \\\\"
+
+msgid "Write \\t for a tab inside text"
+msgstr "文本中的制表符请写成 \\t"
+
+msgid "There's an invisible control character here"
+msgstr "此处有一个不可见的控制字符"
+
+msgid "A number can't start with 0"
+msgstr "数字不能以 0 开头"
+
+msgid "{} isn't a number in JSON"
+msgstr "{} 不是 JSON 中的有效数字"
+
+msgid "Text needs double quotes instead of single ones"
+msgstr "文本需要使用双引号，而不是单引号"
+
+msgid "Text needs double quotes: \"{}\""
+msgstr "文本需要使用双引号：\"{}\""
+
+msgid "{w} isn't a value in JSON. Use {better}"
+msgstr "{w} 不是 JSON 中的有效值。请使用 {better}"
+
+msgid "Comments aren't allowed in JSON"
+msgstr "JSON 中不允许注释"
+
+msgid "This comment has no closing */"
+msgstr "此注释缺少结束符 */"
+
+msgid "This {} was never opened"
+msgstr "这个 {} 没有对应的起始符号"
+
+msgid "This {} doesn't close the {} from line {}"
+msgstr "这个 {0} 无法闭合第 {2} 行的 {1}"
+
+msgid "There's a comma too many before the {}"
+msgstr "{} 前面多了一个逗号"
+
+msgid "A colon and a value are missing after this name"
+msgstr "此名称后面缺少冒号和值"
+
+msgid "A value is missing after this colon"
+msgstr "此冒号后面缺少值"
+
+msgid "There's more text after the end of the JSON"
+msgstr "JSON 结束之后还有多余文本"
+
+msgid "This colon doesn't belong here"
+msgstr "此处的冒号是多余的"
+
+msgid "A comma is missing after this"
+msgstr "此处后面缺少逗号"
+
+msgid "A colon is missing after this name"
+msgstr "此名称后面缺少冒号"
+
+msgid "There's a comma too many"
+msgstr "多了一个逗号"
+
+msgid "Something is missing before this comma"
+msgstr "此逗号前面缺少内容"
+
+msgid "Names need double quotes instead of single ones"
+msgstr "名称需要使用双引号，而不是单引号"
+
+msgid "Names need double quotes: \"{}\""
+msgstr "名称需要使用双引号：\"{}\""
+
+msgid "This {} is never closed"
+msgstr "这个 {} 没有闭合"
+
+msgid "Write &amp; for an & in the text"
+msgstr "文本中的 & 请写成 &amp;"
+
+msgid "&{name}; isn't defined in this file"
+msgstr "&{name}; 在此文件中未定义"
+
+msgid "Write &lt; for a < that doesn't start a tag"
+msgstr "不作为标签开头的 < 请写成 &lt;"
+
+msgid "This tag has no closing >"
+msgstr "此标签缺少结束符 >"
+
+msgid "This {c} doesn't belong in a tag"
+msgstr "标签中不能出现 {c}"
+
+msgid "A space is missing before this attribute"
+msgstr "此属性前面缺少空格"
+
+msgid "{} needs a value: {0}=\"…\""
+msgstr "{0} 需要一个值：{0}=\"…\""
+
+msgid "The value of {} needs quotes"
+msgstr "{} 的值需要加引号"
+
+msgid "This value has no closing quote"
+msgstr "此值缺少结束引号"
+
+msgid "Write &lt; for a < inside a value"
+msgstr "值中的 < 请写成 &lt;"
+
+msgid "{} is in this tag twice"
+msgstr "此标签中 {0} 出现了两次"
+
+msgid "Text has to be inside a tag"
+msgstr "文本必须位于标签内部"
+
+msgid "This comment has no closing -->"
+msgstr "此注释缺少结束符 -->"
+
+msgid "-- isn't allowed inside a comment"
+msgstr "注释中不允许出现 --"
+
+msgid "This CDATA section has no closing ]]>"
+msgstr "此 CDATA 段缺少结束符 ]]>"
+
+msgid "This has no closing ?>"
+msgstr "缺少结束符 ?>"
+
+msgid "The <?xml … ?> line has to be at the very start"
+msgstr "<?xml … ?> 声明必须位于文件最开头"
+
+msgid "This has no closing >"
+msgstr "缺少结束符 >"
+
+msgid "This closing tag isn't complete"
+msgstr "此结束标签不完整"
+
+msgid "</{}> was never opened"
+msgstr "</{}> 没有对应的起始标签"
+
+msgid "</{}> doesn't close <{}> from line {}"
+msgstr "</{0}> 无法闭合第 {2} 行的 <{1}>"
+
+msgid "Everything has to be inside one outer tag"
+msgstr "所有内容都必须位于同一个最外层标签之内"
+
+msgid "<{}> is never closed"
+msgstr "<{}> 没有闭合"
+
+msgid "There's no tag in this file"
+msgstr "此文件中没有标签"
+
+msgid "There's no text here yet"
+msgstr "这里还没有文本"
+
+msgid "This looks like HTML, where space matters. Only JSON and XML can be tidied"
+msgstr "这看起来是 HTML，其中的空格有含义。只能整理 JSON 和 XML"
+
+msgid "This doesn't look like JSON or XML"
+msgstr "这看起来不是 JSON 或 XML"
+
+msgid "Load the whole file first with File > Large file"
+msgstr "请先通过「文件 > 大文件」加载整个文件"
+
+msgid "This file isn't text"
+msgstr "此文件不是文本文件"
+
+msgid "Valid JSON lines: {} values"
+msgstr "有效的 JSON 行：{} 个值"
+
+msgid "Valid {kind}"
+msgstr "有效的 {kind}"
+
+msgid "{kind} tidied"
+msgstr "{kind} 已整理"
+
+msgid "{kind} minified from {} to {} bytes"
+msgstr "{kind} 已压缩，从 {} 字节减至 {} 字节"
+
+msgid "Line {}: {say}"
+msgstr "第 {} 行：{say}"
+
+msgid "Update to SwiftPad {version} and restart"
+msgstr "更新到 SwiftPad {version} 并重启"
+
+msgid "Update available"
+msgstr "有可用更新"
+
+msgid "SwiftPad was updated to version {VERSION}"
+msgstr "SwiftPad 已更新到版本 {VERSION}"
+
+msgid "Looking for an update…"
+msgstr "正在检查更新…"
+
+msgid "the comparison"
+msgstr "比较结果"
+
+msgid "the split view"
+msgstr "分屏视图"
+
+msgid "the recorded macro"
+msgstr "录制的宏"
+
+msgid "the search results"
+msgstr "搜索结果"
+
+msgid "the way back from the last replace in files"
+msgstr "上一次在文件中替换的撤销记录"
+
+msgid "It is installed already. SwiftPad closes for a moment and opens again."
+msgstr "已下载完毕。SwiftPad 会短暂关闭后重新打开。"
+
+msgid "SwiftPad downloads it, then closes for a moment and opens again."
+msgstr "SwiftPad 会先下载，然后短暂关闭并重新打开。"
+
+msgid " Your tabs and unsaved text come back."
+msgstr " 你的标签页和未保存的文本都会恢复。"
+
+msgid " and "
+msgstr "、"
+
+msgid "Restart to use SwiftPad {v}?"
+msgstr "重启以使用 SwiftPad {v}？"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Update to SwiftPad {v}?"
+msgstr "更新到 SwiftPad {v}？"
+
+msgid "Update and restart"
+msgstr "更新并重启"
+
+msgid "Not now"
+msgstr "暂不"
+
+msgid "Updating…"
+msgstr "正在更新…"
+
+msgid "SwiftPad restarts when the new version is here"
+msgstr "新版本就绪后 SwiftPad 会自动重启"
+
+msgid "SwiftPad {v} is installed. Click to restart"
+msgstr "SwiftPad {v} 已安装。点击以重启"
+
+msgid "Restart to update"
+msgstr "重启以更新"
+
+msgid "You have version {VERSION}, which is the newest one."
+msgstr "你当前的版本是 {VERSION}，已是最新版本。"
+
+msgid "Couldn't update SwiftPad"
+msgstr "无法更新 SwiftPad"
+
+msgid "Updates are turned off on this PC."
+msgstr "此电脑上的更新功能已关闭。"
+
+msgid "This copy was built from source, so it isn't replaced."
+msgstr "此副本是从源码构建的，因此不会被替换。"
+
+msgid "The download is damaged or isn't the file that was published."
+msgstr "下载的文件已损坏，或不是已发布的文件。"
+
+msgid "The download has another version than GitHub says."
+msgstr "下载文件的版本与 GitHub 显示的不一致。"
+
+msgid "The new files couldn't be saved. {e}"
+msgstr "无法保存新文件。{e}"
+
+msgid "GitHub's answer doesn't describe a release."
+msgstr "GitHub 的响应未描述有效的发布版本。"
+
+msgid "GitHub can't be reached. Check your internet connection."
+msgstr "无法连接 GitHub，请检查网络连接。"
+
+msgid "The connection to GitHub isn't secure, so it was stopped."
+msgstr "与 GitHub 的连接不安全，已中止。"
+
+msgid "The download failed. {e}"
+msgstr "下载失败。{e}"
+
+msgid "Wrong address."
+msgstr "地址有误。"
+
+msgid "GitHub answered with error {code}. Try again later."
+msgstr "GitHub 返回错误 {code}，请稍后再试。"
+
+msgid "The download is too large."
+msgstr "下载文件过大。"
+
+msgid "The ZIP file isn't complete."
+msgstr "该 ZIP 文件不完整。"
+
+msgid "Sent {} to the printer"
+msgstr "已将 {} 发送到打印机"
+
+msgid "Printing failed"
+msgstr "打印失败"
+
+msgid "Windows has no app for this file type"
+msgstr "Windows 没有可打开此类型文件的应用"
+
+msgid "Press {k} to leave full screen"
+msgstr "按 {k} 退出全屏"
+
+msgid ". "
+msgstr "。"
+
+msgid "."
+msgstr "。"
+
+msgid ", "
+msgstr "、"
+
+msgid "{} bytes   {}"
+msgstr "{} 字节   {}"
+
+msgid "{} line"
+msgstr "{} 行"
+
+msgid "{} lines"
+msgstr "{} 行"
+
+msgid "{} difference"
+msgstr "{} 处差异"
+
+msgid "{} differences"
+msgstr "{} 处差异"
+
+msgid "{} match"
+msgstr "{} 个匹配"
+
+msgid "{} matches"
+msgstr "{} 个匹配"
+
+msgid "{} file"
+msgstr "{} 个文件"
+
+msgid "{} files"
+msgstr "{} 个文件"
+
+msgid "{} item"
+msgstr "{} 项"
+
+msgid "{} items"
+msgstr "{} 项"
+
+msgid "{} replacement"
+msgstr "{} 个替换"
+
+msgid "{} replacements"
+msgstr "{} 个替换"
+
+msgid "{} tab"
+msgstr "{} 个标签页"
+
+msgid "{} tabs"
+msgstr "{} 个标签页"
+
+msgid "{} page"
+msgstr "{} 页"
+
+msgid "{} pages"
+msgstr "{} 页"
+
+msgid "{} match marked"
+msgstr "已标记 {} 个匹配"
+
+msgid "{} matches marked"
+msgstr "已标记 {} 个匹配"
+
+msgid "{} couldn't be read"
+msgstr "{}无法读取"
+
+msgid "{} couldn't be opened"
+msgstr "{}无法打开"
+
+msgid "{} on this page"
+msgstr "{}（本页）"
+
+msgid "file"
+msgstr "文件"
+
+msgid "All types"
+msgstr "所有类型"
+
+msgid "All files"
+msgstr "所有文件"
+
+msgid "Text files"
+msgstr "文本文件"
+
+msgid "{k} returns"
+msgstr "{k} 返回"
+
+msgid "Editing {} / {}"
+msgstr "编辑 {} / {}"
+
+msgid "Page {} / {}"
+msgstr "页 {} / {}"
+
+msgid "No match for “{}” in the selected text"
+msgstr "选中的文本中找不到“{}”"
+
+msgid "No match for “{}”. Tick “Use \\n and \\t” to find line breaks and tabs"
+msgstr "找不到“{}”。勾选“使用 \\n 和 \\t”即可查找换行符和制表符"
+
+msgid "…and {} more"
+msgstr "…以及另外 {} 项"
+
+msgid "Subfolders are included. You can undo this from the Search menu until you close SwiftPad."
+msgstr "包含子文件夹。关闭 SwiftPad 之前，可在「搜索」菜单中撤销此操作。"
+
+msgid "You can undo this in each tab."
+msgstr "你可以在每个标签页中撤销此操作。"
+
+msgid "Replace {} in {}?"
+msgstr "在 {1} 中替换 {0}？"
+
+msgid "{} is no longer there"
+msgstr "{}已不存在"
+
+msgid "{} are no longer there"
+msgstr "{}已不存在"
+
+msgid "This doesn't come back: what you can undo"
+msgstr "以下内容不会恢复：可撤销的操作"
+
+msgid "This {kind} is already tidy"
+msgstr "此 {kind} 已经是整理后的格式"
+
+msgid "This {kind} is already as small as it gets"
+msgstr "此 {kind} 已经是最小状态"
+
+msgid "{all} has this shortcut now, and loses it when you save."
+msgstr "{all} 目前使用此快捷键，保存后将失去它。"
+
+msgid "{all} have this shortcut now, and lose it when you save."
+msgstr "{all} 目前使用此快捷键，保存后将失去它。"
+
+msgid "Version {}"
+msgstr "版本 {}"
+
+msgid "Version {}, offline"
+msgstr "版本 {}（离线版）"
+
+msgid "Install SwiftPad {}?"
+msgstr "安装 SwiftPad {}？"
+
+msgid "Your version still works. You can also get the new one from github.com/888slln/SwiftPad/releases."
+msgstr "你的当前版本仍可使用。也可以从 github.com/888slln/SwiftPad/releases 获取新版本。"
+
+msgid "It's the x64 version. This SwiftPad needs the Arm64 one, or you can use the x64 SwiftPad."
+msgstr "这是 x64 版本。此 SwiftPad 需要 Arm64 版本，你也可以改用 x64 版的 SwiftPad。"
+
+msgid "It's the Arm64 version. This SwiftPad needs the x64 one."
+msgstr "这是 Arm64 版本。此 SwiftPad 需要 x64 版本。"
+
+msgid "Same as Windows"
+msgstr "与 Windows 相同"
+
+msgid "SwiftPad language"
+msgstr "SwiftPad 界面语言"
+
+msgid "SwiftPad uses this language from the next start"
+msgstr "SwiftPad 将在下次启动时使用此语言"
+
+msgid "Make your own theme…"
+msgstr "创建自己的主题…"
+
+msgid "Open themes folder"
+msgstr "打开主题文件夹"
+
+msgid "Couldn't make the theme"
+msgstr "无法创建主题"
+
+msgid "Change a color and save this file to see it. The name of the file is the name of the theme."
+msgstr "修改颜色并保存此文件即可看到效果。文件名就是主题的名称。"
+
+msgid "You can delete lines. Those colors then come from SwiftPad Dark or SwiftPad Light."
+msgstr "可以删除某些行，这些颜色将取自 SwiftPad Dark 或 SwiftPad Light。"
+
+msgid "Windows (CR LF)"
+msgstr "Windows (CR LF)"
+
+msgid "Old Mac (CR)"
+msgstr "旧版 Mac (CR)"
+
+msgid "Normal text file"
+msgstr "普通文本文件"
+
+msgid "Flash ActionScript file"
+msgstr "Flash ActionScript 文件"
+
+msgid "Ada file"
+msgstr "Ada 文件"
+
+msgid "Assembly language source file"
+msgstr "汇编语言源文件"
+
+msgid "Abstract Syntax Notation One file"
+msgstr "ASN.1 文件"
+
+msgid "Active Server Pages script file"
+msgstr "ASP 脚本文件"
+
+msgid "AviSynth scripts files"
+msgstr "AviSynth 脚本文件"
+
+msgid "BaanC file"
+msgstr "BaanC 文件"
+
+msgid "Unix script file"
+msgstr "Unix 脚本文件"
+
+msgid "Batch file"
+msgstr "批处理文件"
+
+msgid "BlitzBasic file"
+msgstr "BlitzBasic 文件"
+
+msgid "C source file"
+msgstr "C 源文件"
+
+msgid "Categorical Abstract Machine Language"
+msgstr "CAML 语言文件"
+
+msgid "CMake file"
+msgstr "CMake 文件"
+
+msgid "Common Business Oriented Language"
+msgstr "COBOL 语言文件"
+
+msgid "Csound file"
+msgstr "Csound 文件"
+
+msgid "CoffeeScript file"
+msgstr "CoffeeScript 文件"
+
+msgid "Comma-separated values"
+msgstr "CSV（逗号分隔值）文件"
+
+msgid "C++ source file"
+msgstr "C++ 源文件"
+
+msgid "C# source file"
+msgstr "C# 源文件"
+
+msgid "Cascade Style Sheets file"
+msgstr "CSS 样式表文件"
+
+msgid "D programming language"
+msgstr "D 语言文件"
+
+msgid "Diff file"
+msgstr "差异文件"
+
+msgid "Erlang file"
+msgstr "Erlang 文件"
+
+msgid "ESCRIPT file"
+msgstr "ESCRIPT 文件"
+
+msgid "Forth file"
+msgstr "Forth 文件"
+
+msgid "Fortran free form source file"
+msgstr "Fortran 自由格式源文件"
+
+msgid "Fortran fixed form source file"
+msgstr "Fortran 固定格式源文件"
+
+msgid "FreeBasic file"
+msgstr "FreeBasic 文件"
+
+msgid "Gui4Cli file"
+msgstr "Gui4Cli 文件"
+
+msgid "Hyper Text Markup Language file"
+msgstr "HTML（超文本标记语言）文件"
+
+msgid "MS ini file"
+msgstr "MS INI 配置文件"
+
+msgid "Inno Setup script"
+msgstr "Inno Setup 脚本"
+
+msgid "Intel HEX binary data"
+msgstr "Intel HEX 二进制数据"
+
+msgid "Java source file"
+msgstr "Java 源文件"
+
+msgid "JavaScript file"
+msgstr "JavaScript 文件"
+
+msgid "JSON file"
+msgstr "JSON 文件"
+
+msgid "JavaServer Pages script file"
+msgstr "JSP 脚本文件"
+
+msgid "KiXtart file"
+msgstr "KiXtart 文件"
+
+msgid "Kotlin file"
+msgstr "Kotlin 文件"
+
+msgid "List Processing language file"
+msgstr "Lisp 语言文件"
+
+msgid "LaTeX file"
+msgstr "LaTeX 文件"
+
+msgid "Lua source file"
+msgstr "Lua 源文件"
+
+msgid "MATrix LABoratory"
+msgstr "MATLAB 数据文件"
+
+msgid "MMIXAL file"
+msgstr "MMIXAL 文件"
+
+msgid "Extended crontab file"
+msgstr "扩展 crontab 文件"
+
+msgid "MSDOS Style/ASCII Art"
+msgstr "MSDOS 风格/ASCII 艺术"
+
+msgid "Nullsoft Scriptable Install System script file"
+msgstr "NSIS 安装脚本文件"
+
+msgid "OScript source file"
+msgstr "OScript 源文件"
+
+msgid "Objective-C source file"
+msgstr "Objective-C 源文件"
+
+msgid "Pascal source file"
+msgstr "Pascal 源文件"
+
+msgid "Perl source file"
+msgstr "Perl 源文件"
+
+msgid "PHP Hypertext Preprocessor file"
+msgstr "PHP 文件"
+
+msgid "PostScript file"
+msgstr "PostScript 文件"
+
+msgid "Properties file"
+msgstr "属性文件"
+
+msgid "PureBasic file"
+msgstr "PureBasic 文件"
+
+msgid "Python file"
+msgstr "Python 文件"
+
+msgid "R programming language"
+msgstr "R 语言文件"
+
+msgid "REBOL file"
+msgstr "REBOL 文件"
+
+msgid "Registry file"
+msgstr "注册表文件"
+
+msgid "Windows Resource file"
+msgstr "Windows 资源文件"
+
+msgid "Ruby file"
+msgstr "Ruby 文件"
+
+msgid "Rust file"
+msgstr "Rust 文件"
+
+msgid "Scheme file"
+msgstr "Scheme 文件"
+
+msgid "Smalltalk file"
+msgstr "Smalltalk 文件"
+
+msgid "Spice file"
+msgstr "Spice 文件"
+
+msgid "Structured Query Language file"
+msgstr "SQL（结构化查询语言）文件"
+
+msgid "Motorola S-Record binary data"
+msgstr "Motorola S-Record 二进制数据"
+
+msgid "Swift file"
+msgstr "Swift 文件"
+
+msgid "Tool Command Language file"
+msgstr "Tcl 脚本文件"
+
+msgid "Tektronix extended HEX binary data"
+msgstr "Tektronix 扩展 HEX 二进制数据"
+
+msgid "TeX file"
+msgstr "TeX 文件"
+
+msgid "Visual Basic file"
+msgstr "Visual Basic 文件"
+
+msgid "txt2tags file"
+msgstr "txt2tags 文件"
+
+msgid "Verilog file"
+msgstr "Verilog 文件"
+
+msgid "VHSIC Hardware Description Language file"
+msgstr "VHDL 硬件描述语言文件"
+
+msgid "Visual Prolog file"
+msgstr "Visual Prolog 文件"
+
+msgid "eXtensible Markup Language file"
+msgstr "XML（可扩展标记语言）文件"
+
+msgid "YAML Ain't Markup Language"
+msgstr "YAML 文件"
+
+msgid "Go source file"
+msgstr "Go 源文件"
+
+msgid "Hollywood script"
+msgstr "Hollywood 脚本"
+
+msgid "JSON5 file"
+msgstr "JSON5 文件"
+
+msgid "Microsoft Transact-SQL (SQL Server) file"
+msgstr "Microsoft Transact-SQL（SQL Server）文件"
+
+msgid "Nim file"
+msgstr "Nim 文件"
+
+msgid "GDScript file"
+msgstr "GDScript 文件"
+
+msgid "Raku source file"
+msgstr "Raku 源文件"
+
+msgid "SAS file"
+msgstr "SAS 文件"
+
+msgid "Tom's Obvious Minimal Language file"
+msgstr "TOML 配置文件"
+
+msgid "TypeScript file"
+msgstr "TypeScript 文件"

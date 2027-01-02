@@ -261,14 +261,14 @@ fn keep(text: &str) -> &'static str {
     .fold(text.to_owned(), |t, (from, to)| t.replace(from, to));
     String::leak(text)
 }
-struct Tag<'a> {
-    name: &'a str,
+pub struct Tag<'a> {
+    pub name: &'a str,
     /// The part of it with the attributes, and the text after it.
     inside: &'a str,
     text: &'a str,
 }
 impl<'a> Tag<'a> {
-    fn find(&self, key: &str) -> Option<&'a str> {
+    pub fn find(&self, key: &str) -> Option<&'a str> {
         let mut rest = self.inside;
         while let Some((name, after)) = rest.split_once('=') {
             let after = after.trim_start();
@@ -283,7 +283,7 @@ impl<'a> Tag<'a> {
     }
 }
 /// The opening tags of an XML file, without the ones in comments.
-fn tags(xml: &str) -> Vec<Tag<'_>> {
+pub fn tags(xml: &str) -> Vec<Tag<'_>> {
     let mut all = vec![];
     let mut rest = xml;
     while let Some((_, after)) = rest.split_once('<') {

@@ -190,15 +190,19 @@ pub fn tidy() {
 /// What a replacement does, for a question about it.
 pub fn change_text(find: &str, with: &str) -> String {
     if with.is_empty() {
-        format!("\u{201c}{find}\u{201d} will be deleted.")
+        locale::fill("\u{201c}{find}\u{201d} will be deleted.", &[find])
     } else {
-        format!("\u{201c}{find}\u{201d} becomes \u{201c}{with}\u{201d}.")
+        locale::fill(
+            "\u{201c}{find}\u{201d} becomes \u{201c}{with}\u{201d}.",
+            &[find, with],
+        )
     }
 }
 pub fn sample(items: &[String]) -> String {
     let mut s = items.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
     if items.len() > 8 {
-        s += &format!("\n…and {} more", items.len() - 8)
+        s += "\n";
+        s += &locale::fill("…and {} more", &[&(items.len() - 8).to_string()])
     }
     s
 }
@@ -262,13 +266,14 @@ impl App {
         );
         let change = change_text(&plan.query.find, &plan.typed);
         let mut text = format!(
-            "{change}{}\n\n{}\nSubfolders are included. You can undo this from the Search menu until you close SwiftPad.",
-            if plan.query.case {
+            "{change}{}\n\n{}\n{}",
+            locale::word(if plan.query.case {
                 " Capital letters must match."
             } else {
                 ""
-            },
+            }),
             root.display(),
+            locale::word("Subfolders are included. You can undo this from the Search menu until you close SwiftPad.")
         );
         if !skipped.is_empty() {
             text += &format!(

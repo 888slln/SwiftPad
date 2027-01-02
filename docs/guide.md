@@ -31,9 +31,11 @@ Each of them also comes without the updater, with `Without-Updater` in its file 
 - **Menu bar:** the menus share a row with the window buttons. Alt plus a letter opens one (F, E, S, V, N for Encoding, L, T for Settings, O for Tools, M, P, A for Themes, H) and F10 opens File. Left and Right move between menus. In a narrow window they become one button.
 - **Toolbar:** hover over a button for its name and shortcut. A grey button isn't available right now. The folder path is on the right. Click any part of it to go there.
 - **Tabs:** drag to reorder, middle-click to close, right-click for more, double-click the empty strip for a new tab. A dot marks unsaved changes. Ctrl+Shift+T reopens a closed tab. Tabs without a file are called new 1, new 2 and so on. To give one another name without saving it, right-click it and choose Rename.
-- **Folder panel:** drag its right edge to resize it. The X in its corner closes it, and the folder button in the toolbar opens it again.
+- **Folder panel:** drag its right edge to resize it. The X in its corner closes it, and the folder button in the toolbar opens it again. Click the arrow of a folder to see what is inside, or use the Right and Left keys.
 - **Status bar:** click the language, line and column, line ending, encoding, INS or zoom to change it.
-- **Themes:** pick one of 24 in the Themes menu, which shows the colors of each. The sun or moon at the far right goes between your last dark and last light one. SwiftPad starts dark.
+- **Themes:** pick one of 25 in the Themes menu, which shows the colors of each. Notepad++ has the usual colors of that editor. The sun or moon at the far right goes between your last dark and last light one. SwiftPad starts dark.
+- **Your own theme:** choose Themes > Make your own theme. It opens a small text file with the colors in use, such as `background = #C7EDCC`. Change them and save to see the result. The file is in `%LOCALAPPDATA%\SwiftPad\themes`, and its name is the name of the theme. You can put a theme of Notepad++ there too, or its `stylers.xml`. SwiftPad takes the background, text, selection and C++ colors from it.
+- **Language:** SwiftPad uses the language of Windows if it has it, and English if not. It comes in English, Brazilian Portuguese and Simplified Chinese. Settings > SwiftPad language picks another. You can also [add one or improve one](translating.md).
 
 Settings has the editor font and size, tab width, spaces for tabs, auto-indent, word suggestions, bracket closing and remembering tabs.
 
@@ -52,7 +54,7 @@ Commands of plugins are in the list as well. Languages and themes aren't. Your c
 ## Open and navigate
 
 - **Open:** Ctrl+O opens files and Ctrl+Shift+O opens a folder. You can also drop either onto the window.
-- **Folder panel:** double-click a file or folder to open it. Ctrl+P filters the list by name, and Enter opens the first match. F5 refreshes it.
+- **Folder panel:** double-click a file to open it. The arrow next to a folder shows what is inside below it, and a double-click goes to that folder. Ctrl+P filters the list by name, with the folders you opened, and Enter opens the first match. F5 refreshes it.
 - **Links:** web and mail addresses are underlined in every file. Ctrl+click opens one, and a normal click shows the address in the status bar.
 - **Go to:** Ctrl+G goes to a line. Ctrl+F2 sets a bookmark, and F2 goes to the next one.
 - **Fold code:** click the margin or use the View menu.

@@ -1105,14 +1105,16 @@ impl App {
         self.select(active.unwrap_or(0));
         let mut news = vec![];
         if moved > 0 {
-            news.push(format!("Opened {} from Notepad++", plural(moved, "tab")))
+            let text = format!("Opened {} from Notepad++", plural(moved, "tab"));
+            news.push(locale::text(&text))
         }
         if gone > 0 {
             let verb = if gone == 1 { "is" } else { "are" };
-            news.push(format!("{} {verb} no longer there", plural(gone, "file")))
+            let text = format!("{} {verb} no longer there", plural(gone, "file"));
+            news.push(locale::text(&text))
         }
         if !news.is_empty() {
-            prefs::note(news.join(". "))
+            prefs::note(news.join(locale::word(". ")))
         }
     }
     /// Add the tabs of Notepad++ to the ones that are open.
@@ -1183,14 +1185,15 @@ impl App {
         if let Some(p) = root {
             self.folder(p)
         }
-        let mut news = match moved {
+        let mut news: String = match moved {
             0 if tabs.is_empty() => "Notepad++ has no tabs to open".into(),
             0 if failed == 0 => "The tabs of Notepad++ are already open".into(),
             0 => "No new tabs from Notepad++".into(),
             n => format!("Opened {} from Notepad++", plural(n, "tab")),
         };
         if failed > 0 {
-            news += &format!(". {} couldn't be opened", plural(failed, "file"))
+            let more = format!("{} couldn't be opened", plural(failed, "file"));
+            news = locale::text(&news) + locale::word(". ") + &locale::text(&more)
         }
         prefs::note(news)
     }

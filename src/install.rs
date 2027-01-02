@@ -241,6 +241,7 @@ unsafe fn window_of(exe: &Path) -> bool {
 }
 unsafe fn dress() {
     SetProcessDPIAware();
+    locale::choose(&prefs::Prefs::load().language);
     chrome::init(GetDpiForSystem() as i32);
 }
 /// `SwiftPad.exe --uninstall`, which Windows runs from its list of apps. Returns
@@ -335,7 +336,7 @@ pub unsafe fn setup() -> i32 {
         } else {
             "It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files."
         };
-        let body = &format!("{body} {}", KIND.1);
+        let body = &format!("{} {}", locale::word(body), locale::word(KIND.1));
         let buttons = [(IDYES, yes), (IDCANCEL, "Cancel")];
         if sheet::choose(null_mut(), Tone::Ask, &title, body, &buttons, IDYES) != IDYES {
             return 2;

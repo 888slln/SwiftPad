@@ -168,33 +168,40 @@ struct Faces {
 /// The faces for the current scale. Earlier ones are kept, because an open popup may
 /// still show them and the window often goes back to the same monitor.
 unsafe fn faces() -> Faces {
-    let dpi = DPI.get();
-    if let Some(f) = FACES.with(|v| v.borrow().iter().find(|f| f.0 == dpi).map(|f| f.1)) {
+    let kind = (DPI.get(), locale::chinese());
+    if let Some(f) = FACES.with(|v| v.borrow().iter().find(|f| f.0 == kind).map(|f| f.1)) {
         return f;
     }
     let icons = icon_font();
+    // Segoe UI has no Chinese characters, and borrows less suitable ones.
+    let chinese = "Microsoft YaHei UI";
+    let face = if kind.1 && has_font(chinese) {
+        chinese
+    } else {
+        "Segoe UI"
+    };
     let f = Faces {
-        font: font("Segoe UI", 12, 400),
-        small: font("Segoe UI", 11, 400),
-        strong: font("Segoe UI", 12, 600),
-        hero: font("Segoe UI", 16, 600),
-        head: font("Segoe UI", 14, 600),
+        font: font(face, 12, 400),
+        small: font(face, 11, 400),
+        strong: font(face, 12, 600),
+        hero: font(face, 16, 600),
+        head: font(face, 14, 600),
         sign: font(icons, 17, 400),
         glyph: font(icons, 14, 400),
         mini: font(icons, 10, 400),
         logo: icon(16),
         big: icon(40),
     };
-    FACES.with(|v| v.borrow_mut().push((dpi, f)));
+    FACES.with(|v| v.borrow_mut().push((kind, f)));
     f
 }
 /// Draw at another scale from now on. Editors and lists follow in `App::rescaled`.
 pub unsafe fn rescale(dpi: i32) {
     let old = DPI.replace(dpi);
-    if old == dpi && UI.with(|u| !u.borrow().font.is_null()) {
+    let f = faces();
+    if old == dpi && UI.with(|u| u.borrow().font == f.font) {
         return;
     }
-    let f = faces();
     UI.with(|v| {
         let u = &mut *v.borrow_mut();
         u.font = f.font;
@@ -250,7 +257,7 @@ pub unsafe fn own_menu(i: usize) -> HMENU {
 /// The menu bar from left to right: id, name and menu. Plugins can add their own.
 unsafe fn bar(u: &Ui) -> Vec<(usize, Cow<'static, str>, HMENU)> {
     let s = &u.skin;
-    let own = |i: usize| (800 + i, MENUS[i].into(), s.own[i]);
+    let own = |i: usize| (800 + i, locale::word(MENUS[i]).into(), s.own[i]);
     if !plugin::on() {
         return (0..MENUS.len()).map(own).collect();
     }
@@ -309,7 +316,7 @@ impl Hit {
 }
 thread_local! {
  pub static DPI:Cell<i32>=const{Cell::new(96)};
- static FACES:RefCell<Vec<(i32,Faces)>>=const{RefCell::new(Vec::new())};
+ static FACES:RefCell<Vec<((i32,bool),Faces)>>=const{RefCell::new(Vec::new())};
  static HITS:RefCell<Vec<Hit>>=const{RefCell::new(Vec::new())};
  static HOT:Cell<usize>=const{Cell::new(0)};
  static PRESS:Cell<usize>=const{Cell::new(0)};
@@ -880,7 +887,7 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
         text(
             dc,
             u.font,
-            "Large file",
+            locale::word("Large file"),
             left + p(164),
             y,
             right,
@@ -1113,20 +1120,30 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
         rect(dc, width, y, edge, bottom, c.pane);
         rect(dc, width, y, width + p(1), bottom, c.line);
         let (x, end) = (width + p(12), y + p(28));
-        text(dc, s.strong, "Functions", x, y, edge, end, c.ink, false);
+        text(
+            dc,
+            s.strong,
+            locale::word("Functions"),
+            x,
+            y,
+            edge,
+            end,
+            c.ink,
+            false,
+        );
         let hot = HOT.get() == 1500;
         let ink = if hot { c.ink } else { c.sub };
         glyph(dc, s.mini, 0xe711, edge - p(16), y + p(14), ink);
         area(1500, edge - p(28), y, edge, end);
         if s.about.is_empty() {
-            let x = x + extent(dc, s.strong, "Functions") + p(8);
+            let x = x + extent(dc, s.strong, locale::word("Functions")) + p(8);
             let n = group(s.symbols.len());
             text(dc, s.small, &n, x, y, edge - p(28), end, c.sub, false);
         } else {
             text(
                 dc,
                 s.small,
-                s.about,
+                locale::word(s.about),
                 x,
                 end,
                 edge - p(4),
@@ -1217,7 +1234,7 @@ unsafe fn footer(dc: HDC, u: &Ui, width: i32, h: i32) {
     };
     let recording = features::recording();
     let language = if recording {
-        "● Recording"
+        locale::word("● Recording")
     } else {
         stat(Stat::Language)
     };
@@ -1304,7 +1321,13 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
             .and_then(|&i| u.entries.get(i))
         {
             SetBkMode(dc, TRANSPARENT as _);
-            let active = !e.dir && !e.line && u.skin.current == e.name;
+            let active = !e.dir
+                && !e.line
+                && e.name.rsplit('\\').next() == u.skin.current.rsplit('\\').next()
+                && u.skin
+                    .paths
+                    .get(u.active)
+                    .is_some_and(|p| *tree::path(&u.root, e) == **p);
             let chosen = item.itemState & 1 != 0;
             let mid = (r.top + r.bottom) / 2;
             if chosen || active {
@@ -1331,7 +1354,7 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
                 text(dc, u.font, &e.name, x, r.top, end, b, c.ink, false);
                 return;
             }
-            let parent = e.name == "..   Parent folder";
+            let parent = e.name == PARENT;
             let (ic, color) = if parent {
                 (0xe74a, c.sub)
             } else if e.dir {
@@ -1339,7 +1362,16 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
             } else {
                 file_icon(&e.name, c)
             };
-            glyph(dc, u.skin.mini, ic, px(14), mid, color);
+            // Folders have an arrow, and every row leaves room for it.
+            let x = match u.tree {
+                true => tree::indent(e) + px(tree::ARROW),
+                false => 0,
+            };
+            if u.tree && tree::has_arrow(e) {
+                let arrow = if e.open { 0xe70d } else { 0xe76c };
+                glyph(dc, u.skin.mini, arrow, x - px(3), mid, c.sub);
+            }
+            glyph(dc, u.skin.mini, ic, x + px(14), mid, color);
             let mut end = r.right - px(4);
             if e.count > 0 {
                 let n = group(e.count);
@@ -1351,7 +1383,7 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
                 dc,
                 u.font,
                 if parent { ".." } else { &e.name },
-                px(27),
+                x + px(27),
                 r.top,
                 end,
                 r.bottom - px(1),
@@ -1631,6 +1663,7 @@ unsafe extern "system" fn menu_filter(code: i32, a: usize, l: isize) -> isize {
     CallNextHookEx(null_mut(), code, a, l)
 }
 unsafe fn sync_menu() {
+    let language = locale::chosen();
     UI.with(|v| {
         let u = v.borrow();
         let main = u.skin.menu;
@@ -1648,9 +1681,11 @@ unsafe fn sync_menu() {
             MF_UNCHECKED
         };
         CheckMenuItem(main, 389, early);
-        let last = themes::FIRST + themes::THEMES.len() - 1;
+        let last = themes::FIRST + themes::count() - 1;
         let now = themes::FIRST + themes::now();
         CheckMenuRadioItem(main, themes::FIRST as _, last as _, now as _, MF_BYCOMMAND);
+        let (first, last) = (locale::FIRST as u32, locale::LAST as u32);
+        CheckMenuRadioItem(main, first, last, language as u32, MF_BYCOMMAND);
         for id in [
             4, 6, 16, 17, 18, 39, 40, 45, 46, 52, 53, 2011, 2176, 2177, 2178, 301, 307, 308, 328,
             329, 330, 375, 515, 516, 517,
@@ -1667,6 +1702,7 @@ pub unsafe fn popup(h: HWND, id: usize) {
         return;
     }
     menu_handle();
+    themes::renew();
     sync_menu();
     hide_tip();
     let hook = SetWindowsHookExW(
@@ -1774,7 +1810,12 @@ pub unsafe fn context(h: HWND, items: &[(usize, &str)], at: Option<POINT>) {
             if u.skin.on.contains(&id) {
                 flags |= MF_CHECKED
             }
-            AppendMenuW(m, flags, id, w(label).as_ptr());
+            // Texts that someone searched for, and tabs, stay as they are.
+            let label = match id {
+                prompt::PICK..=199 | 520..=539 => label.into(),
+                _ => locale::text(label),
+            };
+            AppendMenuW(m, flags, id, w(&label).as_ptr());
         }
     });
     let mut pt: POINT = zeroed();
@@ -1939,11 +1980,11 @@ const ROW: i32 = 28;
 const ROWS: i32 = 88;
 fn choices(u: &Ui) -> Vec<(usize, u32, String, String)> {
     let mut v = vec![
-        (2, 0xe838, "Open file".to_string(), keys::now(2, "Ctrl+O")),
+        (2, 0xe838, locale::text("Open file"), keys::now(2, "Ctrl+O")),
         (
             3,
             0xe8b7,
-            "Open folder".into(),
+            locale::text("Open folder"),
             keys::now(3, "Ctrl+Shift+O"),
         ),
     ];
@@ -2040,7 +2081,7 @@ unsafe extern "system" fn landing(
                     c.ink,
                     false,
                 );
-                let line = "Start typing, or drop files here";
+                let line = locale::word("Start typing, or drop files here");
                 text(dc, u.font, line, p(62), p(33), width, p(53), c.sub, false);
                 for (i, (_, ic, name, key)) in choices(&u).iter().enumerate() {
                     let y = top(i);
@@ -2048,7 +2089,7 @@ unsafe extern "system" fn landing(
                         text(
                             dc,
                             s.small,
-                            "Recent",
+                            locale::word("Recent"),
                             p(10),
                             y - p(22),
                             width,

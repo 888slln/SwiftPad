@@ -103,10 +103,10 @@ const KINDS: &[(&str, &str)] = &[
 ];
 /// The list in the form that Windows takes, with "All types" first.
 pub fn filter() -> String {
-    let mut all = String::from("All types (*.*)\0*.*\0");
+    let mut all = locale::text("All types") + " (*.*)\0*.*\0";
     for (name, files) in KINDS {
         let files = format!("*.{}", files.replace(' ', ";*."));
-        all += &format!("{name} ({files})\0{files}\0");
+        all += &format!("{} ({files})\0{files}\0", locale::word(name));
     }
     all
 }

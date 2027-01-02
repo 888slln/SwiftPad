@@ -22,6 +22,7 @@ mod lang;
 mod large;
 mod late;
 mod links;
+mod locale;
 mod markdown;
 mod menus;
 mod npp;
@@ -38,6 +39,7 @@ mod shell;
 mod table;
 mod themes;
 mod tidy;
+mod tree;
 #[cfg(not(feature = "offline"))]
 mod update;
 mod view;
@@ -105,11 +107,7 @@ fn plural(n: usize, one: &str) -> String {
     };
     format!("{} {one}{more}", group(n))
 }
-/// Whether this is a name such as "new 1", which SwiftPad gives by itself.
-fn numbered(name: &str) -> bool {
-    let n = name.strip_prefix("new ");
-    n.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-}
+use locale::numbered;
 unsafe fn title(h: HWND, s: &str) {
     SetWindowTextW(h, w(s).as_ptr());
 }
@@ -168,7 +166,8 @@ unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
     if save {
         return ask_file(h, &kinds::filter(), save, name, false);
     }
-    ask_file(h, "All files\0*.*\0Text files\0*.txt\0", save, name, true)
+    let (all, text) = (locale::word("All files"), locale::word("Text files"));
+    ask_file(h, &format!("{all}\0*.*\0{text}\0*.txt\0"), save, name, true)
 }
 unsafe fn ask_file(h: HWND, filter: &str, save: bool, name: &str, many: bool) -> Vec<PathBuf> {
     let mut b = vec![0u16; 32768];
@@ -227,6 +226,7 @@ const SUB: usize = 1_000_000;
 unsafe fn build(items: &[(usize, &str)], subs: &[HMENU]) -> HMENU {
     let m = CreatePopupMenu();
     for &(id, label) in items {
+        let label = &locale::text(label);
         if id == 0 {
             AppendMenuW(m, MF_SEPARATOR, 0, null());
         } else if id >= SUB {
@@ -331,21 +331,21 @@ unsafe fn menu() {
     );
     let tab = build(&[(381, "2"), (382, "4"), (383, "8")], &[]);
     let subs = [
-        recent, large, eol, case, lines, blanks, comment, clip, marks, zoom, tab,
+        recent,
+        large,
+        eol,
+        case,
+        lines,
+        blanks,
+        comment,
+        clip,
+        marks,
+        zoom,
+        tab,
+        locale::menu(),
     ];
     let languages: Vec<_> = lang::all().iter().map(|l| l.name).collect();
     let languages: Vec<_> = (400..).zip(languages).collect();
-    let mut themes = vec![(15, "Switch between light and dark"), sep];
-    for dark in [true, false] {
-        let all = themes::THEMES.iter().enumerate();
-        themes.extend(
-            all.filter(|t| t.1.dark == dark)
-                .map(|(i, t)| (themes::FIRST + i, t.name)),
-        );
-        if dark {
-            themes.push(sep)
-        }
-    }
     let menus: [&[(usize, &str)]; 12] = [
         &[
             (1, "New\tCtrl+N"),
@@ -459,6 +459,7 @@ unsafe fn menu() {
         &[
             (379, "Shortcut mapper…"),
             (380, "Editor font…"),
+            (SUB + 11, "SwiftPad language"),
             (390, "Larger text"),
             (391, "Smaller text"),
             sep,
@@ -502,7 +503,7 @@ unsafe fn menu() {
             (plugin::ADD, "Add plugin…"),
             (plugin::FOLDER, "Open plugins folder"),
         ],
-        &themes,
+        &[],
         &[
             #[cfg(not(feature = "offline"))]
             (398, "Check for updates…"),
@@ -513,8 +514,9 @@ unsafe fn menu() {
     ];
     let bar = CreateMenu();
     let own = menus.map(|items| build(items, &subs));
+    themes::fill(own[themes::MENU]);
     for (name, m) in chrome::MENUS.iter().zip(own) {
-        AppendMenuW(bar, MF_POPUP, m as usize, w(name).as_ptr());
+        AppendMenuW(bar, MF_POPUP, m as usize, w(locale::word(name)).as_ptr());
     }
     keys::collect(bar);
     UI.with(|u| {
@@ -536,6 +538,9 @@ struct Ui {
     first: usize,
     status: String,
     entries: Vec<Entry>,
+    /// Whether the entries are a folder, and not what a search found. And that folder.
+    tree: bool,
+    root: PathBuf,
     rows: Vec<usize>,
     side: i32,
     folder: String,
@@ -1326,6 +1331,7 @@ struct App {
     strip: std::cell::OnceCell<HWND>,
     top: bool,
     looked: std::time::Instant,
+    tree: tree::Tree,
     outline: outline::Outline,
     plan: Option<replace::Plan>,
     work: Option<mpsc::Receiver<replace::Report>>,
@@ -1496,7 +1502,9 @@ impl App {
     unsafe fn make_file_list(&self) {
         self.list.get_or_init(|| {
             let count = UI.with(|u| u.borrow().rows.len());
-            side_list(self.h, 50, FILE_ROW, count)
+            let list = side_list(self.h, 50, FILE_ROW, count);
+            tree::watch(list);
+            list
         });
     }
     unsafe fn make_symbol_list(&self) {
@@ -1638,31 +1646,37 @@ impl App {
                 let page = d
                     .page
                     .map(|n| {
-                        format!(
-                            "{} {} / {}",
-                            if d.get(2140) == 0 { "Editing" } else { "Page" },
-                            1 + n / PAGE,
-                            d.len.div_ceil(PAGE)
-                        )
+                        let form = match d.get(2140) {
+                            0 => "Editing {} / {}",
+                            _ => "Page {} / {}",
+                        };
+                        let all = d.len.div_ceil(PAGE).to_string();
+                        locale::fill(form, &[&(1 + n / PAGE).to_string(), &all])
                     })
                     .unwrap_or_default();
-                let mut caret = format!("Ln {}   Col {}", group(line as _), group(col as _));
+                let (row, place) = (group(line as _), group(col as _));
+                let mut caret = locale::fill("Ln {}   Col {}", &[&row, &place]);
                 if selected > 0 {
                     let rows = d.s(2166, d.get(2145), 0) - d.s(2166, d.get(2143), 0) + 1;
-                    caret += &format!("   Sel {} | {}", group(selected), group(rows as _));
+                    caret +=
+                        &locale::fill("   Sel {} | {}", &[&group(selected), &group(rows as _)]);
                 }
                 u.skin.stats = vec![
                     match table::kind(d.path.as_deref()) {
                         Some(kind) if d.lang.lexer.is_empty() => kind.into(),
-                        _ => d.lang.name.into(),
+                        _ => locale::word(d.lang.name).into(),
                     },
-                    d.enc.label().into(),
+                    locale::word(d.enc.label()).into(),
                     ["CRLF", "CR", "LF"][d.get(2030).min(2)].into(),
-                    format!("{} bytes   {}", group(bytes), plural(lines, "line")),
+                    locale::text(&format!(
+                        "{} bytes   {}",
+                        group(bytes),
+                        plural(lines, "line")
+                    )),
                     caret,
                     format!("{}%", ((base + zoom).max(2) * 100 + base / 2) / base),
                     page,
-                    if d.get(2187) != 0 { "OVR" } else { "INS" }.into(),
+                    locale::word(if d.get(2187) != 0 { "OVR" } else { "INS" }).into(),
                 ];
                 for (part, text) in u.skin.said.clone() {
                     u.skin.stats[part] = text
@@ -1674,7 +1688,7 @@ impl App {
                     .map(|d| {
                         d.path
                             .as_ref()
-                            .map_or("Not saved yet".into(), |p| p.display().to_string())
+                            .map_or(locale::text("Not saved yet"), |p| p.display().to_string())
                     })
                     .collect();
                 let dir = self
@@ -1889,7 +1903,7 @@ impl App {
             let dirty = self.docs[i].dirty();
             let mut body = format!("{}\n\nReload it to see the new version.", path.display());
             if dirty {
-                body += " You'll lose your unsaved changes."
+                body = locale::text(&body) + locale::word(" You'll lose your unsaved changes.")
             }
             if sheet::confirm(
                 self.h,
@@ -2270,9 +2284,11 @@ impl App {
             let mut all = self.docs.iter().filter(|d| d.path.is_none());
             !all.any(|d| d.title.as_ref() == Some(n))
         };
-        d.title = before
-            .filter(free)
-            .or_else(|| (1..).map(|i| format!("new {i}")).find(free));
+        d.title = before.filter(free).or_else(|| {
+            (1..)
+                .map(|i| locale::fill("new {i}", &[&i.to_string()]))
+                .find(free)
+        });
     }
     unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
         if let Some(path) = &p {
@@ -2356,9 +2372,11 @@ impl App {
             });
             Some(rx)
         };
-        self.root = Some(p);
+        let before = self.root.replace(p);
+        self.branch_root(before.as_deref());
         UI.with(|u| {
             let mut u = u.borrow_mut();
+            u.root = self.root.clone().unwrap_or_default();
             u.status.clear();
             u.skin.redraw = true
         });
@@ -2369,12 +2387,16 @@ impl App {
             u.entries.clear();
             u.rows.clear();
             u.side = side;
-            u.folder = "Loading…".into()
+            u.folder = locale::text("Loading…")
         });
         self.layout();
     }
     unsafe fn filter(&self) {
-        let q = self.prompt.typed(0).to_lowercase();
+        let filtering = self.prompt.mode == prompt::FILTER;
+        let q = match filtering {
+            true => self.prompt.typed(0).to_lowercase(),
+            false => String::new(),
+        };
         let count = UI.with(|u| {
             let mut u = u.borrow_mut();
             u.rows = u
@@ -2412,6 +2434,7 @@ impl App {
             self.check_disk(true);
         }
         self.arrivals();
+        self.branches();
         #[cfg(not(feature = "offline"))]
         update::finished(self);
         if let Some(Ok(res)) = self.rx.as_ref().map(mpsc::Receiver::try_recv) {
@@ -2432,22 +2455,29 @@ impl App {
                         u.folder = format!(
                             "{}   ·   {}",
                             name,
-                            n - v.first().is_some_and(|e| e.name == "..   Parent folder") as usize
+                            n - v.first().is_some_and(|e| e.name == PARENT) as usize
                         );
                         if self.scanning.is_some() {
                             let files = v.iter().filter(|e| !e.line).count();
                             u.folder = match keys::now(43, "F5") {
-                                k if k.is_empty() => plural(files, "file"),
-                                k => format!("{}   ·   {k} returns", plural(files, "file")),
+                                k if k.is_empty() => locale::text(&plural(files, "file")),
+                                k => {
+                                    let files = locale::text(&plural(files, "file"));
+                                    files + "   ·   " + &locale::fill("{k} returns", &[&k])
+                                }
                             };
                             found = Some((files, v.iter().map(|e| e.count).sum()));
                         }
+                        u.tree = self.scanning.is_none();
                         u.entries = v;
                         u.rows = (0..n).collect();
                     });
                     send(self.file_list(), LB_SETCOUNT, n, 0);
                     if self.prompt.mode == prompt::FILTER {
                         self.filter()
+                    }
+                    if self.scanning.is_none() {
+                        self.branch_start()
                     }
                     if let Some((files, matches)) = found {
                         self.found(files, matches)
@@ -2461,7 +2491,7 @@ impl App {
                 }
                 Err(e) => {
                     self.plan = None;
-                    UI.with(|u| u.borrow_mut().folder = "Unavailable".into());
+                    UI.with(|u| u.borrow_mut().folder = locale::text("Unavailable"));
                     sheet::tell(
                         self.h,
                         Tone::Fail,
@@ -2565,6 +2595,9 @@ impl App {
         d.syntax();
         d.theme();
         plugin::note(plugin::SAVED, h as usize);
+        if self.d().path.as_deref().is_some_and(themes::holds) {
+            self.theme_saved()
+        }
         true
     }
     unsafe fn confirm(&mut self) -> bool {
@@ -2726,33 +2759,16 @@ impl App {
                     self.layout()
                 }
             }
-            15 | themes::FIRST.. if id == 15 || id - themes::FIRST < themes::THEMES.len() => {
-                let dark = themes::choose(match id {
+            15 | themes::FIRST.. if id == 15 || id - themes::FIRST < themes::count() => {
+                themes::choose(match id {
                     15 => themes::other(),
                     id => id - themes::FIRST,
                 });
-                UI.with(|u| u.borrow_mut().dark = dark);
-                chrome::menu_theme(dark);
-                for list in [self.file_list(), self.symbol_list()] {
-                    if !list.is_null() {
-                        chrome::theme(list, dark);
-                    }
-                }
-                redraw(self.symbol_list());
-                redraw(self.landing.get().copied().unwrap_or(null_mut()));
-                for d in &self.docs {
-                    d.theme()
-                }
-                InvalidateRect(self.h, null(), 1);
-                redraw(self.file_list());
-                prompt::frame();
-                redraw(prompt::window());
-                if plugin::on() {
-                    dock::recolor();
-                    plugin::note(plugin::DARK, 0);
-                    plugin::note(plugin::STYLES, self.d().h as usize);
-                }
+                self.recolor()
             }
+            locale::FIRST..=locale::LAST => self.speak(id),
+            tree::TOGGLE => self.toggle_folder(arg as usize),
+            themes::MAKE | themes::FOLDER => self.own_theme(id),
             45 => {
                 if d.page.is_some() {
                     if matches!(d.enc, Encoding::Utf8 | Encoding::Bom) && d.range.end > 0 {
@@ -2898,12 +2914,7 @@ impl App {
                     let hit = u.entries.get(j)?.hit();
                     // A line belongs to the last file above it.
                     let e = u.entries[..=j].iter().rfind(|e| !e.line)?;
-                    let p = if e.path.as_os_str().is_empty() {
-                        self.root.as_ref()?.join(&e.name)
-                    } else {
-                        e.path.clone()
-                    };
-                    Some((p, hit))
+                    Some((tree::path(self.root.as_ref()?, e), hit))
                 });
                 if let Some((p, hit)) = p {
                     if self.prompt.mode == prompt::FILTER {
@@ -3161,6 +3172,7 @@ fn main() {
         if late::SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) == 0 {
             SetProcessDPIAware();
         }
+        locale::choose(&prefs.language);
         chrome::init(GetDpiForSystem() as i32);
 
         if LoadLibraryW(
@@ -3248,6 +3260,7 @@ fn main() {
             strip: Default::default(),
             top: false,
             looked: std::time::Instant::now(),
+            tree: Default::default(),
             outline: Default::default(),
             plan: None,
             work: None,

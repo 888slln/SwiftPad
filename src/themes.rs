@@ -3,9 +3,16 @@
 use super::*;
 use chrome::{blend, Colors};
 use std::cell::Cell;
+use std::path::PathBuf;
 
 /// The command of the first theme. The others follow.
 pub const FIRST: usize = 600;
+/// Its place among the menus, and the two commands at the end of it.
+pub const MENU: usize = 10;
+pub const MAKE: usize = 730;
+pub const FOLDER: usize = 731;
+/// So many of their own can people have.
+const MOST: usize = 100;
 
 pub struct Theme {
     pub name: &'static str,
@@ -42,7 +49,7 @@ const fn theme(name: &'static str, dark: bool, sheet: u32, ink: u32, accent: u32
 }
 // Comment, number, text, keyword, type, function, mark and error.
 #[rustfmt::skip]
-pub static THEMES: &[Theme] = &[
+static THEMES: &[Theme] = &[
     theme("SwiftPad Dark", true, 0x1e2029, 0xd6daea, 0xb9acff, 0x6f55dc, 0x443f68,
         [0x74829a, 0xf0b27c, 0x86dcca, 0xc4a9ff, 0x7fcbe6, 0x8ab6ff, 0xa4adc4, 0xff7d8f]),
     theme("SwiftPad Light", false, 0xffffff, 0x2b3147, 0x5840c4, 0x6950da, 0xd9d3ff,
@@ -83,6 +90,9 @@ pub static THEMES: &[Theme] = &[
         [0x59636e, 0x0550ae, 0x0a3069, 0xcf222e, 0x953800, 0x8250df, 0x116329, 0xb31d28]),
     theme("Gruvbox Light", false, 0xfbf1c7, 0x3c3836, 0x9d4a03, 0xa84b03, 0xe5d3a0,
         [0x766a5f, 0x8f3f71, 0x6b670e, 0x9d0006, 0x8f5a0c, 0x3a6b4a, 0xaf3a03, 0x9d0006]),
+    // The usual colours of Notepad++, with the lightest ones a bit darker.
+    theme("Notepad++", false, 0xffffff, 0x000000, 0x0a5fb4, 0x0067c0, 0xc0c0c0,
+        [0x008000, 0xc25a00, 0x757575, 0x0000ff, 0x8000ff, 0x202020, 0x000080, 0xd00000]),
     theme("One Light", false, 0xfafafa, 0x383a42, 0x2f62d9, 0x3a6ae0, 0xcfd8f3,
         [0x6f717a, 0x8f5f00, 0x3a7d39, 0xa626a4, 0x986801, 0x2f62d9, 0x0a6f9a, 0xca1243]),
     theme("Paper", false, 0xf6efdf, 0x3b342b, 0x8a4b20, 0x8f4f22, 0xe3d3b4,
@@ -93,9 +103,303 @@ pub static THEMES: &[Theme] = &[
         [0x6b7a7a, 0xc02c76, 0x1c7a73, 0x667400, 0x8d6800, 0x1d6fa8, 0xb54413, 0xc92b28]),
 ];
 thread_local! {
+    /// The themes in the folder, and the text of their files.
+    static ADDED: RefCell<Vec<(&'static Theme, String)>> = const { RefCell::new(vec![]) };
     static NOW: Cell<usize> = const { Cell::new(0) };
     /// The last dark and the last light one, which the sun and moon button goes between.
     static PAIR: Cell<(usize, usize)> = const { Cell::new((0, 1)) };
+}
+/// SwiftPad's themes, then those of the person who uses it.
+pub fn all() -> Vec<&'static Theme> {
+    let added: Vec<_> = ADDED.with(|v| v.borrow().iter().map(|t| t.0).collect());
+    THEMES.iter().chain(added).collect()
+}
+pub fn count() -> usize {
+    THEMES.len() + ADDED.with(|v| v.borrow().len())
+}
+fn get(i: usize) -> Option<&'static Theme> {
+    let added = || ADDED.with(|v| v.borrow().get(i - THEMES.len()).map(|t| t.0));
+    THEMES.get(i).or_else(added)
+}
+fn at(i: usize) -> &'static Theme {
+    get(i).unwrap_or(&THEMES[0])
+}
+pub fn folder() -> PathBuf {
+    prefs::folder().join("themes")
+}
+/// Whether a file is one of them.
+pub fn holds(file: &Path) -> bool {
+    file.parent() == Some(&folder())
+}
+/// What the parts are called in a file, with the roles last.
+const PARTS: [&str; 13] = [
+    "background",
+    "text",
+    "accent",
+    "button",
+    "selection",
+    "comment",
+    "number",
+    "string",
+    "keyword",
+    "type",
+    "function",
+    "operator",
+    "error",
+];
+fn color(text: &str) -> Option<u32> {
+    let text = text.trim();
+    let text = text.strip_prefix('#').unwrap_or(text);
+    let all = text.len() == 6 && text.bytes().all(|b| b.is_ascii_hexdigit());
+    all.then(|| u32::from_str_radix(text, 16).ok()).flatten()
+}
+/// A file with lines such as `text = #000000`.
+fn own(text: &str) -> [Option<u32>; 13] {
+    let mut all = [None; 13];
+    for line in text.lines() {
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        let name = name.trim();
+        if let Some(i) = PARTS.iter().position(|p| name.eq_ignore_ascii_case(p)) {
+            all[i] = color(value).or(all[i])
+        }
+    }
+    all
+}
+/// The same from a theme of Notepad++, or its `stylers.xml`.
+fn styler(xml: &str) -> [Option<u32>; 13] {
+    let mut all = [None; 13];
+    let mut code = false;
+    for tag in lang::tags(xml) {
+        let name = tag.find("name").unwrap_or("");
+        let take = |key| tag.find(key).and_then(color);
+        let (ink, back) = (take("fgColor"), take("bgColor"));
+        match tag.name {
+            "LexerType" => code = name == "cpp",
+            "WidgetStyle" if name == "Default Style" => (all[0], all[1]) = (back, ink),
+            "WidgetStyle" if name == "Selected text colour" => all[4] = back,
+            "WordsStyle" if code => {
+                let i = match name {
+                    "COMMENT" => 5,
+                    "NUMBER" => 6,
+                    "STRING" => 7,
+                    "INSTRUCTION WORD" => 8,
+                    "TYPE WORD" => 9,
+                    "OPERATOR" => 11,
+                    _ => continue,
+                };
+                all[i] = ink
+            }
+            _ => {}
+        }
+    }
+    all
+}
+/// Fill in what the file doesn't say.
+fn complete(name: &'static str, all: [Option<u32>; 13]) -> Option<Theme> {
+    if all.iter().all(Option::is_none) {
+        return None;
+    }
+    let light = |c: u32| (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114;
+    let dark = match (all[0], all[1]) {
+        (Some(back), _) => light(back) < 128_000,
+        (None, Some(ink)) => light(ink) > 128_000,
+        _ => true,
+    };
+    let base = &THEMES[!dark as usize];
+    let sheet = all[0].unwrap_or(base.sheet);
+    let accent = all[2].unwrap_or(base.accent);
+    let mut roles = base.roles;
+    for (role, own) in roles.iter_mut().zip(&all[5..]) {
+        *role = own.unwrap_or(*role)
+    }
+    Some(Theme {
+        name,
+        dark,
+        sheet,
+        ink: all[1].unwrap_or(base.ink),
+        accent,
+        button: all[3].unwrap_or(base.button),
+        select: all[4].unwrap_or(mix(sheet, accent, 30)),
+        roles,
+    })
+}
+/// Look at the files in the folder. Says whether anything changed.
+pub fn scan() -> bool {
+    let mut files = vec![];
+    for e in std::fs::read_dir(folder()).into_iter().flatten().flatten() {
+        let path = e.path();
+        let kind = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let xml = kind.eq_ignore_ascii_case("xml");
+        let small = e.metadata().is_ok_and(|m| m.is_file() && m.len() < 2 << 20);
+        let Some(name) = path.file_stem().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if small && (xml || kind.eq_ignore_ascii_case("txt")) {
+            files.push((name.to_owned(), xml, path.clone()))
+        }
+    }
+    files.sort();
+    files.truncate(MOST);
+    let old = ADDED.take();
+    let mut new: Vec<(&'static Theme, String)> = vec![];
+    for (mut name, xml, path) in files {
+        let Ok(text) = std::fs::read(path) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&text).into_owned();
+        while THEMES
+            .iter()
+            .chain(new.iter().map(|t| t.0))
+            .any(|t| t.name == name)
+        {
+            name += " 2"
+        }
+        // The same file as before keeps its place in memory.
+        let same = |t: &&(&'static Theme, String)| t.0.name == name && t.1 == text;
+        if let Some(t) = old.iter().find(same) {
+            new.push(t.clone());
+            continue;
+        }
+        let all = if xml { styler(&text) } else { own(&text) };
+        if let Some(t) = complete(name.leak(), all) {
+            new.push((Box::leak(Box::new(t)), text))
+        }
+    }
+    let same = |(a, b): (&(&Theme, String), &(&Theme, String))| std::ptr::eq(a.0, b.0);
+    let changed = old.len() != new.len() || !old.iter().zip(&new).all(same);
+    // The numbers can be others now.
+    let names = [NOW.get(), PAIR.get().0, PAIR.get().1].map(|i| {
+        let old = i.checked_sub(THEMES.len()).and_then(|i| old.get(i));
+        old.map(|t| t.0.name)
+    });
+    ADDED.set(new);
+    if changed {
+        let place = |name: Option<&str>, i| name.map_or(Some(i), find);
+        let (a, b) = PAIR.get();
+        let is = |i: &usize, dark| at(*i).dark == dark;
+        PAIR.set((
+            place(names[1], a).filter(|i| is(i, true)).unwrap_or(0),
+            place(names[2], b).filter(|i| is(i, false)).unwrap_or(1),
+        ));
+        take(place(names[0], NOW.get()).unwrap_or(0));
+    }
+    changed
+}
+/// Fill the menu.
+pub unsafe fn fill(m: HMENU) {
+    while RemoveMenu(m, 0, MF_BYPOSITION) != 0 {}
+    let line = || AppendMenuW(m, MF_SEPARATOR, 0, null());
+    let add = |id, name: &str| AppendMenuW(m, MF_STRING, id, w(name).as_ptr());
+    add(15, &locale::text("Switch between light and dark"));
+    let all = all();
+    let (built, own) = all.split_at(THEMES.len());
+    for dark in [true, false] {
+        line();
+        for (i, t) in built.iter().enumerate().filter(|t| t.1.dark == dark) {
+            add(FIRST + i, t.name);
+        }
+    }
+    line();
+    for (i, t) in own.iter().enumerate() {
+        add(FIRST + THEMES.len() + i, &t.name.replace('&', "&&"));
+    }
+    add(MAKE, &locale::text("Make your own theme…"));
+    add(FOLDER, &locale::text("Open themes folder"));
+}
+/// Before the menu opens, as there may be other files by now.
+pub unsafe fn renew() {
+    if scan() {
+        fill(chrome::own_menu(MENU))
+    }
+}
+/// Write the theme in use to a new file, as a start.
+fn make() -> std::io::Result<PathBuf> {
+    let t = at(NOW.get());
+    std::fs::create_dir_all(folder())?;
+    let names = (1..).map(|n| match n {
+        1 => "My theme.txt".to_owned(),
+        n => format!("My theme {n}.txt"),
+    });
+    let file = names.map(|n| folder().join(n)).find(|f| !f.exists());
+    let file = file.unwrap_or_default();
+    let values = [t.sheet, t.ink, t.accent, t.button, t.select];
+    let first = locale::word("Change a color and save this file to see it. The name of the file is the name of the theme.");
+    let second = locale::word(
+        "You can delete lines. Those colors then come from SwiftPad Dark or SwiftPad Light.",
+    );
+    let mut text = format!("{first}\r\n{second}\r\n\r\n");
+    for (name, value) in PARTS.iter().zip(values.iter().chain(&t.roles)) {
+        text += &format!("{name} = #{value:06X}\r\n")
+    }
+    std::fs::write(&file, text)?;
+    Ok(file)
+}
+impl App {
+    /// The commands at the end of the menu.
+    pub unsafe fn own_theme(&mut self, id: usize) {
+        if id == FOLDER {
+            let _ = std::fs::create_dir_all(folder());
+            let path = wide(&folder());
+            late::ShellExecuteW(
+                self.h,
+                w("open").as_ptr(),
+                path.as_ptr(),
+                null(),
+                null(),
+                SW_SHOW,
+            );
+            return;
+        }
+        match make() {
+            Ok(file) => {
+                let name = file.file_stem().and_then(|n| n.to_str()).map(str::to_owned);
+                renew();
+                if let Some(i) = name.and_then(|n| find(&n)) {
+                    choose(i);
+                }
+                self.recolor();
+                self.open(Some(file), false)
+            }
+            Err(e) => sheet::tell(
+                self.h,
+                Tone::Fail,
+                "Couldn't make the theme",
+                &e.to_string(),
+            ),
+        }
+    }
+    /// One of the files was saved, so show that.
+    pub unsafe fn theme_saved(&mut self) {
+        renew();
+        self.recolor()
+    }
+    /// Show everything in the theme that is in use now.
+    pub unsafe fn recolor(&mut self) {
+        let dark = at(NOW.get()).dark;
+        UI.with(|u| u.borrow_mut().dark = dark);
+        chrome::menu_theme(dark);
+        for list in [self.file_list(), self.symbol_list()] {
+            if !list.is_null() {
+                chrome::theme(list, dark);
+            }
+        }
+        redraw(self.symbol_list());
+        redraw(self.landing.get().copied().unwrap_or(null_mut()));
+        for d in &self.docs {
+            d.theme()
+        }
+        InvalidateRect(self.h, null(), 1);
+        redraw(self.file_list());
+        prompt::frame();
+        redraw(prompt::window());
+        if plugin::on() {
+            dock::recolor();
+            plugin::note(plugin::DARK, 0);
+            plugin::note(plugin::STYLES, self.d().h as usize);
+        }
+    }
 }
 pub fn now() -> usize {
     NOW.get()
@@ -103,16 +407,16 @@ pub fn now() -> usize {
 /// The theme in use. Some parts of plugins are always dark or light, so ask for that.
 fn pick(dark: bool) -> (usize, &'static Theme) {
     let i = NOW.get();
-    let i = match THEMES[i].dark == dark {
+    let i = match at(i).dark == dark {
         true => i,
         false if dark => PAIR.get().0,
         false => PAIR.get().1,
     };
-    (i, &THEMES[i])
+    (i, at(i))
 }
 /// Use this theme. Says whether it is dark.
 fn take(i: usize) -> bool {
-    let dark = THEMES[i].dark;
+    let dark = at(i).dark;
     let (a, b) = PAIR.get();
     PAIR.set(if dark { (i, b) } else { (a, i) });
     NOW.set(i);
@@ -121,7 +425,7 @@ fn take(i: usize) -> bool {
 /// The one that the sun and moon button shows next.
 pub fn other() -> usize {
     let (dark, light) = PAIR.get();
-    if THEMES[NOW.get()].dark {
+    if at(NOW.get()).dark {
         light
     } else {
         dark
@@ -132,7 +436,7 @@ fn find(name: &str) -> Option<usize> {
         // What earlier versions wrote.
         "dark" => Some(0),
         "light" => Some(1),
-        name => THEMES.iter().position(|t| t.name == name),
+        name => all().iter().position(|t| t.name == name),
     }
 }
 /// The file has the theme in use, and then the one to switch to.
@@ -145,12 +449,13 @@ fn read(text: &str) -> bool {
     take(first)
 }
 pub fn load() -> bool {
+    scan();
     read(&std::fs::read_to_string(prefs::folder().join("appearance")).unwrap_or_default())
 }
 /// Use this theme from now on.
 pub fn choose(i: usize) -> bool {
     let dark = take(i);
-    let text = format!("{}\n{}\n", THEMES[i].name, THEMES[other()].name);
+    let text = format!("{}\n{}\n", at(i).name, at(other()).name);
     prefs::write("appearance", &text);
     dark
 }
@@ -218,7 +523,7 @@ pub fn colors(dark: bool) -> Colors {
 /// The colours in the sample that the menu shows for a theme: behind the text, the text,
 /// and some of the code.
 pub fn sample(id: usize) -> Option<[u32; 5]> {
-    let t = THEMES.get(id.checked_sub(FIRST)?)?;
+    let t = get(id.checked_sub(FIRST)?)?;
     Some([t.sheet, t.ink, t.roles[3], t.roles[2], t.roles[1]])
 }
 pub fn role(role: lang::Role, dark: bool) -> u32 {
@@ -339,5 +644,37 @@ mod tests {
         }
         PAIR.set((0, 1));
         take(0);
+    }
+    #[test]
+    fn reads_own_themes() {
+        // The one from the request: an eye-care background with black text.
+        let t = complete(
+            "a",
+            own("note\nBackground = #C7EDCC\ntext=000000\ntext = oops\n"),
+        )
+        .unwrap();
+        assert_eq!((t.sheet, t.ink, t.dark), (0xc7edcc, 0, false));
+        assert_eq!(t.roles, THEMES[1].roles);
+        let t = complete("a", own("background = #101010")).unwrap();
+        assert!(t.dark && t.ink == THEMES[0].ink);
+        for bad in [
+            "",
+            "hello",
+            "text = red",
+            "text = #12345",
+            "text = #12345é",
+            "= #123456",
+        ] {
+            assert!(complete("a", own(bad)).is_none(), "{bad}");
+        }
+        let xml = r#"<NotepadPlus><LexerStyles><LexerType name="cpp" desc="C++" ext="">
+            <WordsStyle name="COMMENT" styleID="1" fgColor="008000" bgColor="C7EDCC" />
+            <WordsStyle name="STRING" styleID="6" fgColor="808080" bgColor="C7EDCC" /></LexerType>
+            <LexerType name="java"><WordsStyle name="STRING" fgColor="FF0000" /></LexerType></LexerStyles>
+            <GlobalStyles><WidgetStyle name="Default Style" styleID="32" fgColor="000000" bgColor="C7EDCC" />
+            <WidgetStyle name="Selected text colour" styleID="0" bgColor="C0C0C0" /></GlobalStyles></NotepadPlus>"#;
+        let t = complete("a", styler(xml)).unwrap();
+        assert_eq!((t.sheet, t.ink, t.select), (0xc7edcc, 0, 0xc0c0c0));
+        assert_eq!((t.roles[0], t.roles[2]), (0x008000, 0x808080));
     }
 }

@@ -80,14 +80,15 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **Links** | Web and mail addresses are underlined in every file, and Ctrl+click opens them |
 | **Shortcuts** | Change any of them in a shortcut mapper like the one in Notepad++ |
 | **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. The first start brings over your tabs from Notepad++. Name a tab without saving it, drag tabs, split the view, or save sets of files as sessions |
-| **Files** | Folder panel, recent files and live log following |
+| **Files** | Folder panel with folders that expand, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
 | **Markdown** | Press F9 to see it formatted and keep typing. Symbols hide until the caret is next to them |
 | **CSV** | See columns lined up with lines between them, without changing the file. F9 turns it on or off |
 | **JSON&nbsp;and&nbsp;XML** | Tidy, minify and check, with mistakes shown right under their line |
 | **Plugins** | Runs plugins made for 64-bit Notepad++, with their menus, panels, toolbar buttons and shortcuts |
 | **Formats** | UTF-8, UTF-16 and ANSI, with Windows, Unix and old Mac line endings |
-| **Look** | 24 dark and light themes, sharp text on every monitor, document map, full screen, zoom, printing |
+| **Look** | 25 dark and light themes, one of them with the colors of Notepad++, or make your own. Also sharp text on every monitor, document map, full screen, zoom, printing |
+| **Languages** | English, Brazilian Portuguese and Simplified Chinese, and you can [add another](docs/translating.md) |
 
 See the [guide](docs/guide.md) for details.
 
@@ -149,7 +150,7 @@ All results are medians on a Ryzen 5 5600X with an NVMe SSD and Windows 11. [Ful
 SwiftPad is a separate project, not a version of Notepad++, and isn't affiliated with it. Notepad++ is mature and has more features. SwiftPad is new and focuses on speed and a simple window. It doesn't have these yet:
 
 - Support for every plugin. [Many popular Notepad++ plugins](docs/guide.md#plugins) already run in SwiftPad, and support for more will come over time. You download plugins yourself for now.
-- Saved macros, a shortcut editor and custom languages.
+- Saved macros and custom languages.
 - Project workspaces.
 - Text encodings other than UTF-8, UTF-16 and your PC's ANSI code page.
 

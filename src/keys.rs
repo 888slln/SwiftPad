@@ -224,10 +224,11 @@ pub fn now(id: usize, usual: &str) -> String {
 /// Put the keys into a tip such as "Save  (Ctrl+S)".
 pub fn tip(id: usize, s: &str) -> String {
     let Some((name, keys)) = s.strip_suffix(')').and_then(|s| s.split_once("  (")) else {
-        return s.into();
+        return locale::text(s);
     };
+    let name = locale::text(name);
     match now(id, keys) {
-        keys if keys.is_empty() => name.into(),
+        keys if keys.is_empty() => name,
         keys => format!("{name}  ({keys})"),
     }
 }
@@ -247,7 +248,7 @@ pub unsafe fn collect(bar: HMENU) {
             let id = GetMenuItemID(m, i) as usize;
             // Recent files, languages and themes aren't always the same.
             if name.is_empty()
-                || matches!(id, 0 | 350..=360 | 400..=499)
+                || matches!(id, 0 | 350..=360 | 400..=499 | locale::FIRST..=locale::LAST)
                 || themes::sample(id).is_some()
             {
                 continue;
@@ -270,7 +271,7 @@ pub unsafe fn collect(bar: HMENU) {
         rows.push(Row {
             id,
             group: group.into(),
-            name: name.into(),
+            name: locale::text(name),
             mark: id.to_string(),
             usual: parse(keys),
             keys: None,

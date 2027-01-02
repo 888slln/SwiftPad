@@ -859,8 +859,8 @@ pub unsafe fn run(h: HWND, id: usize) {
                 sheet::tell(
                     h,
                     Tone::Warn,
-                    &format!("{name} stopped working"),
-                    "SwiftPad turned the plugin off until you open SwiftPad again. Your files are fine.",
+                    &format!("{name} 已停止工作"),
+                    "SwiftPad 已禁用该插件，直到你再次打开 SwiftPad。你的文件未受影响。",
                 );
             }
         }
@@ -885,8 +885,8 @@ pub unsafe fn run(h: HWND, id: usize) {
                     sheet::tell(
                         h,
                         Tone::Warn,
-                        &format!("{name} had a problem"),
-                        "The command stopped halfway, so check your text before you save it. A newer version of the plugin may help.",
+                        &format!("{name} 出了问题"),
+                        "命令执行到一半中止了，保存前请检查文本。插件的更新版本或许能解决此问题。",
                     );
                 }
             }
@@ -1034,7 +1034,7 @@ pub fn rows() -> Vec<keys::Row> {
                 let label = plain_label(item);
                 rows.push(keys::Row {
                     id,
-                    group: "Plugins".into(),
+                    group: "插件".into(),
                     name: format!("{} > {label}", p.name),
                     mark: format!("{}|{label}", p.file),
                     usual: find(&v.usual),
@@ -1307,8 +1307,8 @@ unsafe fn start(h: HWND) {
         sheet::tell(
             h,
             Tone::Warn,
-            &format!("{name} is turned off"),
-            "SwiftPad closed while it was loading this plugin. You can turn it on again in the Plugins menu.",
+            &format!("{name} 已关闭"),
+            "加载此插件时 SwiftPad 被关闭。你可以在「插件」菜单中重新启用它。",
         );
     }
     let mut failed = vec![];
@@ -1323,7 +1323,7 @@ unsafe fn start(h: HWND) {
         if on {
             if let Err(e) = load(h, &name) {
                 failed.push(format!("{name}: {e}"));
-                list_missing(&name, "not loaded")
+                list_missing(&name, "未加载")
             }
         } else {
             list_missing(&name, "off")
@@ -1334,7 +1334,7 @@ unsafe fn start(h: HWND) {
         sheet::tell(
             h,
             Tone::Fail,
-            "Some plugins couldn't be loaded",
+            "部分插件无法加载",
             &failed.join("\n\n"),
         );
     }
@@ -1390,15 +1390,15 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
         0,
     );
     if fault {
-        return Err("It stopped working while it was loading.".into());
+        return Err("它在加载时停止工作。".into());
     }
     let dll = dll as HMODULE;
     if dll.is_null() {
         return Err(match GetLastError() {
             ERROR_MOD_NOT_FOUND => {
-                "It needs another file that isn't there. Many plugins need the Microsoft Visual C++ Redistributable.".into()
+                "它需要的另一个文件不存在。许多插件需要 Microsoft Visual C++ 可再发行组件。".into()
             }
-            ERROR_PROC_NOT_FOUND => "It needs a newer version of Windows or of another file.".into(),
+            ERROR_PROC_NOT_FOUND => "它需要更新版本的 Windows 或其他文件。".into(),
             _ => std::io::Error::last_os_error().to_string(),
         });
     }
@@ -1415,10 +1415,10 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
     ]
     .map(find);
     if set == 0 || funcs == 0 {
-        return Err("This isn't a Notepad++ plugin.".into());
+        return Err("这不是 Notepad++ 插件。".into());
     }
     if unicode != 0 && guard(unicode, 0, 0, 0).0 & 0xff == 0 {
-        return Err("It's too old. SwiftPad needs a version that supports Unicode.".into());
+        return Err("它版本过旧。SwiftPad 需要支持 Unicode 的版本。".into());
     }
     ON.store(true, Relaxed);
     look(|a| follow(a, true));
@@ -1428,7 +1428,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
         editor,
         second,
     };
-    let failed = "It stopped working while it was starting.";
+    let failed = "它在启动时停止工作。";
     if guard(set, &raw mut handles as usize, 0, 0).1 {
         return Err(failed.into());
     }
@@ -1456,7 +1456,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
     };
     let first = host(|v| v.plugins.last().map_or(FIRST, |p| p.first + p.count));
     if first + count > FREE {
-        return Err("There are too many plugins.".into());
+        return Err("插件数量过多。".into());
     }
     add_languages(name, dll);
     let sub = CreatePopupMenu();
@@ -1507,7 +1507,7 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
     if count > 0 {
         AppendMenuW(sub, MF_SEPARATOR, 0, null());
     }
-    let label = w("Turn off or remove…");
+    let label = w("关闭或移除…");
     AppendMenuW(sub, MF_STRING, MANAGE + manage, label.as_ptr());
     entry(MF_POPUP, sub as usize, &shown);
     for id in ticks {
@@ -1573,8 +1573,8 @@ fn check(path: &Path) -> Result<(), String> {
     read().map_err(|e| e.to_string())?;
     match kind {
         [b'P', b'E', 0, 0, 0x64, 0x86] => Ok(()),
-        [b'P', b'E', ..] => Err("It's the 32-bit version. SwiftPad needs the 64-bit one.".into()),
-        _ => Err("This isn't a plugin file.".into()),
+        [b'P', b'E', ..] => Err("这是 32 位版本，SwiftPad 需要 64 位版本。".into()),
+        _ => Err("这不是插件文件。".into()),
     }
 }
 /// Everything is loaded, so plugins can start.
@@ -1634,32 +1634,32 @@ unsafe fn manage(h: HWND, i: usize) {
     };
     let (switch, now) = if on {
         (
-            "Turn off",
-            "This takes effect when you open SwiftPad again.",
+            "关闭",
+            "下次打开 SwiftPad 时生效。",
         )
     } else {
-        ("Turn on", "SwiftPad doesn't load this plugin.")
+        ("启用", "SwiftPad 未加载此插件。")
     };
     let pick = sheet::choose(
         h,
         Tone::Ask,
         &name,
         now,
-        &[(IDYES, switch), (IDNO, "Remove"), (IDCANCEL, "Cancel")],
+        &[(IDYES, switch), (IDNO, "移除"), (IDCANCEL, "取消")],
         IDYES,
     );
     match pick {
         IDYES if on => {
             change_notes("off", &name, true);
             host(|v| v.known[i].on = false);
-            prefs::note(format!("{name} is off from the next start"));
+            prefs::note(format!("{name} 将在下次启动时关闭"));
         }
         IDYES => {
             change_notes("off", &name, false);
             change_notes("remove", &name, false);
             host(|v| v.known[i].on = true);
             if loaded(&name) {
-                return prefs::note(format!("{name} stays on"));
+                return prefs::note(format!("{name} 保持启用"));
             }
             unlist(i);
             bring_in(h, &name);
@@ -1669,10 +1669,10 @@ unsafe fn manage(h: HWND, i: usize) {
             let sure = sheet::confirm(
                 h,
                 Tone::Warn,
-                &format!("Remove {name}?"),
-                &format!("This deletes {}. Its settings stay.", folder.display()),
-                "Remove",
-                "Cancel",
+                &format!("移除 {name}？"),
+                &format!("这将删除 {}。其设置会保留。", folder.display()),
+                "移除",
+                "取消",
             );
             if !sure {
                 return;
@@ -1680,11 +1680,11 @@ unsafe fn manage(h: HWND, i: usize) {
             if !loaded(&name) && fs::remove_dir_all(&folder).is_ok() {
                 change_notes("off", &name, false);
                 unlist(i);
-                prefs::note(format!("Removed {name}"));
+                prefs::note(format!("已移除 {name}"));
             } else {
                 change_notes("remove", &name, true);
                 host(|v| v.known[i].on = false);
-                prefs::note(format!("{name} will be gone when you open SwiftPad again"));
+                prefs::note(format!("再次打开 SwiftPad 时 {name} 将被移除"));
             }
         }
         _ => {}
@@ -1710,10 +1710,10 @@ unsafe fn bring_in(h: HWND, name: &str) {
                 call(i, f, &raw mut n as usize, 0, 0);
             }
             with(|a| a.layout());
-            prefs::note(format!("{name} is ready in the Plugins menu"));
+            prefs::note(format!("{name} 已就绪，可在「插件」菜单中使用"));
         }
         Err(e) => {
-            sheet::tell(h, Tone::Fail, &format!("Couldn't load {name}"), &e);
+            sheet::tell(h, Tone::Fail, &format!("无法加载 {name}"), &e);
         }
     }
 }
@@ -1725,10 +1725,10 @@ unsafe fn add(h: HWND) {
             let sure = sheet::confirm(
                 h,
                 Tone::Warn,
-                &format!("Add {name}?"),
-                "Only add plugins you trust. A plugin can do anything your account can.",
-                "Add plugin",
-                "Cancel",
+                &format!("添加 {name}？"),
+                "只添加你信任的插件。插件可以执行你的账户能做的任何操作。",
+                "添加插件",
+                "取消",
             );
             if !sure {
                 let _ = fs::remove_dir_all(stage);
@@ -1737,12 +1737,12 @@ unsafe fn add(h: HWND) {
             install(h, &name, &stage);
         }
         Err(e) => {
-            sheet::tell(h, Tone::Fail, "Couldn't add the plugin", &e);
+            sheet::tell(h, Tone::Fail, "无法添加插件", &e);
         }
     }
 }
 unsafe fn pick(h: HWND) -> Option<PathBuf> {
-    ask_file(h, "Plugins (*.dll, *.zip)\0*.dll;*.zip\0", false, "", false).pop()
+    ask_file(h, "插件 (*.dll, *.zip)\0*.dll;*.zip\0", false, "", false).pop()
 }
 /// Copy a plugin next to where it will be, and find out its name.
 unsafe fn unpack(from: &Path) -> Result<(String, PathBuf), String> {
@@ -1777,7 +1777,7 @@ unsafe fn fill(from: &Path, stage: &Path) -> Result<String, String> {
     let ending = from.extension().unwrap_or_default().to_ascii_lowercase();
     if ending == "zip" {
         if !expand(from, stage) {
-            return Err("The ZIP file couldn't be opened.".into());
+            return Err("无法打开该 ZIP 文件。".into());
         }
     } else if ending == "dll" {
         check(from)?;
@@ -1792,7 +1792,7 @@ unsafe fn fill(from: &Path, stage: &Path) -> Result<String, String> {
         };
         copied.map_err(|e| e.to_string())?;
     } else {
-        return Err("Pick a plugin's .dll file, or the .zip file it came in.".into());
+        return Err("请选择插件的 .dll 文件，或它所在的 .zip 文件。".into());
     }
     // Some ZIP files have everything in one more folder.
     let mut root = stage.to_owned();
@@ -1807,7 +1807,7 @@ unsafe fn fill(from: &Path, stage: &Path) -> Result<String, String> {
             _ => break,
         }
     }
-    let mut problem = "There is no plugin in this file.".to_owned();
+    let mut problem = "此文件中没有插件。".to_owned();
     let mut files: Vec<_> = fs::read_dir(&root)
         .map_err(|e| e.to_string())?
         .flatten()
@@ -1873,8 +1873,8 @@ unsafe fn install(h: HWND, name: &str, stage: &Path) {
     if loaded(name) {
         // Windows keeps the files of a loaded plugin locked.
         match fs::rename(stage, &later) {
-            Ok(()) => prefs::note(format!("Open SwiftPad again to finish updating {name}")),
-            Err(e) => sheet::tell(h, Tone::Fail, "Couldn't add the plugin", &e.to_string()),
+            Ok(()) => prefs::note(format!("再次打开 SwiftPad 以完成 {name} 的更新")),
+            Err(e) => sheet::tell(h, Tone::Fail, "无法添加插件", &e.to_string()),
         }
         return;
     }
@@ -1885,7 +1885,7 @@ unsafe fn install(h: HWND, name: &str, stage: &Path) {
     };
     if let Err(e) = moved {
         let _ = fs::remove_dir_all(stage);
-        return sheet::tell(h, Tone::Fail, "Couldn't add the plugin", &e.to_string());
+        return sheet::tell(h, Tone::Fail, "无法添加插件", &e.to_string());
     }
     match known {
         Some(i) => {

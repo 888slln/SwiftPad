@@ -1,0 +1,16 @@
+Text document	文本文档
+Text and code editor	文本与代码编辑器
+Set up	设置
+Update	更新
+Remove	移除
+Cancel	取消
+Text files in Windows	Windows 中的文本文件
+Couldn't change the Windows settings	无法更改 Windows 设置
+Text files are set up	文本文件已设置完成
+To open them with a double-click, choose SwiftPad as the default app in Windows Settings.	要双击打开它们，请在 Windows 设置中选择 SwiftPad 作为默认应用。
+Open Settings	打开设置
+Done	完成
+SwiftPad is in Open with and in the right-click menu of files, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder.	SwiftPad 已加入「打开方式」和文件的右键菜单，它打开的文本文件也有自己的图标。如果移动了 SwiftPad 文件夹，请点击更新。
+This adds SwiftPad to Open with, puts Edit with SwiftPad in the right-click menu of files, and gives the text files it opens their own icon. You can remove it here later.	这会将 SwiftPad 添加到「打开方式」，在文件右键菜单中加入「使用 SwiftPad 编辑」，并为它打开的文本文件设置专属图标。之后可以在这里移除。
+Removed SwiftPad from Open with and the right-click menu	已将 SwiftPad 从「打开方式」和右键菜单中移除
+Edit with SwiftPad	使用 SwiftPad 编辑

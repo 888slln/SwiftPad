@@ -1,0 +1,17 @@
+There's nothing to repeat before *, +, ? or {.	*、+、? 或 { 前面没有可重复的内容。
+There are too many groups inside each other.	嵌套的分组过多。
+In { } the smaller number comes first.	在 { } 中应先写较小的数字。
+After (? comes one of :, =, !, <= or <!.	(? 后面必须是 :、=、!、<= 或 <! 之一。
+A ( has no closing ).	( 缺少对应的 )。
+\\x needs 2 and \\u needs 4 hexadecimal digits.	\\x 需要 2 位、\\u 需要 4 位十六进制数字。
+That \\u number isn't a character.	该 \\u 编号不是有效字符。
+\\{c} has no meaning here.	\\{c} 在此处没有含义。
+The \\ at the end needs a character after it.	末尾的 \\ 后面还需要一个字符。
+There's no group {n} before \\{n}.	\\{n} 前面没有第 {n} 个分组。
+A [ has no closing ].	[ 缺少对应的 ]。
+A range such as a-z starts with the lower character.	像 a-z 这样的范围应以较小的字符开头。
+A range such as a-z needs one character on each side.	像 a-z 这样的范围两端各需要一个字符。
+[:{name}:] isn't a known class.	[:{name}:] 不是已知的字符类。
+A ) has no ( before it.	) 前面没有对应的 (。
+This pattern is too long.	此正则表达式过长。
+The pattern has no group {number}.	该正则表达式中没有第 {number} 个分组。

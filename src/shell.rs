@@ -95,10 +95,10 @@ impl Hive {
     pub unsafe fn drop_key(&self, key: &str) {
         RegDeleteTreeW(HKEY_CURRENT_USER, self.path(key).as_ptr());
     }
-    /// Add "Edit with SwiftPad" to the menu of every file.
+    /// Add "使用 SwiftPad 编辑" to the menu of every file.
     pub unsafe fn add_menu(&self, exe: &Path) -> std::io::Result<()> {
         let exe = exe.display();
-        self.set(MENU, "", "Edit with SwiftPad")?;
+        self.set(MENU, "", "使用 SwiftPad 编辑")?;
         self.set(MENU, "Icon", &format!("\"{exe}\",-1"))?;
         // Without this, Windows leaves it out when more than 15 files are selected.
         self.set(MENU, "MultiSelectModel", "Player")?;
@@ -123,10 +123,10 @@ impl Hive {
             self.set(&format!("{open}\\command"), "", &command)?;
         }
         self.add_menu(path)?;
-        self.set(&format!("Classes\\{DOCUMENT}"), "", "Text document")?;
+        self.set(&format!("Classes\\{DOCUMENT}"), "", "文本文档")?;
         let about = "SwiftPad\\Capabilities";
         self.set(about, "ApplicationName", "SwiftPad")?;
-        self.set(about, "ApplicationDescription", "Text and code editor")?;
+        self.set(about, "ApplicationDescription", "文本与代码编辑器")?;
         self.set(about, "ApplicationIcon", &format!("\"{exe}\",-1"))?;
         for t in TYPES {
             self.set(
@@ -225,14 +225,14 @@ pub unsafe fn choose_default(h: HWND) {
 pub unsafe fn ask(h: HWND) {
     let known = USER.has("SwiftPad\\Capabilities");
     let body = if known {
-        "SwiftPad is in Open with and in the right-click menu of files, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder."
+        "SwiftPad 已加入「打开方式」和文件的右键菜单，它打开的文本文件也有自己的图标。如果移动了 SwiftPad 文件夹，请点击更新。"
     } else {
-        "This adds SwiftPad to Open with, puts Edit with SwiftPad in the right-click menu of files, and gives the text files it opens their own icon. You can remove it here later."
+        "这会将 SwiftPad 添加到「打开方式」，在文件右键菜单中加入「使用 SwiftPad 编辑」，并为它打开的文本文件设置专属图标。之后可以在这里移除。"
     };
-    let first = [(IDYES, "Set up"), (IDCANCEL, "Cancel")];
-    let again = [(IDYES, "Update"), (IDNO, "Remove"), (IDCANCEL, "Cancel")];
+    let first = [(IDYES, "设置"), (IDCANCEL, "取消")];
+    let again = [(IDYES, "更新"), (IDNO, "移除"), (IDCANCEL, "取消")];
     let buttons: &[_] = if known { &again } else { &first };
-    let pick = sheet::choose(h, Tone::Ask, "Text files in Windows", body, buttons, IDYES);
+    let pick = sheet::choose(h, Tone::Ask, "Windows 中的文本文件", body, buttons, IDYES);
     if pick != IDYES && pick != IDNO {
         return;
     }
@@ -240,20 +240,20 @@ pub unsafe fn ask(h: HWND) {
         return sheet::tell(
             h,
             Tone::Fail,
-            "Couldn't change the Windows settings",
+            "无法更改 Windows 设置",
             &e.to_string(),
         );
     }
     if pick == IDNO {
-        return prefs::note("Removed SwiftPad from Open with and the right-click menu");
+        return prefs::note("已将 SwiftPad 从「打开方式」和右键菜单中移除");
     }
     if sheet::confirm(
         h,
         Tone::Ask,
-        "Text files are set up",
-        "To open them with a double-click, choose SwiftPad as the default app in Windows Settings.",
-        "Open Settings",
-        "Done",
+        "文本文件已设置完成",
+        "要双击打开它们，请在 Windows 设置中选择 SwiftPad 作为默认应用。",
+        "打开设置",
+        "完成",
     ) {
         choose_default(h)
     }
@@ -283,7 +283,7 @@ mod tests {
             );
             is("Classes\\.txt\\OpenWithProgids", DOCUMENT, "");
             is("SwiftPad\\Capabilities\\FileAssociations", ".txt", DOCUMENT);
-            is(MENU, "", "Edit with SwiftPad");
+            is(MENU, "", "使用 SwiftPad 编辑");
             is(
                 &format!("{MENU}\\command"),
                 "",

@@ -100,8 +100,8 @@ const fn lang(
 }
 const JS: &str = "abstract any as async await boolean break case catch class const constructor continue debugger declare default delete do else enum export extends false finally for from function get if implements import in instanceof interface keyof let namespace never new null number object of private protected public readonly return set static string super switch symbol this throw true try type typeof undefined unknown var void while with yield";
 static LANGS: &[Lang] = &[
-    lang("Plain text", "", "txt log text", "", NONE, &[], &[]),
-    lang("Batch", "batch", "bat cmd nt", "REM", NONE, &[(0, "assoc break call cd chdir cls cmd color copy date del dir do echo else endlocal erase errorlevel exist exit for ftype goto if in md mkdir mklink move not nul off on path pause popd prompt pushd rd ren rename rmdir set setlocal shift start time title type ver verify vol")],
+    lang("纯文本", "", "txt log text", "", NONE, &[], &[]),
+    lang("批处理", "batch", "bat cmd nt", "REM", NONE, &[(0, "assoc break call cd chdir cls cmd color copy date del dir do echo else endlocal erase errorlevel exist exit for ftype goto if in md mkdir mklink move not nul off on path pause popd prompt pushd rd ren rename rmdir set setlocal shift start time title type ver verify vol")],
         &[(Comment, &[1]), (Keyword, &[2]), (Func, &[3]), (Mark, &[4, 7]), (Type, &[5]), (Number, &[6])]),
     lang("C", "cpp", "c h", "//", SLASH, &[(0, "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Bool _Static_assert"), (1, "FILE NULL bool false int16_t int32_t int64_t int8_t intptr_t ptrdiff_t size_t ssize_t true uint16_t uint32_t uint64_t uint8_t uintptr_t wchar_t")], C),
     lang("C#", "cpp", "cs csx", "//", SLASH, &[(0, "abstract as async await base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach get goto if implicit in init int interface internal is lock long namespace new null object operator out override params partial private protected public readonly record ref return sbyte sealed set short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using value var virtual void volatile when where while with yield")], C),
@@ -110,7 +110,7 @@ static LANGS: &[Lang] = &[
         &[(Comment, &[1]), (Text, &[2, 3, 4, 13]), (Keyword, &[5, 9, 10, 11, 12]), (Type, &[6, 8]), (Func, &[7]), (Number, &[14])]),
     lang("CSS", "css", "css scss less", "", SLASH, &[(0, "align-content align-items align-self animation background background-color background-image background-position background-size border border-bottom border-collapse border-color border-left border-radius border-right border-top bottom box-shadow box-sizing clear color column-gap content cursor display fill filter flex flex-basis flex-direction flex-grow flex-shrink flex-wrap float font font-family font-size font-style font-weight gap grid grid-area grid-column grid-gap grid-row grid-template-columns grid-template-rows height justify-content justify-items left letter-spacing line-height list-style margin margin-bottom margin-left margin-right margin-top max-height max-width min-height min-width object-fit opacity order outline overflow overflow-x overflow-y padding padding-bottom padding-left padding-right padding-top pointer-events position right row-gap stroke text-align text-decoration text-overflow text-transform top transform transition user-select vertical-align visibility white-space width word-break z-index")],
         &[(Keyword, &[1]), (Func, &[2, 10]), (Type, &[3, 4, 17, 18, 19, 20, 21, 23]), (Mark, &[5]), (Type, &[6, 7, 15]), (Number, &[8]), (Comment, &[9]), (Error, &[11]), (Keyword, &[12, 22]), (Text, &[13, 14, 16])]),
-    lang("Diff", "diff", "diff patch", "", NONE, &[], &[(Comment, &[1]), (Keyword, &[2, 3]), (Func, &[4]), (Error, &[5, 8, 10]), (Text, &[6, 9, 11]), (Number, &[7])]),
+    lang("差异", "diff", "diff patch", "", NONE, &[], &[(Comment, &[1]), (Keyword, &[2, 3]), (Func, &[4]), (Error, &[5, 8, 10]), (Text, &[6, 9, 11]), (Number, &[7])]),
     lang("Go", "cpp", "go", "//", SLASH, &[(0, "break case chan const continue default defer else fallthrough false for func go goto if import interface iota map nil package range return select struct switch true type var"), (1, "any append bool byte cap clear close complex128 complex64 copy delete error float32 float64 int int16 int32 int64 int8 len make max min new panic print println recover rune string uint uint16 uint32 uint64 uint8 uintptr")], C),
     lang("HTML", "hypertext", "html htm xhtml shtml vue svelte", "", ANGLE, &[(0, "a abbr address article aside audio b blockquote body br button canvas caption code col div dl dt dd em embed fieldset figure figcaption footer form h1 h2 h3 h4 h5 h6 head header hr html i iframe img input label legend li link main meta nav ol option p picture pre script section select small source span strong style sub summary sup svg table tbody td template textarea tfoot th thead title tr u ul video"), (1, JS)], HTML),
     lang("INI", "props", "ini inf cfg conf properties reg url editorconfig gitconfig env", ";", NONE, &[], &[(Comment, &[1]), (Keyword, &[2]), (Mark, &[3]), (Text, &[4]), (Type, &[5])]),
@@ -329,15 +329,15 @@ mod tests {
             ("main.rs", "Rust"),
             ("CMakeLists.txt", "CMake"),
             ("Makefile", "Makefile"),
-            ("notes.TXT", "Plain text"),
+            ("notes.TXT", "纯文本"),
             ("a.b.py", "Python"),
             (".bashrc", "Shell"),
-            ("unknown.zzz", "Plain text"),
-            ("noextension", "Plain text"),
+            ("unknown.zzz", "纯文本"),
+            ("noextension", "纯文本"),
         ] {
             assert_eq!(detect(Some(Path::new(file))).name, want, "{file}");
         }
-        assert_eq!(detect(None).name, "Plain text");
+        assert_eq!(detect(None).name, "纯文本");
     }
     #[test]
     fn plugins_add_languages() {

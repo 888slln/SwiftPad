@@ -88,14 +88,14 @@ unsafe fn offer(h: HWND, label: &str, tip: &str) {
 }
 unsafe fn available(h: HWND, version: &str) {
     FOUND.set(Some(version.into()));
-    let tip = format!("Update to SwiftPad {version} and restart");
-    offer(h, "Update available", &tip)
+    let tip = format!("更新到 SwiftPad {version} 并重启");
+    offer(h, "有可用更新", &tip)
 }
 /// Look for updates a while after the start, so that it stays fast.
 pub unsafe fn arm(h: HWND) {
     if std::env::var_os(NEW).is_some() {
         std::env::remove_var(NEW);
-        prefs::note(format!("SwiftPad was updated to version {VERSION}"));
+        prefs::note(format!("SwiftPad 已更新到版本 {VERSION}"));
         shell::join_menu();
     }
     if !prefs::get().updates {
@@ -133,22 +133,22 @@ pub unsafe fn check(app: &App) {
     if READY.load(SeqCst) {
         accept(app)
     } else if begin(app.h, Job::Ask) {
-        prefs::note("Looking for an update…");
+        prefs::note("正在检查更新…");
     }
 }
 /// What a restart can't bring back, besides what can be undone.
 unsafe fn losses(app: &App) -> Vec<&'static str> {
     let any = [
-        (app.comparing(), "the comparison"),
-        (app.panes.is_some() && !app.comparing(), "the split view"),
+        (app.comparing(), "比较结果"),
+        (app.panes.is_some() && !app.comparing(), "分屏视图"),
         (
             features::recording() || features::recorded(),
-            "the recorded macro",
+            "录制的宏",
         ),
-        (app.scanning.is_some(), "the search results"),
+        (app.scanning.is_some(), "搜索结果"),
         (
             !app.undo.is_empty(),
-            "the way back from the last replace in files",
+            "上一次在文件中替换的撤销记录",
         ),
     ];
     any.into_iter().filter(|v| v.0).map(|v| v.1).collect()
@@ -162,24 +162,24 @@ pub unsafe fn accept(app: &App) {
     let ready = READY.load(SeqCst);
     let lost = losses(app);
     let mut body = if ready {
-        "It is installed already. SwiftPad closes for a moment and opens again."
+        "已下载完毕。SwiftPad 会短暂关闭后重新打开。"
     } else {
-        "SwiftPad downloads it, then closes for a moment and opens again."
+        "SwiftPad 会先下载，然后短暂关闭并重新打开。"
     }
     .to_owned();
-    body += " Your tabs and unsaved text come back.";
-    body += "\n\nThis doesn't come back: what you can undo";
+    body += " 你的标签页和未保存的文本都会恢复。";
+    body += "\n\n以下内容不会恢复（含可撤销的）：";
     for (i, what) in lost.iter().enumerate() {
-        body += if i + 1 == lost.len() { " and " } else { ", " };
+        body += if i + 1 == lost.len() { "、" } else { "、" };
         body += what;
     }
     body += ".";
     let (title, yes) = if ready {
-        (format!("Restart to use SwiftPad {v}?"), "Restart")
+        (format!("重启以使用 SwiftPad {v}？"), "重启")
     } else {
-        (format!("Update to SwiftPad {v}?"), "Update and restart")
+        (format!("更新到 SwiftPad {v}？"), "更新并重启")
     };
-    let buttons = [(IDYES, yes), (IDCANCEL, "Not now")];
+    let buttons = [(IDYES, yes), (IDCANCEL, "暂不")];
     if sheet::choose(app.h, Tone::Ask, &title, &body, &buttons, IDYES) != IDYES {
         return;
     }
@@ -189,8 +189,8 @@ pub unsafe fn accept(app: &App) {
     } else if begin(app.h, Job::Install) {
         offer(
             app.h,
-            "Updating…",
-            "SwiftPad restarts when the new version is here",
+            "正在更新…",
+            "新版本就绪后 SwiftPad 会自动重启",
         )
     }
 }
@@ -241,8 +241,8 @@ pub unsafe fn finished(app: &App) {
             READY.store(true, SeqCst);
             FOUND.set(Some(v.clone()));
             // In case the window stays open.
-            let tip = format!("SwiftPad {v} is installed. Click to restart");
-            offer(h, "Restart to update", &tip);
+            let tip = format!("SwiftPad {v} 已安装。点击以重启");
+            offer(h, "重启以更新", &tip);
             SetTimer(h, WAIT, 500, None);
         }
         (Job::Look, Ok(Some(v))) => available(h, &v),
@@ -253,8 +253,8 @@ pub unsafe fn finished(app: &App) {
         (Job::Look, Ok(None)) => offer(h, "", ""),
         (_, Ok(None)) => {
             offer(h, "", "");
-            let body = format!("You have version {VERSION}, which is the newest one.");
-            sheet::tell(h, Tone::Info, "SwiftPad is up to date", &body)
+            let body = format!("你当前的版本是 {VERSION}，已是最新版本。");
+            sheet::tell(h, Tone::Info, "SwiftPad 已是最新版本", &body)
         }
         // It tries again tomorrow.
         (Job::Look, Err(_)) => {}
@@ -262,8 +262,8 @@ pub unsafe fn finished(app: &App) {
             if let (Job::Install, Some(v)) = (job, known()) {
                 available(h, &v)
             }
-            let body = format!("{e}\n\nYour version still works. You can also get the new one from github.com/888slln/SwiftPad/releases.");
-            sheet::tell(h, Tone::Fail, "Couldn't update SwiftPad", &body)
+            let body = format!("{e}\n\n你的当前版本仍可使用。也可以从 github.com/888slln/SwiftPad/releases 获取新版本。");
+            sheet::tell(h, Tone::Fail, "无法更新 SwiftPad", &body)
         }
     }
 }
@@ -283,10 +283,10 @@ pub fn start_again() {
 
 fn run(job: Job) -> Result<Option<String>, String> {
     let Some(page) = page() else {
-        return Err("Updates are turned off on this PC.".into());
+        return Err("此电脑上的更新功能已关闭。".into());
     };
     let Some(dir) = home() else {
-        return Err("This copy was built from source, so it isn't replaced.".into());
+        return Err("此副本是从源码构建的，因此不会被替换。".into());
     };
     // Before asking, so that several windows don't all do it.
     prefs::write(STAMP, &known().unwrap_or_else(|| VERSION.into()));
@@ -303,7 +303,7 @@ fn run(job: Job) -> Result<Option<String>, String> {
     }
     let zip = unsafe { get(&found.url, LARGEST) }?;
     if edit::digest(2, &zip).is_none_or(|d| d != found.sha256) {
-        return Err("The download is damaged or isn't the file that was published.".into());
+        return Err("下载的文件已损坏，或不是已发布的文件。".into());
     }
     let files = unzip(&zip)?;
     // The program has its version inside. With a wrong one, it would be offered forever.
@@ -314,9 +314,9 @@ fn run(job: Job) -> Result<Option<String>, String> {
         .collect();
     let exe = files.iter().find(|f| f.0 == NEEDED[0]);
     if !exe.is_some_and(|f| f.1.windows(mark.len()).any(|w| w == mark)) {
-        return Err("The download has another version than GitHub says.".into());
+        return Err("下载文件的版本与 GitHub 显示的不一致。".into());
     }
-    swap(&dir, &files).map_err(|e| format!("The new files couldn't be saved. {e}"))?;
+    swap(&dir, &files).map_err(|e| format!("无法保存新文件。{e}"))?;
     unsafe { install::updated(&found.version) };
     Ok(Some(found.version))
 }
@@ -340,7 +340,7 @@ fn newer(a: &str, b: &str) -> bool {
 }
 /// What GitHub says about the newest release. Files may only come from `from`.
 fn release(text: &str, from: &str) -> Result<Release, String> {
-    let odd = || "GitHub's answer doesn't describe a release.".to_owned();
+    let odd = || "GitHub 的响应未描述有效的发布版本。".to_owned();
     let all = Json::read(text).ok_or_else(odd)?;
     let tag = all.get("tag_name").and_then(Json::text).ok_or_else(odd)?;
     let version = tag.strip_prefix('v').unwrap_or(tag);
@@ -471,19 +471,19 @@ unsafe fn get(url: &str, most: usize) -> Result<Vec<u8>, String> {
         let e = io::Error::last_os_error();
         match e.raw_os_error() {
             Some(12002 | 12007 | 12029 | 12030) => {
-                "GitHub can't be reached. Check your internet connection.".to_owned()
+                "无法连接 GitHub，请检查网络连接。".to_owned()
             }
-            Some(12175) => "The connection to GitHub isn't secure, so it was stopped.".to_owned(),
-            _ => format!("The download failed. {e}"),
+            Some(12175) => "与 GitHub 的连接不安全，已中止。".to_owned(),
+            _ => format!("下载失败。{e}"),
         }
     };
     let (rest, secure) = match url.strip_prefix("https://") {
         Some(v) => (v, true),
-        None => (url.strip_prefix("http://").ok_or("Wrong address.")?, false),
+        None => (url.strip_prefix("http://").ok_or("地址有误。")?, false),
     };
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     let (host, port) = match host.split_once(':') {
-        Some((host, port)) => (host, port.parse().map_err(|_| "Wrong address.")?),
+        Some((host, port)) => (host, port.parse().map_err(|_| "地址有误。")?),
         None => (host, if secure { 443 } else { 80 }),
     };
     struct Handle(*mut core::ffi::c_void);
@@ -531,7 +531,7 @@ unsafe fn get(url: &str, most: usize) -> Result<Vec<u8>, String> {
     }
     if code != 200 {
         return Err(format!(
-            "GitHub answered with error {code}. Try again later."
+            "GitHub 返回错误 {code}，请稍后再试。"
         ));
     }
     let mut out = vec![];
@@ -547,7 +547,7 @@ unsafe fn get(url: &str, most: usize) -> Result<Vec<u8>, String> {
         }
         out.extend_from_slice(&part[..n as usize]);
         if out.len() > most {
-            return Err("The download is too large.".into());
+            return Err("下载文件过大。".into());
         }
     }
 }
@@ -562,7 +562,7 @@ fn unzip(zip: &[u8]) -> Result<Files, String> {
         let file = stage.join(ZIP);
         fs::write(&file, zip)?;
         if !plugin::expand(&file, &stage) {
-            return Err(io::Error::other("The ZIP file couldn't be opened."));
+            return Err(io::Error::other("无法打开该 ZIP 文件。"));
         }
         let mut files = vec![];
         for e in fs::read_dir(stage.join("SwiftPad"))? {
@@ -581,7 +581,7 @@ fn unzip(zip: &[u8]) -> Result<Files, String> {
         all.any(|f| f.0 == **name && f.1.starts_with(b"MZ"))
     };
     if !NEEDED.iter().all(|n| whole(&n)) {
-        return Err("The ZIP file isn't complete.".into());
+        return Err("该 ZIP 文件不完整。".into());
     }
     Ok(files)
 }

@@ -496,7 +496,7 @@ pub unsafe fn choose(
 }
 /// Say something that needs no decision.
 pub unsafe fn tell(owner: HWND, tone: Tone, title: &str, body: &str) {
-    choose(owner, tone, title, body, &[(IDOK, "OK")], IDOK);
+    choose(owner, tone, title, body, &[(IDOK, "确定")], IDOK);
 }
 /// Ask before doing something. Risky actions start on the button that stops.
 pub unsafe fn confirm(
@@ -531,7 +531,7 @@ pub unsafe fn facts(owner: HWND, title: &str, note: &str, rows: &[(&str, String)
             size: (width, height),
             tone: None,
             logo: false,
-            buttons: &[(IDOK, "Close")],
+            buttons: &[(IDOK, "关闭")],
             focus: IDOK,
         },
         |h| {
@@ -566,7 +566,7 @@ pub unsafe fn about(owner: HWND) {
         let u = u.borrow();
         (u.font, u.skin.hero)
     });
-    let body = "A fast, compact text and code editor for Windows.\n\nText editing by Scintilla and Lexilla. MIT License.";
+    let body = "一款快速、轻量的 Windows 文本与代码编辑器。\n\n文本编辑由 Scintilla 和 Lexilla 提供。MIT 许可证。";
     let (width, left) = (px(380), px(PAD + 54));
     let room = width - left - px(PAD);
     let rest = measure(font, body, room);
@@ -574,19 +574,19 @@ pub unsafe fn about(owner: HWND) {
     let pick = run(
         owner,
         Plan {
-            title: "About SwiftPad",
+            title: "关于 SwiftPad",
             size: (width, px(70) + rest + px(20 + FOOTER)),
             tone: None,
             logo: true,
-            buttons: &[(site, "Website"), (IDCANCEL, "Close")],
+            buttons: &[(site, "项目主页"), (IDCANCEL, "关闭")],
             focus: IDCANCEL,
         },
         |h| {
             words(h, "SwiftPad", hero, TITLE, (left, px(17), room, px(24)));
             let version = if cfg!(feature = "offline") {
-                concat!("Version ", env!("CARGO_PKG_VERSION"), ", offline")
+                concat!("版本 ", env!("CARGO_PKG_VERSION"), "（离线版）")
             } else {
-                concat!("Version ", env!("CARGO_PKG_VERSION"))
+                concat!("版本 ", env!("CARGO_PKG_VERSION"))
             };
             words(h, version, font, LABEL, (left, px(42), room, px(18)));
             words(h, body, font, BODY, (left, px(70), room, rest));
@@ -801,24 +801,24 @@ pub unsafe fn font(owner: HWND, name: &str, points: i32) -> Option<(String, i32)
     let answer = run(
         owner,
         Plan {
-            title: "Editor font",
+            title: "编辑器字体",
             size: (width, height),
             tone: None,
             logo: false,
-            buttons: &[(IDOK, "Use font"), (IDCANCEL, "Cancel")],
+            buttons: &[(IDOK, "使用此字体"), (IDCANCEL, "取消")],
             focus: LIST as _,
         },
         |h| {
             let at = (p(PAD), p(18), room, p(20));
-            words(h, "Editor font", head, TITLE, at);
+            words(h, "编辑器字体", head, TITLE, at);
             let list = list_box(h, list_at, p(28));
             fill_list(list, &even(only), name);
             let f = UI.with(|u| u.borrow().font);
-            words(h, "Size", f, LABEL, (p(PAD), p(250), p(34), p(18)));
+            words(h, "字号", f, LABEL, (p(PAD), p(250), p(34), p(18)));
             stepper(h, p(PAD + 36), p(245), points);
             let at = (width - p(PAD + 150), p(245), p(150), p(28));
             let kind = TOGGLE | if only { ON } else { 0 };
-            press(h, "Code fonts only", kind, FIRST, at);
+            press(h, "仅显示编程字体", kind, FIRST, at);
         },
         &|h, m, a, l| {
             match m {
@@ -913,11 +913,11 @@ pub unsafe fn shortcuts(owner: HWND) {
     let describe = |h: HWND| {
         let now = current(h);
         let text = match &now {
-            None => "Nothing found".into(),
+            None => "未找到匹配项".into(),
             Some(r) if r.keys == r.usual => String::new(),
             Some(r) => match r.usual {
-                Some(k) => format!("Changed. Usually {}.", keys::shown(k)),
-                None => "Changed. Usually without a shortcut.".into(),
+                Some(k) => format!("已更改。原为 {}。", keys::shown(k)),
+                None => "已更改。原本没有快捷键。".into(),
             },
         };
         title(GetDlgItem(h, BODY as _), &text);
@@ -975,17 +975,17 @@ pub unsafe fn shortcuts(owner: HWND) {
     run(
         owner,
         Plan {
-            title: "Shortcut mapper",
+            title: "快捷键映射",
             size: (width, height),
             tone: None,
             logo: false,
-            buttons: &[(IDOK, "Done")],
+            buttons: &[(IDOK, "完成")],
             focus: NUMBER as _,
         },
         |h| {
             words(
                 h,
-                "Shortcut mapper",
+                "快捷键映射",
                 head,
                 TITLE,
                 (p(PAD), p(16), room, p(20)),
@@ -1000,7 +1000,7 @@ pub unsafe fn shortcuts(owner: HWND) {
                 at,
             );
             send(field, WM_SETFONT, font as _, 0);
-            let cue = w("Search for a command or a shortcut");
+            let cue = w("搜索命令或快捷键");
             send(field, 0x1501, 1, cue.as_ptr() as _);
             menus::field(field);
             list_box(h, list_at, row);
@@ -1008,15 +1008,15 @@ pub unsafe fn shortcuts(owner: HWND) {
             let top = p(442);
             let mut x = p(PAD);
             for (id, label, n) in [
-                (FIRST, "Change…", 96),
-                (SECOND, "Clear", 84),
-                (SETUP, "Reset", 84),
+                (FIRST, "更改…", 96),
+                (SECOND, "清除", 84),
+                (SETUP, "重置", 84),
             ] {
                 press(h, label, 0, id, (x, top, p(n), p(28)));
                 x += p(n + 8);
             }
             let n = p(96);
-            press(h, "Reset all", 0, ALL, (width - p(PAD) - n, top, n, p(28)));
+            press(h, "全部重置", 0, ALL, (width - p(PAD) - n, top, n, p(28)));
             fill(h, "", false);
         },
         &|h, m, a, l| {
@@ -1115,10 +1115,10 @@ pub unsafe fn shortcuts(owner: HWND) {
                             let sure = confirm(
                                 h,
                                 Tone::Ask,
-                                "Reset all shortcuts?",
-                                "Every shortcut goes back to what it was when you installed SwiftPad.",
-                                "Reset all",
-                                "Cancel",
+                                "重置所有快捷键？",
+                                "所有快捷键都将恢复为安装 SwiftPad 时的默认设置。",
+                                "全部重置",
+                                "取消",
                             );
                             if sure {
                                 let mark = current(h).map_or(String::new(), |r| r.mark);
@@ -1142,9 +1142,9 @@ fn names(rows: &[keys::Row]) -> String {
 }
 unsafe fn take(h: HWND, row: &keys::Row, used: &[keys::Row]) -> bool {
     let keys = row.usual.map(keys::shown).unwrap_or_default();
-    let body = format!("{} loses this shortcut.", names(used));
-    let title = format!("{keys} is in use");
-    confirm(h, Tone::Ask, &title, &body, "Reset anyway", "Cancel")
+    let body = format!("{} 将失去此快捷键。", names(used));
+    let title = format!("{keys} 已被占用");
+    confirm(h, Tone::Ask, &title, &body, "仍然重置", "取消")
 }
 /// Wait for someone to press the new keys for a command.
 unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
@@ -1154,7 +1154,7 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
     let field = (p(PAD), p(50), room, p(38));
     let (head, font) = UI.with(|u| (u.borrow().skin.head, u.borrow().font));
     let chosen: Cell<Option<keys::Keys>> = Cell::new(None);
-    let name = format!("Shortcut for {}", row.name);
+    let name = format!("「{}」的快捷键", row.name);
     let answer = run(
         owner,
         Plan {
@@ -1162,7 +1162,7 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
             size: (width, height),
             tone: None,
             logo: false,
-            buttons: &[(IDOK, "Save"), (IDCANCEL, "Cancel")],
+            buttons: &[(IDOK, "保存"), (IDCANCEL, "取消")],
             focus: NUMBER as _,
         },
         |h| {
@@ -1173,7 +1173,7 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
             let c = put(h, "EDIT", &now, style, NUMBER, at);
             send(c, WM_SETFONT, font as _, 0);
             let body =
-                "Press the keys you want. Esc counts as well, so use the Cancel button to leave.";
+                "请按下想要设置的按键。Esc 也会被记录，因此要退出请点击「取消」按钮。";
             words(h, body, font, BODY, (p(PAD), p(100), room, p(56)));
         },
         &|h, m, a, l| {
@@ -1201,17 +1201,11 @@ unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
                     let text = if no.is_empty() {
                         let used = keys::others(row, keys);
                         if !used.is_empty() {
-                            let (has, loses) = if used.len() == 1 {
-                                ("has", "loses")
-                            } else {
-                                ("have", "lose")
-                            };
-                            let all = names(&used);
-                            format!("{all} {has} this shortcut now, and {loses} it when you save.")
+                            format!("{} 目前使用此快捷键，保存后将由你使用。", names(&used))
                         } else if keys::menu_of(keys) {
-                            "This opens a menu now, and no longer does when you save.".into()
+                            "此快捷键目前用于打开菜单，保存后将不再如此。".into()
                         } else {
-                            "Nothing else uses this shortcut.".into()
+                            "没有其他命令使用此快捷键。".into()
                         }
                     } else {
                         no.into()
@@ -1299,8 +1293,8 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
         tell(
             owner,
             Tone::Info,
-            "No printer found",
-            "Add one in Windows Settings under Bluetooth & devices > Printers & scanners.",
+            "未找到打印机",
+            "请在 Windows 设置 > 蓝牙和其他设备 > 打印机和扫描仪 中添加打印机。",
         );
         return None;
     }
@@ -1316,30 +1310,30 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
     let answer = run(
         owner,
         Plan {
-            title: "Print",
+            title: "打印",
             size: (width, height),
             tone: None,
             logo: false,
-            buttons: &[(IDOK, "Print"), (IDCANCEL, "Cancel")],
+            buttons: &[(IDOK, "打印"), (IDCANCEL, "取消")],
             focus: IDOK,
         },
         |h| {
-            words(h, "Print", head, TITLE, (p(PAD), p(18), room, p(20)));
+            words(h, "打印", head, TITLE, (p(PAD), p(18), room, p(20)));
             let c = words(h, name, font, BODY, (p(PAD), p(42), room, p(18)));
             shorten(c);
             let list = list_box(h, list_at, p(28));
             fill_list(list, &names, &set.borrow().0);
             let at = |i: i32| (p(PAD + i * 98), p(208), p(92), p(28));
-            press(h, "Whole file", TOGGLE, FIRST, at(0));
-            press(h, "Selection", TOGGLE, SECOND, at(1));
+            press(h, "整个文件", TOGGLE, FIRST, at(0));
+            press(h, "选区", TOGGLE, SECOND, at(1));
             toggle(h, FIRST, !selected);
             toggle(h, SECOND, selected);
             EnableWindow(GetDlgItem(h, SECOND as _), selected as _);
             let x = width - p(PAD + 104);
-            words(h, "Copies", font, LABEL, (x - p(50), p(213), p(46), p(18)));
+            words(h, "份数", font, LABEL, (x - p(50), p(213), p(46), p(18)));
             stepper(h, x, p(208), 1);
             let at = (p(PAD), p(248), p(124), p(28));
-            press(h, "Printer settings", 0, SETUP, at);
+            press(h, "打印机设置", 0, SETUP, at);
         },
         &|h, m, a, l| {
             match m {
@@ -1414,8 +1408,8 @@ pub unsafe fn print(owner: HWND, name: &str, selected: bool) -> Option<Job> {
         tell(
             owner,
             Tone::Fail,
-            "Couldn't open the printer",
-            &format!("{name} isn't available right now."),
+            "无法打开打印机",
+            &format!("{name} 当前不可用。"),
         );
         return None;
     }
@@ -1448,7 +1442,7 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
         // Choosing Cancel counts as an error too.
         if code as u32 != 0x800704c7 {
             let e = std::io::Error::from_raw_os_error(code);
-            let head = "Couldn't open the folder picker";
+            let head = "无法弹出文件夹选择窗口";
             tell(h, Tone::Fail, head, &e.to_string());
         }
     };
@@ -1467,8 +1461,8 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
     let call = |i: usize| (**d)[i];
     // Folders only, and only real ones on disk.
     transmute::<_, Set>(call(9))(d, 0x20 | 0x40);
-    transmute::<_, Text>(call(17))(d, w("Open a folder in SwiftPad").as_ptr());
-    transmute::<_, Text>(call(18))(d, w("Open folder").as_ptr());
+    transmute::<_, Text>(call(17))(d, w("在 SwiftPad 中打开文件夹").as_ptr());
+    transmute::<_, Text>(call(18))(d, w("打开文件夹").as_ptr());
     let mut path = None;
     let mut item: Object = null_mut();
     let shown = transmute::<_, Show>(call(3))(d, h);
@@ -1491,7 +1485,7 @@ pub unsafe fn folder(h: HWND) -> Option<PathBuf> {
 mod tests {
     use super::*;
     #[test]
-    #[ignore = "needs the Microsoft Print to PDF printer"]
+    #[ignore = "需要 Microsoft Print to PDF 打印机"]
     fn printer() {
         unsafe {
             let name = "Microsoft Print to PDF";

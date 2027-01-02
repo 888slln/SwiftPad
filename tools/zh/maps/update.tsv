@@ -1,0 +1,41 @@
+Update to SwiftPad {version} and restart	更新到 SwiftPad {version} 并重启
+Update available	有可用更新
+SwiftPad was updated to version {VERSION}	SwiftPad 已更新到版本 {VERSION}
+Looking for an update…	正在检查更新…
+the comparison	比较结果
+the split view	分屏视图
+the recorded macro	录制的宏
+the search results	搜索结果
+the way back from the last replace in files	上一次在文件中替换的撤销记录
+It is installed already. SwiftPad closes for a moment and opens again.	已下载完毕。SwiftPad 会短暂关闭后重新打开。
+SwiftPad downloads it, then closes for a moment and opens again.	SwiftPad 会先下载，然后短暂关闭并重新打开。
+ Your tabs and unsaved text come back.	 你的标签页和未保存的文本都会恢复。
+\n\nThis doesn't come back: what you can undo	\n\n以下内容不会恢复（含可撤销的）：
+ and 	、
+Restart to use SwiftPad {v}?	重启以使用 SwiftPad {v}？
+Restart	重启
+Update to SwiftPad {v}?	更新到 SwiftPad {v}？
+Update and restart	更新并重启
+Not now	暂不
+Updating…	正在更新…
+SwiftPad restarts when the new version is here	新版本就绪后 SwiftPad 会自动重启
+SwiftPad {v} is installed. Click to restart	SwiftPad {v} 已安装。点击以重启
+Restart to update	重启以更新
+You have version {VERSION}, which is the newest one.	你当前的版本是 {VERSION}，已是最新版本。
+SwiftPad is up to date	SwiftPad 已是最新版本
+{e}\n\nYour version still works. You can also get the new one from github.com/888slln/SwiftPad/releases.	{e}\n\n你的当前版本仍可使用。也可以从 github.com/888slln/SwiftPad/releases 获取新版本。
+Couldn't update SwiftPad	无法更新 SwiftPad
+Updates are turned off on this PC.	此电脑上的更新功能已关闭。
+This copy was built from source, so it isn't replaced.	此副本是从源码构建的，因此不会被替换。
+The download is damaged or isn't the file that was published.	下载的文件已损坏，或不是已发布的文件。
+The download has another version than GitHub says.	下载文件的版本与 GitHub 显示的不一致。
+The new files couldn't be saved. {e}	无法保存新文件。{e}
+GitHub's answer doesn't describe a release.	GitHub 的响应未描述有效的发布版本。
+GitHub can't be reached. Check your internet connection.	无法连接 GitHub，请检查网络连接。
+The connection to GitHub isn't secure, so it was stopped.	与 GitHub 的连接不安全，已中止。
+The download failed. {e}	下载失败。{e}
+Wrong address.	地址有误。
+GitHub answered with error {code}. Try again later.	GitHub 返回错误 {code}，请稍后再试。
+The download is too large.	下载文件过大。
+The ZIP file couldn't be opened.	无法打开该 ZIP 文件。
+The ZIP file isn't complete.	该 ZIP 文件不完整。

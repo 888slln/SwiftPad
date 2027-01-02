@@ -1,0 +1,13 @@
+Files over 64 MiB can't be compared	超过 64 MiB 的文件无法比较
+Only the line endings differ	仅换行符不同
+There are no differences	没有差异
+Back at the first difference	已回到第一处差异
+On to the last difference	已到最后一处差异
+Only line endings differ	仅换行符不同
+No differences	无差异
+{} of {}	第 {} 处，共 {} 处
+That's the same file	这是同一个文件
+Open a file first, then compare it with another one	请先打开一个文件，再与另一个文件比较
+Choose a file…	选择文件…
+{name} (saved)	{name}（已保存）
+difference	处差异	675

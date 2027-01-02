@@ -25,7 +25,7 @@ impl Encoding {
             Self::Le => "UTF-16 LE",
             Self::Be => "UTF-16 BE",
             Self::Ansi => "ANSI",
-            Self::Raw => "8-bit / binary",
+            Self::Raw => "8 位/二进制",
         }
     }
 }
@@ -78,7 +78,7 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
     };
     if n > 2_000_000_000 {
         return Err(io::Error::other(
-            "Files over 2 GB can only be opened one page at a time.",
+            "超过 2 GB 的文件只能逐页打开。",
         ));
     }
     let mut bytes = Vec::new();
@@ -89,7 +89,7 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
     f.take(n).read_to_end(&mut bytes)?;
     if bytes.len() != n as usize {
         return Err(io::Error::other(
-            "The file changed while it was being read. Try again.",
+            "读取过程中文件发生了变化，请重试。",
         ));
     }
     if start > 0 && wide {
@@ -104,7 +104,7 @@ pub fn load(path: &Path, offset: u64, full: bool) -> io::Result<Data> {
         let be = bytes[0] == 254;
         if bytes.len() % 2 != 0 {
             return Err(io::Error::other(
-                "The file ends in the middle of a UTF-16 character.",
+                "文件在一个 UTF-16 字符中间结束。",
             ));
         }
         let units = bytes[2..]
@@ -197,12 +197,12 @@ impl Utf16 {
                 Err(e) if !last && e.unpaired_surrogate() < 0xdc00 && chars.peek().is_none() => {
                     self.high = Some(e.unpaired_surrogate())
                 }
-                Err(_) => return Err(io::Error::other("This isn't valid UTF-16 text.")),
+                Err(_) => return Err(io::Error::other("这不是有效的 UTF-16 文本。")),
             }
         }
         if last && self.odd.is_some() {
             return Err(io::Error::other(
-                "The file ends in the middle of a UTF-16 character.",
+                "文件在一个 UTF-16 字符中间结束。",
             ));
         }
         Ok(())
@@ -306,7 +306,7 @@ fn read_only(path: &Path) -> bool {
 fn atomic_write(path: &Path, writer: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     if path.is_symlink() {
         return Err(io::Error::other(
-            "This is a symbolic link. Open the original file, or use Save as.",
+            "这是一个符号链接。请打开原文件，或使用「另存为」。",
         ));
     }
     let tmp = path.with_file_name(format!(
@@ -353,7 +353,7 @@ fn encode(f: &mut File, b: &[u8], enc: Encoding) -> io::Result<()> {
         let text = std::str::from_utf8(b).map_err(io::Error::other)?;
         let out = to_ansi(text).ok_or_else(|| {
             io::Error::other(
-                "ANSI can't store some of the characters in this file. Choose Encoding > UTF-8, then save again.",
+                "ANSI 无法保存此文件中的部分字符。请选择「编码」>「UTF-8」后重新保存。",
             )
         })?;
         f.write_all(&out)
@@ -378,7 +378,7 @@ pub fn replace_page(
         let m = std::fs::metadata(path)?;
         if m.len() != len || m.modified()? != stamp || range.end > len || range.start > range.end {
             return Err(io::Error::other(
-                "Another program changed this file, so SwiftPad didn't save over it.",
+                "其他程序修改了此文件，因此 SwiftPad 没有覆盖它。",
             ));
         }
         Ok(())
@@ -482,7 +482,7 @@ pub fn folder(path: &Path) -> io::Result<Vec<Entry>> {
             Entry {
                 path: p.into(),
                 dir: true,
-                name: "..   Parent folder".into(),
+                name: "..   上级文件夹".into(),
                 ..Default::default()
             },
         );

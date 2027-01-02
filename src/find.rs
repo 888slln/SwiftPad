@@ -600,8 +600,8 @@ impl App {
         UI.with(|u| {
             let mut u = u.borrow_mut();
             u.folder = match keys::now(43, "F5") {
-                k if k.is_empty() => "Searching…".into(),
-                k => format!("Searching…   {k} cancels"),
+                k if k.is_empty() => "正在搜索…".into(),
+                k => format!("正在搜索…   {k} 取消"),
             };
             u.rows.clear();
             u.entries.clear()
@@ -611,12 +611,12 @@ impl App {
     /// Say how much a finished search found. The files are listed in the panel.
     pub unsafe fn found(&self, files: usize, matches: usize) {
         let missed = self.missed.load(Ordering::Relaxed);
-        let mut text = format!("{} in {}", plural(matches, "match"), plural(files, "file"));
+        let mut text = format!("在 {1} 中找到 {0}", plural(matches, "个匹配"), plural(files, "个文件"));
         if files == 0 {
-            text = "No matches in this folder".into();
+            text = "此文件夹中没有匹配项".into();
         }
         if missed > 0 {
-            text += &format!(". {} couldn't be read", plural(missed, "item"));
+            text += &format!("。{}无法读取", plural(missed, "项"));
         }
         prompt::say(text);
     }

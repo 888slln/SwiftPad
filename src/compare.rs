@@ -422,7 +422,7 @@ impl App {
         self.end_compare(None);
         for d in h.iter().filter_map(|&h| self.doc(h)) {
             if d.page.is_some() || d.get(2006) > MOST {
-                note("Files over 64 MiB can't be compared");
+                note("超过 64 MiB 的文件无法比较");
                 return;
             }
         }
@@ -608,9 +608,9 @@ impl App {
         let n = c.diff.spots.len();
         if n == 0 {
             note(if c.ends {
-                "Only the line endings differ"
+                "仅换行符不同"
             } else {
-                "There are no differences"
+                "没有差异"
             });
             return;
         }
@@ -626,9 +626,9 @@ impl App {
         };
         if on && to >= n || !on && to < n {
             note(if on {
-                "Back at the first difference"
+                "已回到第一处差异"
             } else {
-                "On to the last difference"
+                "已到最后一处差异"
             });
         }
         let i = to % n;
@@ -669,10 +669,10 @@ impl App {
         let Some(c) = &self.compare else { return };
         let n = c.diff.spots.len();
         let count = match here {
-            _ if c.ends => "Only line endings differ".into(),
-            _ if n == 0 => "No differences".into(),
-            Some(i) => format!("{} of {}", group(i + 1), group(n)),
-            None => plural(n, "difference"),
+            _ if c.ends => "仅换行符不同".into(),
+            _ if n == 0 => "无差异".into(),
+            Some(i) => format!("第 {} 处，共 {} 处", group(i + 1), group(n)),
+            None => plural(n, "处差异"),
         };
         let names = c.h.map(|h| {
             self.doc(h).map_or_else(Default::default, |d| {
@@ -718,7 +718,7 @@ impl App {
                     return;
                 };
                 if self.d().path.as_ref() == Some(&p) {
-                    note("That's the same file");
+                    note("这是同一个文件");
                     return;
                 }
                 self.open(Some(p), false);
@@ -751,7 +751,7 @@ impl App {
     unsafe fn choose_other(&mut self) {
         let blank = |d: &Doc| d.path.is_none() && d.get(2006) == 0;
         if blank(self.d()) {
-            note("Open a file first, then compare it with another one");
+            note("请先打开一个文件，再与另一个文件比较");
             return;
         }
         let here = self.d().h;
@@ -767,7 +767,7 @@ impl App {
                     .map(|&i| (520 + i, self.docs[i].name()))
                     .collect();
                 let mut items: Vec<_> = names.iter().map(|(id, n)| (*id, n.as_str())).collect();
-                items.extend([(0, ""), (519, "Choose a file…")]);
+                items.extend([(0, ""), (519, "选择文件…")]);
                 let mut at = POINT {
                     x: px(24),
                     y: px(8),
@@ -804,7 +804,7 @@ impl App {
             return;
         }
         let h = saved.h;
-        saved.title = Some(format!("{name} (saved)"));
+        saved.title = Some(format!("{name}（已保存）"));
         saved.picked = true;
         saved.set_lang(lang);
         saved.set_data(data);

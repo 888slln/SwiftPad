@@ -184,11 +184,11 @@ pub unsafe fn fill_recent() {
             menu,
             MF_STRING | MF_GRAYED,
             0,
-            w("No recent files").as_ptr(),
+            w("没有最近打开的文件").as_ptr(),
         );
     } else {
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        AppendMenuW(menu, MF_STRING, 360, w("Clear list").as_ptr());
+        AppendMenuW(menu, MF_STRING, 360, w("清空列表").as_ptr());
     }
 }
 #[cfg(test)]

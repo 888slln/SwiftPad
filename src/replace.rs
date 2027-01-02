@@ -52,14 +52,14 @@ fn replaced(text: &str, finder: &Finder, with: &Template) -> stdio::Result<(Stri
         true
     });
     if room.gave_up {
-        return Err(stdio::Error::other("This pattern takes too long here"));
+        return Err(stdio::Error::other("此模式在此处执行时间过长"));
     }
     Ok((out + &text[at..], n))
 }
 /// Text files only. `Ok(None)` means binary, which is left alone.
 fn read(path: &Path) -> stdio::Result<Option<Data>> {
     if fs::metadata(path)?.len() > LIMIT {
-        return Err(stdio::Error::other("Too large"));
+        return Err(stdio::Error::other("文件过大"));
     }
     let data = load(path, 0, true)?;
     let wide = matches!(data.enc, Encoding::Le | Encoding::Be);
@@ -127,7 +127,7 @@ fn change(
     fs::copy(path, spare)?;
     let meta = fs::metadata(path)?;
     if meta.modified()? != data.stamp || meta.len() != data.len {
-        return Err(stdio::Error::other("Another program is changing this file"));
+        return Err(stdio::Error::other("其他程序正在修改此文件"));
     }
     save(path, out.as_bytes(), data.enc)?;
     Ok(Some((n, fs::metadata(path)?.modified()?)))
@@ -136,7 +136,7 @@ fn apply(files: &[PathBuf], finder: &Finder, with: &Template, store: &Path) -> R
     let mut r = Report::default();
     if let Err(e) = fs::create_dir_all(store) {
         r.failed
-            .push(format!("SwiftPad couldn't make safety copies: {e}"));
+            .push(format!("SwiftPad 无法创建安全副本：{e}"));
         return r;
     }
     for (i, path) in files.iter().enumerate() {
@@ -190,15 +190,15 @@ pub fn tidy() {
 /// What a replacement does, for a question about it.
 pub fn change_text(find: &str, with: &str) -> String {
     if with.is_empty() {
-        format!("\u{201c}{find}\u{201d} will be deleted.")
+        format!("“{find}”将被删除。")
     } else {
-        format!("\u{201c}{find}\u{201d} becomes \u{201c}{with}\u{201d}.")
+        format!("“{find}”将变为“{with}”。")
     }
 }
 pub fn sample(items: &[String]) -> String {
     let mut s = items.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
     if items.len() > 8 {
-        s += &format!("\n…and {} more", items.len() - 8)
+        s += &format!("\n…以及另外 {} 项", items.len() - 8)
     }
     s
 }
@@ -213,7 +213,7 @@ impl App {
         };
         let typed = self.prompt.typed(1);
         if typed == query.find && !query.regex && !with.capitals {
-            say("Both texts are the same");
+            say("两段文本相同");
             return;
         }
         let finder = Arc::new(finder);
@@ -248,23 +248,23 @@ impl App {
         });
         if files.is_empty() {
             say(if skipped.is_empty() {
-                "No matches found"
+                "未找到匹配项"
             } else {
-                "Save the open files first"
+                "请先保存已打开的文件"
             });
             return;
         }
         let root = self.root.clone().unwrap_or_default();
         let head = format!(
-            "Replace {} in {}?",
-            plural(total, "match"),
-            plural(files.len(), "file")
+            "在 {1} 中替换 {0}？",
+            plural(total, "个匹配"),
+            plural(files.len(), "个文件")
         );
         let change = change_text(&plan.query.find, &plan.typed);
         let mut text = format!(
-            "{change}{}\n\n{}\nSubfolders are included. You can undo this from the Search menu until you close SwiftPad.",
+            "{change}{}\n\n{}\n包含子文件夹。关闭 SwiftPad 之前，可在「搜索」菜单中撤销此操作。",
             if plan.query.case {
-                " Capital letters must match."
+                " 必须区分大小写。"
             } else {
                 ""
             },
@@ -272,19 +272,19 @@ impl App {
         );
         if !skipped.is_empty() {
             text += &format!(
-                "\n\nSkipped because of unsaved changes:\n{}",
+                "\n\n因有未保存的更改而跳过：\n{}",
                 sample(&skipped)
             );
         }
         let missed = plan.missed.load(Ordering::Relaxed);
         if missed > 0 {
             text += &format!(
-                "\n\nAlso skipped: {} over 128 MiB or not readable.",
-                plural(missed, "item")
+                "\n\n另外跳过：{} 个超过 128 MiB 或无法读取的文件。",
+                plural(missed, "项")
             );
         }
-        if !sheet::confirm(self.h, Tone::Warn, &head, &text, "Replace all", "Cancel") {
-            say("Nothing was changed");
+        if !sheet::confirm(self.h, Tone::Warn, &head, &text, "全部替换", "取消") {
+            say("未做任何更改");
             return;
         }
         let store = store_root().join(format!(
@@ -296,7 +296,7 @@ impl App {
         ));
         let (tx, rx) = mpsc::channel();
         self.work = Some(rx);
-        say("Replacing…");
+        say("正在替换…");
         let hwnd = self.h as usize;
         std::thread::spawn(move || {
             let report = apply(&files, &plan.finder, &plan.with, &store);
@@ -313,9 +313,9 @@ impl App {
         let paths: Vec<_> = r.changes.iter().map(|c| c.path.clone()).collect();
         self.reload_changed(&paths);
         say(format!(
-            "Replaced {} in {}",
-            plural(r.matches, "match"),
-            plural(r.changes.len(), "file")
+            "已替换 {0}（{1}）",
+            plural(r.matches, "个匹配"),
+            plural(r.changes.len(), "个文件")
         ));
         if !r.changes.is_empty() {
             // Only the latest run can be undone, so its copies replace the older ones.
@@ -328,8 +328,8 @@ impl App {
             sheet::tell(
                 self.h,
                 Tone::Warn,
-                &format!("{} couldn't be changed", plural(r.failed.len(), "file")),
-                &format!("The original text is still there.\n\n{}", sample(&r.failed)),
+                &format!("{} 无法更改", plural(r.failed.len(), "个文件")),
+                &format!("原文本仍然保留。\n\n{}", sample(&r.failed)),
             );
         }
     }
@@ -338,11 +338,11 @@ impl App {
             return;
         }
         let head = format!(
-            "Put back the original text of {}?",
-            plural(self.undo.len(), "file")
+            "还原 {} 的原文本？",
+            plural(self.undo.len(), "个文件")
         );
-        let text = "Files that changed again since the replacement are left alone.";
-        if !sheet::confirm(self.h, Tone::Ask, &head, text, "Put back", "Cancel") {
+        let text = "替换后又被修改的文件将保持不变。";
+        if !sheet::confirm(self.h, Tone::Ask, &head, text, "还原", "取消") {
             return;
         }
         let dir = self
@@ -351,7 +351,7 @@ impl App {
             .and_then(|c| c.copy.parent().map(Path::to_owned));
         let (done, kept) = restore(std::mem::take(&mut self.undo));
         self.reload_changed(&done);
-        say(format!("Restored {}", plural(done.len(), "file")));
+        say(format!("已还原 {}", plural(done.len(), "个文件")));
         if kept.is_empty() {
             if let Some(dir) = dir {
                 let _ = fs::remove_dir_all(dir);
@@ -363,9 +363,9 @@ impl App {
         sheet::tell(
             self.h,
             Tone::Warn,
-            &format!("{} couldn't be put back", plural(names.len(), "file")),
+            &format!("{} 无法还原", plural(names.len(), "个文件")),
             &format!(
-                "They changed again or couldn't be written.\n\n{}",
+                "它们又被修改了，或无法写入。\n\n{}",
                 sample(&names)
             ),
         );

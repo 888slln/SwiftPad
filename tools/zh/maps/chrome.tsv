@@ -1,0 +1,68 @@
+File	文件
+Edit	编辑
+Search	搜索
+View	视图
+Encoding	编码
+Language	语言
+Settings	设置
+Tools	工具
+Macro	宏
+Plugins	插件
+Themes	主题
+Help	帮助
+Menu  (F10)	菜单  (F10)
+All open tabs	所有已打开的标签页
+New  (Ctrl+N)	新建  (Ctrl+N)
+Open  (Ctrl+O)	打开  (Ctrl+O)
+Save  (Ctrl+S)	保存  (Ctrl+S)
+Save all	全部保存
+Folder panel	文件夹面板
+Close folder panel	关闭文件夹面板
+Undo  (Ctrl+Z)	撤销  (Ctrl+Z)
+Redo  (Ctrl+Y)	重做  (Ctrl+Y)
+Cut  (Ctrl+X)	剪切  (Ctrl+X)
+Copy  (Ctrl+C)	复制  (Ctrl+C)
+Paste  (Ctrl+V)	粘贴  (Ctrl+V)
+Find  (Ctrl+F)	查找  (Ctrl+F)
+Replace  (Ctrl+H)	替换  (Ctrl+H)
+Word wrap	自动换行
+Show whitespace	显示空白字符
+Indent guides	缩进参考线
+CSV columns  (F9)	CSV 列  (F9)
+Formatted Markdown  (F9)	Markdown 预览  (F9)
+Document map	文档缩略图
+Function list	函数列表
+Close function list	关闭函数列表
+Split view  (F6)	分屏  (F6)
+Stop comparing  (F8)	停止比较  (F8)
+Next difference  (F7)	下一处差异  (F7)
+Previous difference  (Shift+F7)	上一处差异  (Shift+F7)
+Zoom in  (Ctrl+Plus)	放大  (Ctrl+Plus)
+Zoom out  (Ctrl+Minus)	缩小  (Ctrl+Minus)
+Stop recording  (Ctrl+Shift+R)	停止录制  (Ctrl+Shift+R)
+Record macro  (Ctrl+Shift+R)	录制宏  (Ctrl+Shift+R)
+Play macro  (Ctrl+Shift+P)	播放宏  (Ctrl+Shift+P)
+Light theme	浅色主题
+Dark theme	深色主题
+Open folder  (Ctrl+Shift+O)	打开文件夹  (Ctrl+Shift+O)
+Refresh  (F5)	刷新  (F5)
+Find in files  (Ctrl+Shift+F)	在文件中查找  (Ctrl+Shift+F)
+Filter files  (Ctrl+P)	筛选文件  (Ctrl+P)
+Show this folder	显示此文件夹
+Previous page  (Alt+Left)	上一页  (Alt+Left)
+Next page  (Alt+Right)	下一页  (Alt+Right)
+Jump to page  (Ctrl+J)	转到页  (Ctrl+J)
+Go to line  (Ctrl+G)	转到行  (Ctrl+G)
+Reset zoom	重置缩放
+Insert or overwrite  (Insert)	插入/改写  (Insert)
+Line endings	换行符
+Large file options	大文件选项
+Close  (Ctrl+W)	关闭  (Ctrl+W)
+Large file	大文件
+Functions	函数
+● Recording	● 录制中
+..   Parent folder	..   上级文件夹
+Open file	打开文件
+Open folder	打开文件夹
+Start typing, or drop files here	开始输入，或将文件拖放到此处
+Recent	最近

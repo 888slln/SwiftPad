@@ -122,29 +122,29 @@ fn json_text(text: &str, at: usize, strict: bool) -> Checked<usize> {
                             return fault(
                                 i,
                                 2,
-                                "\\u needs four digits or letters from a to f after it",
+                                "\\u 后面需要四位十六进制数字（0-9、a-f）",
                             );
                         }
                         i += 6
                     }
                     Some('\r' | '\n') | None => {
-                        return fault(at, i - at, "This text has no closing quote")
+                        return fault(at, i - at, "这段文本缺少结束引号")
                     }
                     Some(c) => {
                         let say =
-                            format!("\\{c} has no meaning in JSON. Write \\\\ for a backslash");
+                            format!("\\{c} 在 JSON 中没有含义。反斜杠请写成 \\\\");
                         return fault(i, 1 + c.len_utf8(), say);
                     }
                 }
             }
             Some(b'\r' | b'\n') | None => {
-                return fault(at, i - at, "This text has no closing quote");
+                return fault(at, i - at, "这段文本缺少结束引号");
             }
             Some(b'\t') if strict => {
-                return fault(i, 1, "Write \\t for a tab inside text");
+                return fault(i, 1, "文本中的制表符请写成 \\t");
             }
             Some(b'\t') => i += 1,
-            Some(_) => return fault(i, 1, "There's an invisible control character here"),
+            Some(_) => return fault(i, 1, "此处有一个不可见的控制字符"),
         }
     }
 }
@@ -190,9 +190,9 @@ fn json_value(text: &str, at: usize, strict: bool) -> Checked<usize> {
         }
         let digits = w.trim_start_matches('-');
         let say = if digits.len() > 1 && digits.starts_with('0') && !digits.starts_with("0.") {
-            "A number can't start with 0".to_owned()
+            "数字不能以 0 开头".to_owned()
         } else {
-            format!("{} isn't a number in JSON", short(w))
+            format!("{} 不是 JSON 中的有效数字", short(w))
         };
         return fault(at, w.len(), say);
     }
@@ -201,20 +201,20 @@ fn json_value(text: &str, at: usize, strict: bool) -> Checked<usize> {
         "false" => "false",
         "null" | "none" | "nil" | "undefined" | "nan" => "null",
         _ if c == b'\'' => {
-            return fault(at, 1, "Text needs double quotes instead of single ones");
+            return fault(at, 1, "文本需要使用双引号，而不是单引号");
         }
         _ => {
             return fault(
                 at,
                 w.len(),
-                format!("Text needs double quotes: \"{}\"", short(w)),
+                format!("文本需要使用双引号：\"{}\"", short(w)),
             )
         }
     };
     fault(
         at,
         w.len(),
-        format!("{w} isn't a value in JSON. Use {better}"),
+        format!("{w} 不是 JSON 中的有效值。请使用 {better}"),
     )
 }
 /// Returns the new text, the caret in it and the number of separate values.
@@ -253,7 +253,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
         let depth = open.len();
         if c == b'/' && matches!(b.get(i + 1), Some(b'/' | b'*')) {
             if strict && !style.loose {
-                return fault(at, 2, "Comments aren't allowed in JSON");
+                return fault(at, 2, "JSON 中不允许注释");
             }
             let line = b[i + 1] == b'/';
             i = if line {
@@ -261,7 +261,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
             } else {
                 match text[i + 2..].find("*/") {
                     Some(n) => i + n + 4,
-                    None => return fault(at, 2, "This comment has no closing */"),
+                    None => return fault(at, 2, "此注释缺少结束符 */"),
                 }
             };
             if shrink {
@@ -285,11 +285,11 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
         let close = matches!(c, b'}' | b']');
         if close {
             let Some(&(start, from)) = open.last() else {
-                return fault(at, 1, format!("This {} was never opened", c as char));
+                return fault(at, 1, format!("这个 {} 没有对应的起始符号", c as char));
             };
             if start + 2 != c {
                 let say = format!(
-                    "This {} doesn't close the {} from line {}",
+                    "这个 {0} 无法闭合第 {2} 行的 {1}",
                     c as char,
                     start as char,
                     line_of(text, from)
@@ -301,7 +301,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
                     return fault(
                         here,
                         1,
-                        format!("There's a comma too many before the {}", c as char),
+                        format!("{} 前面多了一个逗号", c as char),
                     );
                 }
                 out.text.remove(there);
@@ -311,9 +311,9 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
                 }
                 comma = None;
             } else if want == Want::Colon {
-                return fault(end, 0, "A colon and a value are missing after this name");
+                return fault(end, 0, "此名称后面缺少冒号和值");
             } else if want == Want::Value && b[end - 1] == b':' {
-                return fault(end - 1, 1, "A value is missing after this colon");
+                return fault(end - 1, 1, "此冒号后面缺少值");
             }
             open.pop();
             if !shrink && !fresh {
@@ -330,7 +330,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
                 // Several values, one on each line.
                 if !broken {
                     let len = word(text, at).len();
-                    return fault(at, len, "There's more text after the end of the JSON");
+                    return fault(at, len, "JSON 结束之后还有多余文本");
                 }
                 if shrink {
                     out.text += style.eol;
@@ -341,9 +341,9 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
             Want::Comma => {
                 if c != b',' {
                     let say = if c == b':' {
-                        "This colon doesn't belong here"
+                        "此处的冒号是多余的"
                     } else {
-                        "A comma is missing after this"
+                        "此处后面缺少逗号"
                     };
                     return if c == b':' {
                         fault(at, 1, say)
@@ -368,7 +368,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
             }
             Want::Colon => {
                 if c != b':' {
-                    return fault(end, 0, "A colon is missing after this name");
+                    return fault(end, 0, "此名称后面缺少冒号");
                 }
                 if noted {
                     out.line(depth + 1);
@@ -388,9 +388,9 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
         // A name or a value starts here.
         if c == b',' {
             let say = if comma.is_some() {
-                "There's a comma too many"
+                "多了一个逗号"
             } else {
-                "Something is missing before this comma"
+                "此逗号前面缺少内容"
             };
             return fault(at, 1, say);
         }
@@ -411,9 +411,9 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
             if c != b'"' {
                 let w = word(text, at);
                 let say = if c == b'\'' {
-                    "Names need double quotes instead of single ones".to_owned()
+                    "名称需要使用双引号，而不是单引号".to_owned()
                 } else {
-                    format!("Names need double quotes: \"{}\"", short(w))
+                    format!("名称需要使用双引号：\"{}\"", short(w))
                 };
                 return fault(at, w.len(), say);
             }
@@ -433,7 +433,7 @@ fn json(text: &str, style: Style, caret: usize) -> Checked<((String, usize), usi
         end = i;
     }
     if let Some(&(c, at)) = open.last() {
-        return fault(at, 1, format!("This {} is never closed", c as char));
+        return fault(at, 1, format!("这个 {} 没有闭合", c as char));
     }
     Ok((out.done(), values))
 }
@@ -482,11 +482,11 @@ fn entities(text: &str, from: usize, to: usize, known: bool) -> Checked<()> {
             len > 0 && name_len(name) == len
         };
         if !ok {
-            return fault(at, 1, "Write &amp; for an & in the text");
+            return fault(at, 1, "文本中的 & 请写成 &amp;");
         }
         let usual = matches!(name, "amp" | "lt" | "gt" | "quot" | "apos");
         if !known && !usual && !name.starts_with('#') {
-            return fault(at, len + 2, format!("&{name}; isn't defined in this file"));
+            return fault(at, len + 2, format!("&{name}; 在此文件中未定义"));
         }
         i = at + 1;
     }
@@ -498,7 +498,7 @@ fn xml_tag(text: &str, at: usize, known: bool) -> Checked<(usize, usize, bool, b
     let b = text.as_bytes();
     let name = name_len(&text[at + 1..]);
     if name == 0 {
-        return fault(at, 1, "Write &lt; for a < that doesn't start a tag");
+        return fault(at, 1, "不作为标签开头的 < 请写成 &lt;");
     }
     let mut seen: Vec<&str> = vec![];
     let mut keep = false;
@@ -511,16 +511,16 @@ fn xml_tag(text: &str, at: usize, known: bool) -> Checked<(usize, usize, bool, b
         match b.get(i) {
             Some(b'>') => return Ok((i + 1, name, false, keep)),
             Some(b'/') if b.get(i + 1) == Some(&b'>') => return Ok((i + 2, name, true, keep)),
-            Some(b'<') | None => return fault(at, 1 + name, "This tag has no closing >"),
+            Some(b'<') | None => return fault(at, 1 + name, "此标签缺少结束符 >"),
             _ => {}
         }
         let n = name_len(&text[i..]);
         if n == 0 {
             let c = text[i..].chars().next().unwrap_or(' ');
-            return fault(i, c.len_utf8(), format!("This {c} doesn't belong in a tag"));
+            return fault(i, c.len_utf8(), format!("标签中不能出现 {c}"));
         }
         if i == from {
-            return fault(i, n, "A space is missing before this attribute");
+            return fault(i, n, "此属性前面缺少空格");
         }
         let (start, attribute) = (i, &text[i..i + n]);
         i += n;
@@ -531,7 +531,7 @@ fn xml_tag(text: &str, at: usize, known: bool) -> Checked<(usize, usize, bool, b
             return fault(
                 start,
                 n,
-                format!("{} needs a value: {0}=\"\u{2026}\"", short(attribute)),
+                format!("{0} 需要一个值：{0}=\"\u{2026}\"", short(attribute)),
             );
         }
         i += 1;
@@ -542,26 +542,26 @@ fn xml_tag(text: &str, at: usize, known: bool) -> Checked<(usize, usize, bool, b
             return fault(
                 start,
                 n,
-                format!("The value of {} needs quotes", short(attribute)),
+                format!("{} 的值需要加引号", short(attribute)),
             );
         };
         let Some(len) = text[i + 1..].find(quote as char) else {
-            return fault(i, 1, "This value has no closing quote");
+            return fault(i, 1, "此值缺少结束引号");
         };
         let value = i + 1..i + 1 + len;
         if let Some(n) = text[value.clone()].find('<') {
             // Often the closing quote is missing and the next one is much further on.
             if breaks(&b[value.start..value.start + n]) {
-                return fault(i, 1, "This value has no closing quote");
+                return fault(i, 1, "此值缺少结束引号");
             }
-            return fault(value.start + n, 1, "Write &lt; for a < inside a value");
+            return fault(value.start + n, 1, "值中的 < 请写成 &lt;");
         }
         entities(text, value.start, value.end, known)?;
         if seen.contains(&attribute) {
             return fault(
                 start,
                 n,
-                format!("{} is in this tag twice", short(attribute)),
+                format!("此标签中 {0} 出现了两次", short(attribute)),
             );
         }
         seen.push(attribute);
@@ -607,7 +607,7 @@ fn xml_parts(text: &str, style: Style) -> Checked<Vec<Part>> {
                     let skip = rest.len() - rest.trim_start().len();
                     let len = text[at + skip..i].trim_end().len();
                     let len = scan::line_end(&b[at + skip..at + skip + len]).unwrap_or(len);
-                    return fault(at + skip, len, "Text has to be inside a tag");
+                    return fault(at + skip, len, "文本必须位于标签内部");
                 }
                 entities(text, at, i, known)?;
                 match open.last() {
@@ -618,46 +618,46 @@ fn xml_parts(text: &str, style: Style) -> Checked<Vec<Part>> {
             Kind::Text(blank)
         } else if rest.starts_with("<!--") {
             let Some(n) = rest[4..].find("-->") else {
-                return fault(at, 4, "This comment has no closing -->");
+                return fault(at, 4, "此注释缺少结束符 -->");
             };
             if strict {
                 if let Some(d) = rest[4..4 + n]
                     .find("--")
                     .or(rest[4..4 + n].ends_with('-').then(|| n - 1))
                 {
-                    return fault(at + 4 + d, 2, "-- isn't allowed inside a comment");
+                    return fault(at + 4 + d, 2, "注释中不允许出现 --");
                 }
             }
             i = at + n + 7;
             Kind::Comment
         } else if rest.starts_with("<![CDATA[") {
             let Some(n) = rest.find("]]>") else {
-                return fault(at, 9, "This CDATA section has no closing ]]>");
+                return fault(at, 9, "此 CDATA 段缺少结束符 ]]>");
             };
             match open.last() {
                 Some(o) => parts[o.0].text = true,
-                None if strict => return fault(at, 9, "Text has to be inside a tag"),
+                None if strict => return fault(at, 9, "文本必须位于标签内部"),
                 None => own = true,
             }
             i = at + n + 3;
             Kind::Data
         } else if rest.starts_with("<?") {
             let Some(n) = rest.find("?>") else {
-                return fault(at, 2, "This has no closing ?>");
+                return fault(at, 2, "缺少结束符 ?>");
             };
             let first = rest.starts_with("<?xml") && b.get(at + 5).is_some_and(|&b| is_space(b));
             if strict && first && at > 0 {
                 return fault(
                     at,
                     5,
-                    "The <?xml \u{2026} ?> line has to be at the very start",
+                    "<?xml \u{2026} ?> 声明必须位于文件最开头",
                 );
             }
             i = at + n + 2;
             Kind::Extra
         } else if rest.starts_with("<!") {
             let Some(end) = doctype(text, at) else {
-                return fault(at, 2, "This has no closing >");
+                return fault(at, 2, "缺少结束符 >");
             };
             known = true;
             i = end;
@@ -670,15 +670,15 @@ fn xml_parts(text: &str, style: Style) -> Checked<Vec<Part>> {
                 i += 1
             }
             if n == 0 || b.get(i) != Some(&b'>') {
-                return fault(at, 2 + n, "This closing tag isn't complete");
+                return fault(at, 2 + n, "此结束标签不完整");
             }
             i += 1;
             let Some((o, wanted)) = open.pop() else {
-                return fault(at, i - at, format!("</{}> was never opened", short(name)));
+                return fault(at, i - at, format!("</{}> 没有对应的起始标签", short(name)));
             };
             if wanted != name {
                 let say = format!(
-                    "</{}> doesn't close <{}> from line {}",
+                    "</{0}> 无法闭合第 {2} 行的 <{1}>",
                     short(name),
                     short(wanted),
                     line_of(text, parts[o].at as usize)
@@ -692,7 +692,7 @@ fn xml_parts(text: &str, style: Style) -> Checked<Vec<Part>> {
             if open.is_empty() {
                 roots += 1;
                 if strict && roots > 1 {
-                    return fault(at, 1 + name, "Everything has to be inside one outer tag");
+                    return fault(at, 1 + name, "所有内容都必须位于同一个最外层标签之内");
                 }
             }
             if !closed {
@@ -710,11 +710,11 @@ fn xml_parts(text: &str, style: Style) -> Checked<Vec<Part>> {
         });
     }
     if let Some(&(o, name)) = open.last() {
-        let say = format!("<{}> is never closed", short(name));
+        let say = format!("<{}> 没有闭合", short(name));
         return fault(parts[o].at as usize, 1 + name.len(), say);
     }
     if strict && roots == 0 {
-        return fault(0, 0, "There's no tag in this file");
+        return fault(0, 0, "此文件中没有标签");
     }
     Ok(parts)
 }
@@ -828,15 +828,15 @@ fn guess(text: &str, language: &str) -> Result<Format, &'static str> {
     let head = text.get(..15).unwrap_or(text).to_ascii_lowercase();
     let page = head.starts_with("<!doctype html") || head.starts_with("<html");
     match text.as_bytes().first() {
-        None => Err("There's no text here yet"),
+        None => Err("这里还没有文本"),
         Some(b'<') if page || matches!(language, "HTML" | "PHP") => {
-            Err("This looks like HTML, where space matters. Only JSON and XML can be tidied")
+            Err("这看起来是 HTML，其中的空格有含义。只能整理 JSON 和 XML")
         }
         Some(b'<') => Ok(Format::Xml),
         Some(b'{' | b'[') => Ok(Format::Json),
         _ if language == "JSON" => Ok(Format::Json),
         _ if language == "XML" => Ok(Format::Xml),
-        _ => Err("This doesn't look like JSON or XML"),
+        _ => Err("这看起来不是 JSON 或 XML"),
     }
 }
 /// Files that are JSON by name but may have comments.
@@ -853,7 +853,7 @@ impl App {
     pub unsafe fn tidy(&mut self, job: Job) {
         let d = self.d();
         if d.page.is_some() {
-            note("Load the whole file first with File > Large file");
+            note("请先通过「文件 > 大文件」加载整个文件");
             return;
         }
         if job != Job::Check && d.fixed() {
@@ -865,7 +865,7 @@ impl App {
         let part = a != b;
         let (a, b) = if part { (a, b) } else { (0, d.get(2006)) };
         let Ok(all) = String::from_utf8(d.slice(a, b)) else {
-            note("This file isn't text");
+            note("此文件不是文本文件");
             return;
         };
         let text = all.trim_matches(|c: char| c.is_ascii() && is_space(c as u8));
@@ -924,9 +924,9 @@ impl App {
         };
         if job == Job::Check {
             note(if values > 1 {
-                format!("Valid JSON lines: {} values", group(values))
+                format!("有效的 JSON 行：{} 个值", group(values))
             } else {
-                format!("Valid {kind}")
+                format!("有效的 {kind}")
             });
             return;
         }
@@ -940,11 +940,11 @@ impl App {
         };
         if from == start && to - end == last.len() && new == text {
             note(format!(
-                "This {kind} is already {}",
+                "此 {kind} 已经是{}",
                 if job == Job::Tidy {
-                    "tidy"
+                    "整理后的格式"
                 } else {
-                    "as small as it gets"
+                    "最小状态"
                 }
             ));
             return;
@@ -961,10 +961,10 @@ impl App {
         }
         d.get(2169);
         note(if job == Job::Tidy {
-            format!("{kind} tidied")
+            format!("{kind} 已整理")
         } else {
             format!(
-                "{kind} minified from {} to {} bytes",
+                "{kind} 已压缩，从 {} 字节减至 {} 字节",
                 group(before),
                 group(after)
             )
@@ -992,7 +992,7 @@ impl Doc {
         self.s(2232, line, 0);
         self.s(2160, at, end as _);
         self.get(2169);
-        note(format!("Line {}: {say}", group(line + 1)));
+        note(format!("第 {} 行：{say}", group(line + 1)));
         if compare::has(self.h) {
             // The rows under the lines are in use.
             return;
@@ -1066,44 +1066,44 @@ mod tests {
     #[test]
     fn mistakes_in_json() {
         for (text, at, say) in [
-            ("{\"a\": 1 \"b\": 2}", 7, "A comma is missing after this"),
-            ("{\"a\" 1}", 4, "A colon is missing after this name"),
-            ("{\"a\": }", 4, "A value is missing after this colon"),
+            ("{\"a\": 1 \"b\": 2}", 7, "此处后面缺少逗号"),
+            ("{\"a\" 1}", 4, "此名称后面缺少冒号"),
+            ("{\"a\": }", 4, "此冒号后面缺少值"),
             (
                 "{\"a\"}",
                 4,
-                "A colon and a value are missing after this name",
+                "此名称后面缺少冒号和值",
             ),
-            ("[1,]", 2, "There's a comma too many before the ]"),
-            ("[1,,2]", 3, "There's a comma too many"),
-            ("[,1]", 1, "Something is missing before this comma"),
-            ("{\n\"a\": [1}", 9, "This } doesn't close the [ from line 2"),
-            ("[1, 2", 0, "This [ is never closed"),
-            ("[1]]", 3, "This ] was never opened"),
-            ("[True]", 1, "True isn't a value in JSON. Use true"),
-            ("[NaN]", 1, "NaN isn't a value in JSON. Use null"),
+            ("[1,]", 2, "] 前面多了一个逗号"),
+            ("[1,,2]", 3, "多了一个逗号"),
+            ("[,1]", 1, "此逗号前面缺少内容"),
+            ("{\n\"a\": [1}", 9, "这个 } 无法闭合第 2 行的 ["),
+            ("[1, 2", 0, "这个 [ 没有闭合"),
+            ("[1]]", 3, "这个 ] 没有对应的起始符号"),
+            ("[True]", 1, "True 不是 JSON 中的有效值。请使用 true"),
+            ("[NaN]", 1, "NaN 不是 JSON 中的有效值。请使用 null"),
             (
                 "['a']",
                 1,
-                "Text needs double quotes instead of single ones",
+                "文本需要使用双引号，而不是单引号",
             ),
-            ("[abc]", 1, "Text needs double quotes: \"abc\""),
-            ("{a: 1}", 1, "Names need double quotes: \"a\""),
-            ("[\"abc]\n", 1, "This text has no closing quote"),
+            ("[abc]", 1, "文本需要使用双引号：\"abc\""),
+            ("{a: 1}", 1, "名称需要使用双引号：\"a\""),
+            ("[\"abc]\n", 1, "这段文本缺少结束引号"),
             (
                 "[\"C:\\dir\"]",
                 4,
-                "\\d has no meaning in JSON. Write \\\\ for a backslash",
+                "\\d 在 JSON 中没有含义。反斜杠请写成 \\\\",
             ),
             (
                 "[\"\\u12\"]",
                 2,
-                "\\u needs four digits or letters from a to f after it",
+                "\\u 后面需要四位十六进制数字（0-9、a-f）",
             ),
-            ("[012]", 1, "A number can't start with 0"),
-            ("[1.]", 1, "1. isn't a number in JSON"),
-            ("[1] 2", 4, "There's more text after the end of the JSON"),
-            ("[1] // no", 4, "Comments aren't allowed in JSON"),
+            ("[012]", 1, "数字不能以 0 开头"),
+            ("[1.]", 1, "1. 不是 JSON 中的有效数字"),
+            ("[1] 2", 4, "JSON 结束之后还有多余文本"),
+            ("[1] // no", 4, "JSON 中不允许注释"),
         ] {
             let f = json(text, style(Job::Check), 0).map(|v| v.0).unwrap_err();
             assert_eq!((f.at, f.say.as_str()), (at, say), "{text}");
@@ -1150,49 +1150,49 @@ mod tests {
     #[test]
     fn mistakes_in_xml() {
         for (text, at, say) in [
-            ("<a>\n<b></a>", 7, "</a> doesn't close <b> from line 2"),
-            ("<a><b></b>", 0, "<a> is never closed"),
-            ("<a/></b>", 4, "</b> was never opened"),
-            ("<a/><b/>", 4, "Everything has to be inside one outer tag"),
-            ("<a>x & y</a>", 5, "Write &amp; for an & in the text"),
-            ("<a>&nbsp;</a>", 3, "&nbsp; isn't defined in this file"),
+            ("<a>\n<b></a>", 7, "</a> 无法闭合第 2 行的 <b>"),
+            ("<a><b></b>", 0, "<a> 没有闭合"),
+            ("<a/></b>", 4, "</b> 没有对应的起始标签"),
+            ("<a/><b/>", 4, "所有内容都必须位于同一个最外层标签之内"),
+            ("<a>x & y</a>", 5, "文本中的 & 请写成 &amp;"),
+            ("<a>&nbsp;</a>", 3, "&nbsp; 在此文件中未定义"),
             (
                 "<a>1 < 2</a>",
                 5,
-                "Write &lt; for a < that doesn't start a tag",
+                "不作为标签开头的 < 请写成 &lt;",
             ),
-            ("<a b=1/>", 3, "The value of b needs quotes"),
-            ("<a b/>", 3, "b needs a value: b=\"\u{2026}\""),
+            ("<a b=1/>", 3, "b 的值需要加引号"),
+            ("<a b/>", 3, "b 需要一个值：b=\"\u{2026}\""),
             (
                 "<a b=\"1\"c=\"2\"/>",
                 8,
-                "A space is missing before this attribute",
+                "此属性前面缺少空格",
             ),
-            ("<a b=\"1\" b=\"2\"/>", 9, "b is in this tag twice"),
+            ("<a b=\"1\" b=\"2\"/>", 9, "此标签中 b 出现了两次"),
             (
                 "<a b=\"1>\n<c d=\"2\"/></a>",
                 5,
-                "This value has no closing quote",
+                "此值缺少结束引号",
             ),
-            ("<a <b/></a>", 0, "This tag has no closing >"),
-            ("<a/>text", 4, "Text has to be inside a tag"),
+            ("<a <b/></a>", 0, "此标签缺少结束符 >"),
+            ("<a/>text", 4, "文本必须位于标签内部"),
             (
                 " <?xml version=\"1.0\"?><a/>",
                 1,
-                "The <?xml \u{2026} ?> line has to be at the very start",
+                "<?xml \u{2026} ?> 声明必须位于文件最开头",
             ),
             (
                 "<a><!-- x -- y --></a>",
                 10,
-                "-- isn't allowed inside a comment",
+                "注释中不允许出现 --",
             ),
-            ("<a><!-- x", 3, "This comment has no closing -->"),
+            ("<a><!-- x", 3, "此注释缺少结束符 -->"),
             (
                 "<a><![CDATA[x</a>",
                 3,
-                "This CDATA section has no closing ]]>",
+                "此 CDATA 段缺少结束符 ]]>",
             ),
-            ("<a></ a>", 3, "This closing tag isn't complete"),
+            ("<a></ a>", 3, "此结束标签不完整"),
         ] {
             let f = xml(text, style(Job::Check), 0).unwrap_err();
             assert_eq!((f.at, f.say.as_str()), (at, say), "{text}");
@@ -1357,11 +1357,11 @@ mod tests {
     }
     #[test]
     fn what_it_is() {
-        assert_eq!(guess("{}", "Plain text"), Ok(Format::Json));
+        assert_eq!(guess("{}", "纯文本"), Ok(Format::Json));
         assert_eq!(guess("<a/>", "JSON"), Ok(Format::Xml));
         assert_eq!(guess("12", "JSON"), Ok(Format::Json));
-        assert!(guess("<!DOCTYPE html><p>", "Plain text").is_err());
-        assert!(guess("hello", "Plain text").is_err());
+        assert!(guess("<!DOCTYPE html><p>", "纯文本").is_err());
+        assert!(guess("hello", "纯文本").is_err());
         assert!(loose(Some(Path::new("C:/x/tsconfig.app.json"))));
         assert!(!loose(Some(Path::new("package.json"))));
     }

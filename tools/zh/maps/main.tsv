@@ -1,0 +1,252 @@
+Edit this page	编辑此页
+Load whole file	加载整个文件
+Jump to page…\tCtrl+J	转到页…\tCtrl+J
+Previous page\tAlt+Left	上一页\tAlt+Left
+Next page\tAlt+Right	下一页\tAlt+Right
+First page	第一页
+Last page	最后一页
+UPPERCASE\tCtrl+Shift+U	大写\tCtrl+Shift+U
+lowercase\tCtrl+U	小写\tCtrl+U
+Title Case	首字母大写
+Invert case	反转大小写
+Duplicate line or selection\tCtrl+D	复制行或选区\tCtrl+D
+Delete line\tCtrl+Shift+L	删除行\tCtrl+Shift+L
+Move up\tCtrl+Shift+Up	上移\tCtrl+Shift+Up
+Move down\tCtrl+Shift+Down	下移\tCtrl+Shift+Down
+Join lines\tCtrl+J	合并行\tCtrl+J
+Sort ascending	升序排序
+Sort descending	降序排序
+Sort by number	按数字排序
+Reverse order	反转顺序
+Remove duplicate lines	删除重复行
+Remove blank lines	删除空行
+Trim trailing space	删除行尾空格
+Trim leading space	删除行首空格
+Tabs to spaces	制表符转空格
+Leading spaces to tabs	行首空格转制表符
+Toggle line comment\tCtrl+Q	切换行注释\tCtrl+Q
+Toggle block comment\tCtrl+Shift+Q	切换块注释\tCtrl+Shift+Q
+Full path	完整路径
+File name	文件名
+Folder path	文件夹路径
+Toggle bookmark\tCtrl+F2	切换书签\tCtrl+F2
+Next bookmark\tF2	下一个书签\tF2
+Previous bookmark\tShift+F2	上一个书签\tShift+F2
+Clear all bookmarks	清除所有书签
+Copy bookmarked lines	复制书签行
+Remove bookmarked lines	删除书签行
+Zoom in\tCtrl+Plus	放大\tCtrl+Plus
+Zoom out\tCtrl+Minus	缩小\tCtrl+Minus
+Reset zoom\tCtrl+0	重置缩放\tCtrl+0
+Switch between light and dark	切换浅色/深色主题
+New\tCtrl+N	新建\tCtrl+N
+Open new window\tCtrl+Shift+N	新建窗口\tCtrl+Shift+N
+Open…\tCtrl+O	打开…\tCtrl+O
+Open folder…\tCtrl+Shift+O	打开文件夹…\tCtrl+Shift+O
+Recent files	最近打开的文件
+Reopen closed tab\tCtrl+Shift+T	重新打开关闭的标签页\tCtrl+Shift+T
+Save\tCtrl+S	保存\tCtrl+S
+Save as…\tCtrl+Shift+S	另存为…\tCtrl+Shift+S
+Save a copy as…	另存副本为…
+Save all	全部保存
+Reload from disk	从磁盘重新加载
+Show in File Explorer	在文件资源管理器中显示
+Open in default app	用默认应用打开
+Open PowerShell here	在此处打开 PowerShell
+Large file	大文件
+Save session	保存会话
+Restore session	恢复会话
+Open tabs from Notepad++	导入 Notepad++ 的标签页
+Print…	打印…
+Close\tCtrl+W	关闭\tCtrl+W
+Close all\tCtrl+Shift+W	全部关闭\tCtrl+Shift+W
+Close all but this	关闭其他标签页
+Exit\tAlt+F4	退出\tAlt+F4
+Undo\tCtrl+Z	撤销\tCtrl+Z
+Redo\tCtrl+Y	重做\tCtrl+Y
+Cut\tCtrl+X	剪切\tCtrl+X
+Copy\tCtrl+C	复制\tCtrl+C
+Paste\tCtrl+V	粘贴\tCtrl+V
+Select all\tCtrl+A	全选\tCtrl+A
+Select next occurrence\tCtrl+Shift+D	选择下一个匹配项\tCtrl+Shift+D
+Column editor…\tAlt+C	列编辑…\tAlt+C
+Lines	行
+Convert case	转换大小写
+Comment	注释
+Blank space	空白
+Line endings	换行符
+Complete word\tCtrl+Space	补全单词\tCtrl+Space
+Insert date and time	插入日期和时间
+Copy to clipboard	复制到剪贴板
+Read-only	只读
+Find…\tCtrl+F	查找…\tCtrl+F
+Replace…\tCtrl+H	替换…\tCtrl+H
+Find in files…\tCtrl+Shift+F	在文件中查找…\tCtrl+Shift+F
+Replace in files…\tCtrl+Shift+H	在文件中替换…\tCtrl+Shift+H
+Undo replace in files…	撤销在文件中的替换…
+Find next\tF3	查找下一个\tF3
+Find previous\tShift+F3	查找上一个\tShift+F3
+Find selected word\tCtrl+F3	查找选中的词\tCtrl+F3
+Find selected word backwards\tCtrl+Shift+F3	向上查找选中的词\tCtrl+Shift+F3
+Count matches	统计匹配数
+Mark all matches	标记所有匹配项
+Clear marks	清除标记
+Go to line…\tCtrl+G	转到行…\tCtrl+G
+Go to matching bracket\tCtrl+B	转到匹配的括号\tCtrl+B
+Select to matching bracket	选中到匹配的括号
+Bookmarks	书签
+Filter files by name…\tCtrl+P	按名称筛选文件…\tCtrl+P
+Refresh folder\tF5	刷新文件夹\tF5
+Folder panel	文件夹面板
+Document map	文档缩略图
+Function list	函数列表
+Split view\tF6	分屏\tF6
+Word wrap	自动换行
+Show whitespace	显示空白字符
+Show line endings	显示换行符
+Show indent guides	显示缩进参考线
+Show line numbers	显示行号
+Show CSV columns\tF9	显示 CSV 列\tF9
+Show formatted Markdown\tF9	显示 Markdown 预览\tF9
+Fold all	全部折叠
+Unfold all	全部展开
+Zoom	缩放
+Next tab\tCtrl+Tab	下一个标签页\tCtrl+Tab
+Previous tab\tCtrl+Shift+Tab	上一个标签页\tCtrl+Shift+Tab
+Follow file changes	跟随文件变化
+Always on top	窗口置顶
+Full screen\tF11	全屏\tF11
+UTF-8 with BOM	UTF-8（带 BOM）
+UTF-16 BE with BOM	UTF-16 BE（带 BOM）
+UTF-16 LE with BOM	UTF-16 LE（带 BOM）
+Editor font…	编辑器字体…
+Larger text	增大字号
+Smaller text	减小字号
+Tab width	制表符宽度
+Insert spaces for tabs	用空格代替制表符
+Auto-indent	自动缩进
+Suggest words while typing	输入时提示单词
+Close brackets and quotes	自动闭合括号和引号
+Remember tabs and unsaved text	记住标签页和未保存的文本
+Get ready when Windows starts	随 Windows 启动
+Look for updates	检查更新
+Text files in Windows…	Windows 中的文本文件…
+Compare two files…\tF8	比较两个文件…\tF8
+Compare with the saved version	与已保存的版本比较
+Next difference\tF7	下一处差异\tF7
+Previous difference\tShift+F7	上一处差异\tShift+F7
+Ignore spaces when comparing	比较时忽略空格
+Tidy JSON or XML\tCtrl+Shift+J	整理 JSON 或 XML\tCtrl+Shift+J
+Minify JSON or XML	压缩 JSON 或 XML
+Check JSON or XML	检查 JSON 或 XML
+Document summary	文档摘要
+Copy MD5	复制 MD5
+Copy SHA-1	复制 SHA-1
+Copy SHA-256	复制 SHA-256
+Copy SHA-512	复制 SHA-512
+Start or stop recording\tCtrl+Shift+R	开始/停止录制\tCtrl+Shift+R
+Play once\tCtrl+Shift+P	播放一次\tCtrl+Shift+P
+Play ten times	播放十次
+Add plugin…	添加插件…
+Open plugins folder	打开插件文件夹
+Check for updates…	检查更新…
+About SwiftPad	关于 SwiftPad
+You have unsaved text.	有未保存的文本。
+Part of the file didn't load	文件未完全加载
+Saving is turned off so the original stays intact.	已禁用保存，以保持原文件不变。
+Editing	编辑
+Page	页
+Ln {}   Col {}	行 {}   列 {}
+   Sel {} | {}	   选区 {} | {}
+{} bytes   {}	{} 字节   {}
+OVR	改写
+INS	插入
+Not saved yet	尚未保存
+Reload from disk?	从磁盘重新加载？
+You'll lose your unsaved changes.	未保存的更改将会丢失。
+Reload	重新加载
+Cancel	取消
+Files over 8 MiB are shown without syntax colours	超过 8 MiB 的文件不显示语法高亮
+{}\n\nReload it to see the new version.	{}\n\n重新加载即可查看新版本。
+ You'll lose your unsaved changes.	 未保存的更改将会丢失。
+Another program changed this file	其他程序修改了此文件
+Keep mine	保留我的版本
+Load the whole file first	请先加载整个文件
+Saved a copy to {}	已保存副本到 {}
+Couldn't save the copy	无法保存副本
+{}\n\n{e}	{}\n\n{e}
+That file is open in another tab	该文件已在另一个标签页中打开
+{}\n\nClose its tab first, or pick another name.	{}\n\n请先关闭它的标签页，或另选一个名称。
+{} no longer exists	{} 已不存在
+Formatted text is for Markdown files	格式化显示仅适用于 Markdown 文件
+Showing formatted text	正在显示格式化文本
+Showing the Markdown source	正在显示 Markdown 源文
+Columns are for CSV and TSV files	列对齐仅适用于 CSV 和 TSV 文件
+Showing columns	正在显示列对齐
+Showing plain text	正在显示纯文本
+Following changes to this file	正在跟随此文件的变化
+Tabs and unsaved text are stored on this PC, without encryption	标签页和未保存的文本存储在本机，未加密
+Nothing is kept when you close SwiftPad	关闭 SwiftPad 后不保留任何内容
+SwiftPad tells you when there is a new version	SwiftPad 有新版本时会通知你
+SwiftPad only looks for updates when you ask	SwiftPad 仅在你要求时检查更新
+The first start after signing in will be faster	登录后首次启动会更快
+SwiftPad no longer gets ready when Windows starts	SwiftPad 不再随 Windows 启动而预加载
+Couldn't change the Windows settings: {e}	无法更改 Windows 设置：{e}
+Couldn't open a new window: {e}	无法打开新窗口：{e}
+Close	关闭
+Close all	全部关闭
+Save	保存
+Save as…	另存为…
+Copy full path	复制完整路径
+Copy file name	复制文件名
+Compare with…	与…比较
+Undo	撤销
+Redo	重做
+Cut	剪切
+Copy	复制
+Paste	粘贴
+Select all	全选
+Find selected word	查找选中的词
+Toggle comment	切换注释
+UPPERCASE	大写
+Toggle bookmark	切换书签
+Couldn't open a new tab	无法打开新标签页
+Close some tabs or restart SwiftPad, then try again.	请关闭一些标签页或重启 SwiftPad 后再试。
+Couldn't open the file	无法打开文件
+Loading…	正在加载…
+..   Parent folder	..   上级文件夹
+Unavailable	不可用
+Couldn't read the folder	无法读取文件夹
+This page is read-only	本页为只读
+Use File > Large file to edit this page or load the whole file. Save As needs the whole file.	请通过「文件 > 大文件」编辑此页或加载整个文件。另存为需要加载整个文件。
+Replace the newer version?	替换较新的版本？
+{}\n\nAnother program changed this file after you opened it. Saving replaces those changes.	{}\n\n你打开此文件后，另一个程序修改了它。保存将覆盖这些更改。
+Replace	替换
+Couldn't save the file	无法保存文件
+Saved, but couldn't show the page again	已保存，但无法再次显示该页
+Save changes to {}?	是否保存对 {} 的更改？
+If you don't save, your changes will be lost.	如果不保存，你的更改将丢失。
+Don't save	不保存
+Still replacing text in files. Try again in a moment.	仍在替换文件中的文本，请稍后再试。
+Couldn't store your unsaved text	无法保存未保存的文本
+Save it before you close SwiftPad.\n\n{e}	请在关闭 SwiftPad 前保存。\n\n{e}
+This page can't be edited	无法编辑此页
+Editing one page at a time only works with UTF-8 text.	逐页编辑仅支持 UTF-8 文本。
+This page has unsaved edits	本页有未保存的编辑
+Save or undo them before you go to another page.	转到其他页之前，请保存或撤销这些编辑。
+Load all {} MiB?	加载全部 {} MiB？
+You can then edit the whole file. It can use several times the file's size in memory.	之后即可编辑整个文件。它占用的内存可能是文件大小的数倍。
+Load file	加载文件
+Couldn't read the file	无法读取文件
+SwiftPad can't start	SwiftPad 无法启动
+Scintilla.dll is missing. Extract the whole ZIP file and keep its files together.	缺少 Scintilla.dll。请解压整个 ZIP 文件并保持所有文件在一起。
+All files\0*.*\0Text files\0*.txt\0	所有文件\0*.*\0文本文件\0*.txt\0
+Stop comparing first	请先停止比较
+Stop comparing first, with {k}	请先停止比较，按 {k}
+{}   ·   {k} returns	{}   ·   {k} 返回
+line	行	1627
+file	个文件	2406,2407
+Shortcut mapper…	快捷键映射…
+Another program is using the clipboard. Please try again.	其他程序正在使用剪贴板，请重试。
+Rename…	重命名…
+new {i}	新建 {i}

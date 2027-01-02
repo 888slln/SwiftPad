@@ -9,8 +9,8 @@ pub const FOOT: i32 = 23;
 /// Width of the function list.
 pub const OUTLINE: i32 = 196;
 pub const MENUS: [&str; 12] = [
-    "File", "Edit", "Search", "View", "Encoding", "Language", "Settings", "Tools", "Macro",
-    "Plugins", "Themes", "Help",
+    "文件", "编辑", "搜索", "视图", "编码", "语言", "设置", "工具", "宏",
+    "插件", "主题", "帮助",
 ];
 const WCLOSE: usize = 911;
 const WMAX: usize = 912;
@@ -141,6 +141,15 @@ unsafe fn has_font(name: &str) -> bool {
     DeleteObject(f);
     frombuf(&face).to_string_lossy().eq_ignore_ascii_case(name)
 }
+/// The font for the interface. A Chinese face draws Chinese text better than Segoe UI,
+/// which only borrows those glyphs when a linked font is installed.
+unsafe fn ui_font() -> &'static str {
+    if has_font("Microsoft YaHei UI") {
+        "Microsoft YaHei UI"
+    } else {
+        "Segoe UI"
+    }
+}
 /// The font with the icons. Windows 10 only has the older one, which draws the same
 /// icons under the same numbers.
 unsafe fn icon_font() -> &'static str {
@@ -173,12 +182,13 @@ unsafe fn faces() -> Faces {
         return f;
     }
     let icons = icon_font();
+    let ui = ui_font();
     let f = Faces {
-        font: font("Segoe UI", 12, 400),
-        small: font("Segoe UI", 11, 400),
-        strong: font("Segoe UI", 12, 600),
-        hero: font("Segoe UI", 16, 600),
-        head: font("Segoe UI", 14, 600),
+        font: font(ui, 12, 400),
+        small: font(ui, 11, 400),
+        strong: font(ui, 12, 600),
+        hero: font(ui, 16, 600),
+        head: font(ui, 14, 600),
         sign: font(icons, 17, 400),
         glyph: font(icons, 14, 400),
         mini: font(icons, 10, 400),
@@ -551,58 +561,58 @@ const TOOLS: &[&[(usize, u32)]] = &[
 ];
 fn hint(u: &Ui, id: usize) -> String {
     let s = match id {
-        MENU => "Menu  (F10)",
+        MENU => "菜单  (F10)",
         OFFER => &u.skin.offer.1,
-        TABS => "All open tabs",
-        1 | 1001 => "New  (Ctrl+N)",
-        2 => "Open  (Ctrl+O)",
-        4 => "Save  (Ctrl+S)",
-        6 => "Save all",
-        14 => "Folder panel",
-        1014 => "Close folder panel",
-        2176 => "Undo  (Ctrl+Z)",
-        2011 => "Redo  (Ctrl+Y)",
-        2177 => "Cut  (Ctrl+X)",
-        2178 => "Copy  (Ctrl+C)",
-        2179 => "Paste  (Ctrl+V)",
-        10 => "Find  (Ctrl+F)",
-        11 => "Replace  (Ctrl+H)",
-        13 => "Word wrap",
-        24 => "Show whitespace",
-        372 => "Indent guides",
-        378 => "CSV columns  (F9)",
-        395 => "Formatted Markdown  (F9)",
-        374 => "Document map",
-        500 => "Function list",
-        1500 => "Close function list",
-        49 => "Split view  (F6)",
-        514 => "Stop comparing  (F8)",
-        516 => "Next difference  (F7)",
-        517 => "Previous difference  (Shift+F7)",
-        2333 => "Zoom in  (Ctrl+Plus)",
-        2334 => "Zoom out  (Ctrl+Minus)",
-        51 if features::recording() => "Stop recording  (Ctrl+Shift+R)",
-        51 => "Record macro  (Ctrl+Shift+R)",
-        52 => "Play macro  (Ctrl+Shift+P)",
-        15 if u.dark => "Light theme",
-        15 => "Dark theme",
-        1003 => "Open folder  (Ctrl+Shift+O)",
-        1043 => "Refresh  (F5)",
-        1048 => "Find in files  (Ctrl+Shift+F)",
-        PATH => "Filter files  (Ctrl+P)",
-        120..=122 => "Show this folder",
-        16 => "Previous page  (Alt+Left)",
-        17 => "Next page  (Alt+Right)",
-        46 => "Jump to page  (Ctrl+J)",
-        12 => "Go to line  (Ctrl+G)",
-        28 => "Reset zoom",
-        393 => "Insert or overwrite  (Insert)",
-        ENCODING => "Encoding",
-        EOL => "Line endings",
-        LANGUAGE => "Language",
-        LARGE => "Large file options",
+        TABS => "所有已打开的标签页",
+        1 | 1001 => "新建  (Ctrl+N)",
+        2 => "打开  (Ctrl+O)",
+        4 => "保存  (Ctrl+S)",
+        6 => "全部保存",
+        14 => "文件夹面板",
+        1014 => "关闭文件夹面板",
+        2176 => "撤销  (Ctrl+Z)",
+        2011 => "重做  (Ctrl+Y)",
+        2177 => "剪切  (Ctrl+X)",
+        2178 => "复制  (Ctrl+C)",
+        2179 => "粘贴  (Ctrl+V)",
+        10 => "查找  (Ctrl+F)",
+        11 => "替换  (Ctrl+H)",
+        13 => "自动换行",
+        24 => "显示空白字符",
+        372 => "缩进参考线",
+        378 => "CSV 列  (F9)",
+        395 => "Markdown 预览  (F9)",
+        374 => "文档缩略图",
+        500 => "函数列表",
+        1500 => "关闭函数列表",
+        49 => "分屏  (F6)",
+        514 => "停止比较  (F8)",
+        516 => "下一处差异  (F7)",
+        517 => "上一处差异  (Shift+F7)",
+        2333 => "放大  (Ctrl+Plus)",
+        2334 => "缩小  (Ctrl+Minus)",
+        51 if features::recording() => "停止录制  (Ctrl+Shift+R)",
+        51 => "录制宏  (Ctrl+Shift+R)",
+        52 => "播放宏  (Ctrl+Shift+P)",
+        15 if u.dark => "浅色主题",
+        15 => "深色主题",
+        1003 => "打开文件夹  (Ctrl+Shift+O)",
+        1043 => "刷新  (F5)",
+        1048 => "在文件中查找  (Ctrl+Shift+F)",
+        PATH => "筛选文件  (Ctrl+P)",
+        120..=122 => "显示此文件夹",
+        16 => "上一页  (Alt+Left)",
+        17 => "下一页  (Alt+Right)",
+        46 => "转到页  (Ctrl+J)",
+        12 => "转到行  (Ctrl+G)",
+        28 => "重置缩放",
+        393 => "插入/改写  (Insert)",
+        ENCODING => "编码",
+        EOL => "换行符",
+        LANGUAGE => "语言",
+        LARGE => "大文件选项",
         _ if plugin::owns(id) => return plugin::label(id),
-        _ if id >= CLOSE => "Close  (Ctrl+W)",
+        _ if id >= CLOSE => "关闭  (Ctrl+W)",
         _ if id >= SELECT => return u.skin.paths.get(id - SELECT).cloned().unwrap_or_default(),
         _ => "",
     };
@@ -880,7 +890,7 @@ unsafe fn header(hwnd: HWND, dc: HDC, u: &Ui, width: i32, h: i32) {
         text(
             dc,
             u.font,
-            "Large file",
+            "大文件",
             left + p(164),
             y,
             right,
@@ -1113,13 +1123,13 @@ unsafe fn surface(dc: HDC, u: &Ui, width: i32, h: i32) {
         rect(dc, width, y, edge, bottom, c.pane);
         rect(dc, width, y, width + p(1), bottom, c.line);
         let (x, end) = (width + p(12), y + p(28));
-        text(dc, s.strong, "Functions", x, y, edge, end, c.ink, false);
+        text(dc, s.strong, "函数", x, y, edge, end, c.ink, false);
         let hot = HOT.get() == 1500;
         let ink = if hot { c.ink } else { c.sub };
         glyph(dc, s.mini, 0xe711, edge - p(16), y + p(14), ink);
         area(1500, edge - p(28), y, edge, end);
         if s.about.is_empty() {
-            let x = x + extent(dc, s.strong, "Functions") + p(8);
+            let x = x + extent(dc, s.strong, "函数") + p(8);
             let n = group(s.symbols.len());
             text(dc, s.small, &n, x, y, edge - p(28), end, c.sub, false);
         } else {
@@ -1217,7 +1227,7 @@ unsafe fn footer(dc: HDC, u: &Ui, width: i32, h: i32) {
     };
     let recording = features::recording();
     let language = if recording {
-        "● Recording"
+        "● 录制中"
     } else {
         stat(Stat::Language)
     };
@@ -1331,7 +1341,7 @@ pub unsafe fn row(item: &DRAWITEMSTRUCT) {
                 text(dc, u.font, &e.name, x, r.top, end, b, c.ink, false);
                 return;
             }
-            let parent = e.name == "..   Parent folder";
+            let parent = e.name == "..   上级文件夹";
             let (ic, color) = if parent {
                 (0xe74a, c.sub)
             } else if e.dir {
@@ -1939,11 +1949,11 @@ const ROW: i32 = 28;
 const ROWS: i32 = 88;
 fn choices(u: &Ui) -> Vec<(usize, u32, String, String)> {
     let mut v = vec![
-        (2, 0xe838, "Open file".to_string(), keys::now(2, "Ctrl+O")),
+        (2, 0xe838, "打开文件".to_string(), keys::now(2, "Ctrl+O")),
         (
             3,
             0xe8b7,
-            "Open folder".into(),
+            "打开文件夹".into(),
             keys::now(3, "Ctrl+Shift+O"),
         ),
     ];
@@ -2040,7 +2050,7 @@ unsafe extern "system" fn landing(
                     c.ink,
                     false,
                 );
-                let line = "Start typing, or drop files here";
+                let line = "开始输入，或将文件拖放到此处";
                 text(dc, u.font, line, p(62), p(33), width, p(53), c.sub, false);
                 for (i, (_, ic, name, key)) in choices(&u).iter().enumerate() {
                     let y = top(i);
@@ -2048,7 +2058,7 @@ unsafe extern "system" fn landing(
                         text(
                             dc,
                             s.small,
-                            "Recent",
+                            "最近",
                             p(10),
                             y - p(22),
                             width,

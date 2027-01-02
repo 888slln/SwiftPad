@@ -1,0 +1,21 @@
+This document is read-only	此文档为只读
+This only works with valid UTF-8 text	此操作仅适用于有效的 UTF-8 文本
+No bookmarked lines	没有书签行
+Copied {} bookmarked lines	已复制 {} 行书签
+Removed {} bookmarked lines	已删除 {} 行书签
+Copied  {s}	已复制  {s}
+ marked	 已标记
+The caret is not next to a matching bracket	光标不在匹配的括号旁边
+{} has no block comments	{} 没有块注释
+Lines	行数
+Words	词数
+Characters	字符数
+Bytes	字节数
+Selected words	选中的词数
+Selected characters	选中的字符数
+Copied {name} of {what}:  {s}	已复制 {name}（{what}）：  {s}
+file	文件
+selection	选区
+text	文本
+{name} is unavailable	{name} 不可用
+match	个匹配

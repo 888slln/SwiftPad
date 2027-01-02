@@ -346,13 +346,13 @@ pub unsafe fn window(h: HWND, at: Option<(i32, i32)>) {
     let full = IsZoomed(h) != 0;
     let m = build(
         &[
-            (SC_RESTORE as _, "Restore"),
-            (SC_MOVE as _, "Move"),
-            (SC_SIZE as _, "Size"),
-            (SC_MINIMIZE as _, "Minimize"),
-            (SC_MAXIMIZE as _, "Maximize"),
+            (SC_RESTORE as _, "还原"),
+            (SC_MOVE as _, "移动"),
+            (SC_SIZE as _, "大小"),
+            (SC_MINIMIZE as _, "最小化"),
+            (SC_MAXIMIZE as _, "最大化"),
             (0, ""),
-            (SC_CLOSE as _, "Close\tAlt+F4"),
+            (SC_CLOSE as _, "关闭\tAlt+F4"),
         ],
         &[],
     );
@@ -399,14 +399,14 @@ unsafe extern "system" fn field_proc(
     let some = GetWindowTextLengthW(h) > 0;
     let menu = build(
         &[
-            (0x304, "Undo\tCtrl+Z"),
+            (0x304, "撤销\tCtrl+Z"),
             (0, ""),
-            (0x300, "Cut\tCtrl+X"),
-            (0x301, "Copy\tCtrl+C"),
-            (0x302, "Paste\tCtrl+V"),
-            (0x303, "Delete\tDel"),
+            (0x300, "剪切\tCtrl+X"),
+            (0x301, "复制\tCtrl+C"),
+            (0x302, "粘贴\tCtrl+V"),
+            (0x303, "删除\tDel"),
             (0, ""),
-            (0xb1, "Select all\tCtrl+A"),
+            (0xb1, "全选\tCtrl+A"),
         ],
         &[],
     );

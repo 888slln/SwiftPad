@@ -12,7 +12,7 @@ const VERSION: isize = 8 << 16 | 991;
 
 /// Languages by the number that plugins use. 15 stands for one without a number.
 const LANGUAGES: [(i32, &str); 34] = [
-    (0, "Plain text"),
+    (0, "纯文本"),
     (1, "PHP"),
     (2, "C"),
     (3, "C++"),
@@ -22,7 +22,7 @@ const LANGUAGES: [(i32, &str); 34] = [
     (9, "XML"),
     (10, "Makefile"),
     (11, "Pascal"),
-    (12, "Batch"),
+    (12, "批处理"),
     (13, "INI"),
     (15, "Kotlin"),
     (15, "Markdown"),
@@ -33,7 +33,7 @@ const LANGUAGES: [(i32, &str); 34] = [
     (22, "Python"),
     (23, "Lua"),
     (26, "Shell"),
-    (33, "Diff"),
+    (33, "差异"),
     (36, "Ruby"),
     (48, "CMake"),
     (49, "YAML"),

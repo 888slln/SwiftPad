@@ -41,7 +41,7 @@ impl Doc {
         let doc = self.s(2375, room + 1, 1);
         if doc == 0 {
             return Err(io::Error::other(
-                "There isn't enough memory to load the whole file.",
+                "内存不足，无法加载整个文件。",
             ));
         }
         // Build a separate document. Restore the original view if reading fails.
@@ -95,7 +95,7 @@ impl Doc {
                 }
                 sent += count;
                 if self.get(2006) != sent {
-                    return Err(io::Error::other("Only part of the file could be read."));
+                    return Err(io::Error::other("只能读取文件的一部分。"));
                 }
             }
             self.s(2025, 0, 0);
@@ -140,7 +140,7 @@ impl Doc {
         let ptr = self.get(2520) as *const u8;
         if ptr.is_null() {
             return Err(io::Error::other(
-                "SwiftPad couldn't read the text in this tab.",
+                "SwiftPad 无法读取此标签页中的文本。",
             ));
         }
         Ok(std::slice::from_raw_parts(ptr, size))

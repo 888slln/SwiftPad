@@ -12,6 +12,9 @@ return at!=IntPtr.Zero&&Put(p,"OpenClipboard",q)&&Put(p,"GetClipboardData",g)&&P
 public static void Open(IntPtr p,bool yes){WriteProcessMemory(p,at+8,BitConverter.GetBytes(yes?1:0),(IntPtr)4,IntPtr.Zero);}
 [StructLayout(LayoutKind.Sequential)]struct Gui{public int cb,flags;public IntPtr active,focus,capture,menu,move,caret;public int l,t,r,b;}
 [DllImport("user32.dll")]static extern bool GetGUIThreadInfo(int t,ref Gui g);[DllImport("user32.dll")]static extern int GetWindowThreadProcessId(IntPtr h,IntPtr p);[DllImport("user32.dll")]public static extern bool ShowWindow(IntPtr h,int n);
+// Keep it in use for this long. Returns a thread that notes how long it really was.
+public static long Held;
+public static System.Threading.Thread Busy(IntPtr p,int ms){Open(p,false);var w=System.Diagnostics.Stopwatch.StartNew();var t=new System.Threading.Thread(()=>{System.Threading.Thread.Sleep(ms);Open(p,true);Held=w.ElapsedMilliseconds;});t.Priority=System.Threading.ThreadPriority.Highest;t.Start();return t;}
 public static IntPtr Focus(IntPtr h){var g=new Gui();g.cb=Marshal.SizeOf(g);GetGUIThreadInfo(GetWindowThreadProcessId(h,IntPtr.Zero),ref g);return g.focus;}
 public static int Count(IntPtr p){var b=new byte[4];ReadProcessMemory(p,at,b,(IntPtr)4,IntPtr.Zero);return BitConverter.ToInt32(b,0);}}'
 $f="$work\clip-$PID.txt";$all="one two`nthree`n"
@@ -34,16 +37,14 @@ try{
  Try-It 'the cut button cuts the selection' 0 4 "two`nthree`n" {Push-Button 254}
  # Another program uses the clipboard for a moment, or for too long.
  function Use-Busy($ms,$key){
-  [Clip]::Open($p.Handle,$false);$script:n=[Clip]::Count($p.Handle)
-  $j=Start-ThreadJob {param($c,$q,$ms) Start-Sleep -Milliseconds $ms;$c::Open($q,$true)} -ArgumentList ([Clip]),$p.Handle,$ms
-  [Probe]::Press($e,$key,'c');[void](Receive-Job $j -Wait);Wait-App 300
+  $script:n=[Clip]::Count($p.Handle);$t=[Clip]::Busy($p.Handle,$ms);[Probe]::Press($e,$key,'c');$t.Join();Wait-App 300
  }
  [void][Probe]::S($e,2160,0,4);Use-Busy 500 88
- Assert-Editor ((Get-Text) -eq "two`nthree`n" -and [Clip]::Count($p.Handle) -gt $n) 'cutting waits for it';Send-Command 2176
+ Assert-Editor ((Get-Text) -eq "two`nthree`n" -and [Clip]::Count($p.Handle) -gt $n) "cutting waits for it (in use for $([Clip]::Held) ms)";Send-Command 2176
  [void][Probe]::S($e,2160,0,4);Use-Busy 2000 88
  Assert-Editor ((Get-Text) -eq $all -and [Clip]::Count($p.Handle) -eq $n) 'and never removes text that it could not copy'
  [void][Probe]::S($e,2025,1);Use-Busy 2000 88;Assert-Editor ((Get-Text) -eq $all) 'nor a line'
- [void][Probe]::S($e,2025,0);Use-Busy 500 86;Assert-Editor ((Get-Text) -eq "new $all") 'pasting waits as well';Send-Command 2176
+ [void][Probe]::S($e,2025,0);Use-Busy 500 86;Assert-Editor ((Get-Text) -eq "new $all") "pasting waits as well (in use for $([Clip]::Held) ms)";Send-Command 2176
  # Back from another program, the keyboard is for the text again.
  foreach($i in 1..3){
   [void][Clip]::ShowWindow($h,6);Start-Sleep -Milliseconds 300;[void][Clip]::ShowWindow($h,9);Wait-App 300

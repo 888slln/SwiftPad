@@ -1,5 +1,7 @@
 # Keyboard shortcuts
 
+These are the usual ones. You can change them in Settings > Shortcut mapper.
+
 F10 opens the File menu, and Left and Right move between menus. Alt plus a letter opens one directly: **F**ile, **E**dit, **S**earch, **V**iew, e**N**coding, **L**anguage, se**T**tings, t**O**ols, **M**acro, **P**lugins, **H**elp.
 
 ## Files and tabs
@@ -34,6 +36,7 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 | Ctrl+Shift+D | Select the next occurrence |
 | Ctrl+Space | Suggest words |
 | Ctrl+Shift+J | Tidy JSON or XML |
+| Ctrl+click | Open a web or mail address |
 
 ### In formatted Markdown
 
@@ -41,7 +44,6 @@ F10 opens the File menu, and Left and Right move between menus. Alt plus a lette
 |---|---|
 | Ctrl+B | Bold |
 | Ctrl+I | Italic |
-| Ctrl+click | Open a link |
 
 ## Finding things
 

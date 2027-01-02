@@ -8,6 +8,8 @@ const TYPES: [&str; 14] = [
     "toml",
 ];
 const DOCUMENT: &str = "SwiftPad.Document";
+/// The entry in the menu that a right-click on any file opens.
+const MENU: &str = "Classes\\*\\shell\\SwiftPad";
 
 /// The part of the registry to write in. Tests use their own.
 pub struct Hive(pub &'static str);
@@ -93,8 +95,21 @@ impl Hive {
     pub unsafe fn drop_key(&self, key: &str) {
         RegDeleteTreeW(HKEY_CURRENT_USER, self.path(key).as_ptr());
     }
-    pub unsafe fn add(&self, exe: &Path) -> std::io::Result<()> {
+    /// Add "Edit with SwiftPad" to the menu of every file.
+    pub unsafe fn add_menu(&self, exe: &Path) -> std::io::Result<()> {
         let exe = exe.display();
+        self.set(MENU, "", "Edit with SwiftPad")?;
+        self.set(MENU, "Icon", &format!("\"{exe}\",-1"))?;
+        // Without this, Windows leaves it out when more than 15 files are selected.
+        self.set(MENU, "MultiSelectModel", "Player")?;
+        self.set(
+            &format!("{MENU}\\command"),
+            "",
+            &format!("\"{exe}\" \"%1\""),
+        )
+    }
+    pub unsafe fn add(&self, path: &Path) -> std::io::Result<()> {
+        let exe = path.display();
         let icon = format!("\"{exe}\",-2");
         let command = format!("\"{exe}\" \"%1\"");
         // Windows uses the first of these when someone picks SwiftPad.exe
@@ -107,6 +122,7 @@ impl Hive {
             self.set(&open, "FriendlyAppName", "SwiftPad")?;
             self.set(&format!("{open}\\command"), "", &command)?;
         }
+        self.add_menu(path)?;
         self.set(&format!("Classes\\{DOCUMENT}"), "", "Text document")?;
         let about = "SwiftPad\\Capabilities";
         self.set(about, "ApplicationName", "SwiftPad")?;
@@ -133,6 +149,7 @@ impl Hive {
             self.drop_value(&format!("Classes\\.{t}\\OpenWithProgids"), DOCUMENT);
         }
         self.drop_key("SwiftPad");
+        self.drop_key(MENU);
         self.drop_key(&format!("Classes\\{DOCUMENT}"));
         let class = "Classes\\Applications\\SwiftPad.exe";
         self.drop_key(&format!("{class}\\DefaultIcon"));
@@ -169,6 +186,16 @@ pub unsafe fn set_early(on: bool) -> std::io::Result<()> {
     USER.set_early(&std::env::current_exe()?, on)
 }
 
+/// Versions before 0.13 had no entry in the right-click menu. Add it after an update,
+/// if this copy is the one that Windows knows.
+#[cfg(not(feature = "offline"))]
+pub unsafe fn join_menu() {
+    if let Ok(exe) = std::env::current_exe() {
+        if USER.opens_with(&exe) && !USER.has(MENU) {
+            let _ = USER.add_menu(&exe);
+        }
+    }
+}
 /// Add or remove SwiftPad, then have open windows redraw their icons.
 pub unsafe fn register(on: bool) -> std::io::Result<()> {
     let result = if on {
@@ -198,9 +225,9 @@ pub unsafe fn choose_default(h: HWND) {
 pub unsafe fn ask(h: HWND) {
     let known = USER.has("SwiftPad\\Capabilities");
     let body = if known {
-        "SwiftPad is in Open with, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder."
+        "SwiftPad is in Open with and in the right-click menu of files, and the text files it opens have their own icon. Update this if you moved the SwiftPad folder."
     } else {
-        "This adds SwiftPad to Open with and gives the text files it opens their own icon. You can remove it here later."
+        "This adds SwiftPad to Open with, puts Edit with SwiftPad in the right-click menu of files, and gives the text files it opens their own icon. You can remove it here later."
     };
     let first = [(IDYES, "Set up"), (IDCANCEL, "Cancel")];
     let again = [(IDYES, "Update"), (IDNO, "Remove"), (IDCANCEL, "Cancel")];
@@ -218,7 +245,7 @@ pub unsafe fn ask(h: HWND) {
         );
     }
     if pick == IDNO {
-        return prefs::note("Removed SwiftPad from Open with");
+        return prefs::note("Removed SwiftPad from Open with and the right-click menu");
     }
     if sheet::confirm(
         h,
@@ -256,6 +283,12 @@ mod tests {
             );
             is("Classes\\.txt\\OpenWithProgids", DOCUMENT, "");
             is("SwiftPad\\Capabilities\\FileAssociations", ".txt", DOCUMENT);
+            is(MENU, "", "Edit with SwiftPad");
+            is(
+                &format!("{MENU}\\command"),
+                "",
+                "\"C:\\A, b\\SwiftPad.exe\" \"%1\"",
+            );
             let (ours, other) = (
                 Path::new("C:\\A, b\\SwiftPad.exe"),
                 Path::new("C:\\SwiftPad.exe"),
@@ -267,7 +300,9 @@ mod tests {
             test.set_early(ours, false).unwrap();
             assert!(!test.early(ours));
             test.remove();
-            assert!(!test.has("SwiftPad") && !test.has("Classes\\SwiftPad.Document"));
+            assert!(
+                !test.has(MENU) && !test.has("SwiftPad") && !test.has("Classes\\SwiftPad.Document")
+            );
             assert!(!test.has(&format!("{app}\\DefaultIcon")));
             assert_eq!(read(app, "FriendlyAppName"), None);
             assert_eq!(read("Classes\\.txt\\OpenWithProgids", DOCUMENT), None);

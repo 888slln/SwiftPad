@@ -357,7 +357,10 @@ fn plain_address(t: &[u8]) -> usize {
         return 0;
     }
     let ends = |b: &u8| b.is_ascii_whitespace() || b"<>\"`|".contains(b);
-    let mut n = t.iter().position(ends).unwrap_or(t.len());
+    trimmed(t, t.iter().position(ends).unwrap_or(t.len()))
+}
+/// The length of an address without the punctuation of the sentence around it.
+pub fn trimmed(t: &[u8], mut n: usize) -> usize {
     while n > 0 {
         let last = t[n - 1];
         let open = || t[..n].iter().filter(|b| **b == b'(').count();
@@ -704,7 +707,7 @@ pub unsafe fn theme(d: &Doc, dark: bool) -> bool {
     d.s(2042, RULE, rgb(chrome::blend(c.sheet, c.ink, 90)) as _);
     true
 }
-unsafe fn read(h: HWND, a: usize, b: usize) -> Vec<u8> {
+pub unsafe fn read(h: HWND, a: usize, b: usize) -> Vec<u8> {
     let p = send(h, 2643, a, (b - a) as _) as *const u8;
     if p.is_null() || b <= a {
         return vec![];
@@ -843,20 +846,29 @@ pub unsafe fn click(h: HWND, pos: usize, open: bool) {
     let Some((_, url)) = l.links.into_iter().find(|l| l.0.contains(&at)) else {
         return;
     };
+    follow(h, pos, &url, open)
+}
+/// Open this address, or say how to.
+pub unsafe fn follow(h: HWND, pos: usize, url: &str, open: bool) {
     if !open {
         prefs::note(format!("Ctrl+click opens {url}"));
         return;
     }
     // Ctrl+click also adds a second caret.
     send(h, 2556, pos, 0);
-    if !web(&url) {
+    if !web(url) {
         prefs::note("Only web and mail links can be opened from here");
+        return;
+    }
+    // The tests note the address in a file instead of opening a browser.
+    if let Some(file) = std::env::var_os("SWIFTPAD_LINKS") {
+        let _ = std::fs::write(file, url);
         return;
     }
     let code = late::ShellExecuteW(
         GetParent(h),
         w("open").as_ptr(),
-        w(&url).as_ptr(),
+        w(url).as_ptr(),
         null(),
         null(),
         SW_SHOWNORMAL,

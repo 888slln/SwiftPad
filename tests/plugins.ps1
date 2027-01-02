@@ -103,6 +103,12 @@ try{
  Assert-Editor ($a[0] -eq 1 -and $a[1] -eq 0) 'its command has a tick while it is on'
  [Probe]::Press((Get-Editor),81,'ca')
  Assert-Editor (@(Ask 'ticked 22004')[0] -eq 1) 'its shortcut works'
+ # Its shortcut can be changed like any other.
+ [void][Probe]::PostMessage($h,0x8001,379,0);$m=Get-Popup 'Shortcut mapper';[void][Probe]::SetWindowText([Pick]::GetDlgItem($m,112),'probe mark');Start-Sleep -Milliseconds 200
+ [void][Probe]::PostMessage($m,0x111,114,0);$w=Wait-For 'the keys window' {$x=[Probe]::Popup($p.Id,'SwiftPadPopup');if($x -ne 0 -and [Probe]::Text($x) -like 'Shortcut for *Mark'){$x}}
+ [Probe]::Press([Pick]::GetDlgItem($w,112),74,'ca');[void][Probe]::PostMessage($w,0x111,1,0);$m=Get-Popup 'Shortcut mapper';[void][Probe]::PostMessage($m,0x111,1,0);Wait-Closed
+ [Probe]::Press((Get-Editor),81,'ca');$a=@(Ask 'ticked 22004');[Probe]::Press((Get-Editor),74,'ca');$a+=Ask 'ticked 22004';[Probe]::Press((Get-Editor),74,'ca')
+ Assert-Editor ($a[0] -eq 1 -and $a[1] -eq 0 -and (Get-Content "$env:LOCALAPPDATA\SwiftPad\shortcuts.txt") -match '^Probe.dll\|Mark=Ctrl\+Alt\+J$') 'and can be changed'
  Get-Tool;Assert-Editor (@(Ask 'ticked 22004')[0] -eq 0) 'and so does its button in the toolbar'
  # A panel.
  $e=Get-Editor;$wide=Get-Width $e

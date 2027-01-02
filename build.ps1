@@ -25,7 +25,7 @@ Copy-Item vendor/*.dll target/release/
 Copy-Item vendor/*.dll target/offline/release/
 $also=@(Get-Item vendor/*.dll,vendor/Scintilla-License.txt)
 foreach($f in 'LICENSE','docs/guide.md'){if(Test-Path $f){$also+=Get-Item $f}}
-foreach($kind in '','-Offline'){
+foreach($kind in '','-Without-Updater'){
   $exe=if($kind){'target/offline/release/SwiftPad.exe'}else{'target/release/SwiftPad.exe'}
   $files=@(Get-Item $exe)+$also
   $dir="dist/SwiftPad$kind"

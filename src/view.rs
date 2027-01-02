@@ -174,7 +174,10 @@ impl App {
             m.bottom - m.top,
             show,
         );
-        note("Press F11 to leave full screen");
+        match keys::now(371, "F11") {
+            k if k.is_empty() => {}
+            k => note(format!("Press {k} to leave full screen")),
+        }
     }
     pub unsafe fn on_top(&mut self) {
         self.top = !self.top;

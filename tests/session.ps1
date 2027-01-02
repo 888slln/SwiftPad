@@ -94,3 +94,23 @@ try{
  Stop-Editor;$p=$main
  Assert-Editor ($kept -ccontains 'rescued' -and $kept -ccontains 'other') 'a new extra window leaves the text of a crashed one alone'
 }finally{Stop-Editor}
+# Tabs without a file are numbered, and keep their names.
+$home1=Join-Path $env:LOCALAPPDATA ([guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($home1)
+function Get-Title {[Probe]::Text($h).TrimStart('*') -replace ' \W SwiftPad$'}
+try{
+ Open-Editor;Assert-Editor ((Get-Title) -eq 'new 1') 'the first tab is new 1'
+ Send-Keys 'one';Send-Command 1;Send-Keys 'two';$second=Get-Title;Send-Command 1;Send-Keys 'three'
+ Assert-Editor ($second -eq 'new 2' -and (Get-Title) -eq 'new 3') 'new tabs count up'
+ Send-Command 100 250 2;Send-Command 2176;Send-Command 7;Close-Editor;Open-Editor;Send-Command 100 250 2
+ Assert-Editor ((Get-Title) -eq 'new 3' -and (Get-Text (Get-Shown)) -eq 'three') 'their names come back after a restart'
+ Send-Command 1;Assert-Editor ((Get-Title) -eq 'new 2') 'a free number is used again'
+ # Another name, without saving.
+ function Rename-Tab($name){Send-Command 98;$f=@([Probe]::Children([Probe]::Popup($p.Id,'SwiftPadPrompt'),'Edit'))[0];$script:was=[Probe]::Text($f);[void][Probe]::SetWindowText($f,$name);Send-Command 61}
+ Send-Keys 'list';Rename-Tab '  shopping: list ';Assert-Editor ($was -eq 'new 2' -and (Get-Title) -eq 'shopping: list') 'a tab gets another name without saving'
+ Send-Command 1;Rename-Tab 'shopping: list';Assert-Editor ((Get-Title) -eq 'new 2' -and [Probe]::Popup($p.Id,'SwiftPadPrompt') -ne 0) 'two tabs never have the same name'
+ Send-Command 67;Send-Command 7;Close-Editor;Open-Editor;Send-Command 100 250 3
+ Assert-Editor ((Get-Title) -eq 'shopping: list' -and (Get-Text (Get-Shown)) -eq 'list') 'the new name comes back after a restart'
+ [void][Probe]::PostMessage($h,0x8001,5,0);foreach($i in 1..100){$d=[Probe]::Popup($p.Id,'#32770');if($d -ne 0 -and @([Probe]::Children($d,'Edit')).Count){break};Start-Sleep -Milliseconds 50};Start-Sleep -Milliseconds 500
+ $name=[Probe]::Text(@([Probe]::Children($d,'Edit'))[0]);[void][Probe]::PostMessage($d,273,2,0);Wait-App 300
+ Assert-Editor ($name -like 'shopping- list*') "saving suggests the name ($name)"
+}finally{Stop-Editor}

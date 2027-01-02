@@ -108,6 +108,8 @@ struct Host {
     plugins: Vec<Plugin>,
     known: Vec<Known>,
     shortcuts: Vec<Shortcut>,
+    /// The ones that plugins asked for.
+    usual: Vec<Shortcut>,
     ticks: Vec<usize>,
     events: VecDeque<Event>,
     settings: Vec<Setting>,
@@ -133,6 +135,7 @@ impl Host {
             plugins: vec![],
             known: vec![],
             shortcuts: vec![],
+            usual: vec![],
             ticks: vec![],
             events: VecDeque::new(),
             settings: vec![],
@@ -933,6 +936,11 @@ pub unsafe fn key(h: HWND, msg: &MSG) -> bool {
         down(16) as u8,
         msg.wParam as u8,
     ];
+    let keys = keys::plain(keys);
+    // Esc closes an open popup first.
+    if keys == [0, 0, 0, 27] && IsWindowVisible(prompt::window()) != 0 {
+        return false;
+    }
     let id = host(|v| v.shortcuts.iter().find(|s| s.keys == keys).map(|s| s.id));
     if let Some(id) = id {
         run(h, id)
@@ -965,53 +973,6 @@ fn taken(keys: [u8; 4]) -> bool {
         _ => return false,
     };
     set.contains(&keys[3])
-}
-fn keys_text(keys: [u8; 4]) -> String {
-    let key = match keys[3] {
-        k @ (b'0'..=b'9' | b'A'..=b'Z') => (k as char).to_string(),
-        k @ 0x60..=0x69 => format!("Num {}", k - 0x60),
-        k @ 0x70..=0x87 => format!("F{}", k - 0x6f),
-        k => {
-            let name = match k {
-                0x08 => "Backspace",
-                0x09 => "Tab",
-                0x0d => "Enter",
-                0x1b => "Esc",
-                0x20 => "Space",
-                0x21 => "PgUp",
-                0x22 => "PgDn",
-                0x23 => "End",
-                0x24 => "Home",
-                0x25 => "Left",
-                0x26 => "Up",
-                0x27 => "Right",
-                0x28 => "Down",
-                0x2d => "Insert",
-                0x2e => "Del",
-                0x6a => "*",
-                0x6b | 0xbb => "Plus",
-                0x6d | 0xbd => "Minus",
-                0xba => ";",
-                0xbc => ",",
-                0xbe => ".",
-                0xbf => "/",
-                0xc0 => "`",
-                0xdb => "[",
-                0xdc => "\\",
-                0xdd => "]",
-                0xde => "'",
-                _ => return String::new(),
-            };
-            name.into()
-        }
-    };
-    let mut s = String::new();
-    for (on, name) in keys.iter().zip(["Ctrl+", "Alt+", "Shift+"]) {
-        if *on != 0 {
-            s += name
-        }
-    }
-    s + &key
 }
 
 /// The menu with all plugins.
@@ -1053,7 +1014,51 @@ pub fn label(id: usize) -> String {
 }
 fn keys_text_of(all: &[Shortcut], id: usize) -> Option<String> {
     let s = all.iter().find(|s| s.id == id)?;
-    Some(keys_text(s.keys)).filter(|s| !s.is_empty())
+    Some(keys::shown(s.keys)).filter(|s| !s.is_empty())
+}
+/// The commands of all plugins, for the list of shortcuts.
+pub fn rows() -> Vec<keys::Row> {
+    if !on() {
+        return vec![];
+    }
+    host(|v| {
+        let mut rows = vec![];
+        for p in &v.plugins {
+            for i in 0..p.count {
+                let item = unsafe { &*p.items.add(i) };
+                if item.action == 0 {
+                    continue;
+                }
+                let id = p.first + i;
+                let find = |all: &[Shortcut]| all.iter().find(|s| s.id == id).map(|s| s.keys);
+                let label = plain_label(item);
+                rows.push(keys::Row {
+                    id,
+                    group: "Plugins".into(),
+                    name: format!("{} > {label}", p.name),
+                    mark: format!("{}|{label}", p.file),
+                    usual: find(&v.usual),
+                    keys: find(&v.shortcuts),
+                })
+            }
+        }
+        rows
+    })
+}
+fn plain_label(item: &Item) -> String {
+    let label = text_of(&item.label).replace('&', "");
+    let label = label.split('\t').next().unwrap_or("");
+    label.replace(char::is_control, " ").trim().into()
+}
+/// Give a command of a plugin other keys, or none.
+pub fn set_keys(id: usize, keys: Option<[u8; 4]>) {
+    if !owns(id) {
+        return;
+    }
+    drop_keys(id);
+    if let Some(keys) = keys {
+        host(|v| v.shortcuts.push(Shortcut { keys, id }))
+    }
 }
 fn text_of(b: &[u16]) -> String {
     String::from_utf16_lossy(&b[..b.iter().position(|v| *v == 0).unwrap_or(b.len())])
@@ -1167,7 +1172,7 @@ pub unsafe fn handled(msg: &MSG) -> bool {
     // Keys typed into a panel are for the panel, except for SwiftPad's own ones.
     if keys && msg.message == WM_KEYDOWN && GetKeyState(17) < 0 && dock::holds(msg.hwnd) {
         let own = matches!(msg.wParam, 78 | 79 | 83 | 87 | 9);
-        if own && with(|a| a.key(msg.wParam)) == Some(true) {
+        if own && with(|a| a.key(msg.wParam, msg.lParam & 1 << 30 != 0)) == Some(true) {
             return true;
         }
     }
@@ -1466,15 +1471,19 @@ unsafe fn load(h: HWND, name: &str) -> Result<usize, String> {
                 continue;
             }
             item.id = id as i32;
-            if let Some(&keys) = item.shortcut.as_ref().filter(|k| k[3] != 0) {
-                let keys = [keys[0].min(1), keys[1].min(1), keys[2].min(1), keys[3]];
-                let free = !taken(keys) && !v.shortcuts.iter().any(|s| s.keys == keys);
-                if free {
-                    v.shortcuts.push(Shortcut { keys, id });
-                    let keys = keys_text(keys);
-                    if !keys.is_empty() {
-                        label = format!("{}\t{keys}", label.split('\t').next().unwrap_or(""));
-                    }
+            let usual = item.shortcut.as_ref().filter(|k| k[3] != 0);
+            let usual = usual.map(|k| [k[0].min(1), k[1].min(1), k[2].min(1), k[3]]);
+            let usual = usual.filter(|k| !taken(*k) && !v.usual.iter().any(|s| s.keys == *k));
+            if let Some(keys) = usual {
+                v.usual.push(Shortcut { keys, id })
+            }
+            let now = keys::changed(&format!("{name}.dll|{}", plain_label(item)));
+            let now = now.unwrap_or(usual.filter(|k| !keys::chosen(*k)));
+            if let Some(keys) = now {
+                v.shortcuts.push(Shortcut { keys, id });
+                let keys = keys::shown(keys);
+                if !keys.is_empty() {
+                    label = format!("{}\t{keys}", label.split('\t').next().unwrap_or(""));
                 }
             }
             AppendMenuW(sub, MF_STRING, id, w(&label).as_ptr());

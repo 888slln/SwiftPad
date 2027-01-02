@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+
+- Change any keyboard shortcut in Settings > Shortcut mapper, as in Notepad++. Search for a command, press the keys you want, and it tells you if something else has them. You can close tabs with Esc, for example.
+- Web and mail addresses are underlined in every file, and Ctrl+click opens them.
+- Tabs without a file are called new 1, new 2 and so on. Right-click one and choose Rename to call it something else without saving it. The name comes back after a restart, and is suggested when you save.
+- Right-click one or more files in File Explorer and choose Edit with SwiftPad. Setup adds it. If you use the ZIP, turn it on with Settings > Text files in Windows.
+- The downloads of the offline version are now called Without-Updater, because that is the only difference.
+
 ## 0.12.0
 
 - Coming from Notepad++? The first time SwiftPad starts, it opens the tabs you had there, with your place in each file, bookmarks, unsaved text and the folder. Notepad++ keeps its own tabs. If you already use SwiftPad, File > Open tabs from Notepad++ does the same.

@@ -13,6 +13,8 @@ $env:LOCALAPPDATA=Join-Path $work "profile-$PID"
 # Windows uses process numbers again, so an earlier test can have left something here.
 Remove-Item -LiteralPath $env:LOCALAPPDATA -Recurse -Force -ErrorAction Ignore
 [void][IO.Directory]::CreateDirectory("$env:LOCALAPPDATA\SwiftPad")
+# A click on a link writes the address here instead of opening a browser.
+$env:SWIFTPAD_LINKS="$env:LOCALAPPDATA\link.txt"
 # The first start opens the files of Notepad++, so keep away from the real ones too.
 $env:APPDATA=Join-Path $env:LOCALAPPDATA 'Roaming';[void][IO.Directory]::CreateDirectory($env:APPDATA)
 # Tests start and stop many windows, so tabs must not carry over between them.

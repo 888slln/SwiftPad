@@ -542,8 +542,19 @@ struct Tab {
     text: Option<u32>,
     marks: Vec<usize>,
     path: Option<String>,
+    /// What a tab without a file is called. It has a line of its own.
+    title: Option<String>,
 }
 impl Tab {
+    /// The line with the name, which belongs to the number of the text.
+    fn called(&self) -> String {
+        match (&self.path, self.text, &self.title) {
+            (None, Some(n), Some(t)) if !t.contains(char::is_control) => {
+                format!("name\t{n}\t{t}\n")
+            }
+            _ => String::new(),
+        }
+    }
     fn write(&self, spot: bool) -> String {
         fn or<T: ToString>(v: &Option<T>) -> String {
             v.as_ref().map_or("-".into(), T::to_string)
@@ -589,6 +600,7 @@ impl Tab {
             text: v[10].parse().ok(),
             marks: v[11].split(',').filter_map(|n| n.parse().ok()).collect(),
             path: (!v[12].is_empty()).then(|| v[12].into()),
+            title: None,
         })
     }
 }
@@ -776,6 +788,8 @@ impl Store {
             list.push('\n');
             key += &tab.write(false);
             key.push('\n');
+            list += &tab.called();
+            key += &tab.called();
         }
         for l in &self.away {
             list += l;
@@ -873,6 +887,7 @@ impl Doc {
                 .as_ref()
                 .and_then(|p| p.to_str())
                 .map(str::to_owned),
+            title: self.title.clone(),
         }
     }
 }
@@ -905,6 +920,7 @@ fn import(dir: &Path) -> bool {
             // Other tabs get theirs from the name of the file.
             lang: (!saved).then_some(f.lang),
             marks: f.marks,
+            title: (!saved).then(|| f.path.clone()),
             path: saved.then_some(f.path),
             ..Default::default()
         };
@@ -923,6 +939,7 @@ fn import(dir: &Path) -> bool {
         if tab.path.is_some() || tab.text.is_some() {
             list += &tab.write(true);
             list.push('\n');
+            list += &tab.called();
         }
     }
     fs::write(dir.join("tabs.txt"), list).is_ok()
@@ -1108,8 +1125,10 @@ impl App {
         } else {
             Default::default()
         };
-        let empty = self.docs.len() == 1 && self.d().path.is_none() && !self.d().dirty();
+        let empty = self.docs.len() == 1 && self.d().spare();
         let old = empty.then(|| self.d().h);
+        // It makes room for theirs, which can have the same name.
+        let name = old.and_then(|_| self.docs[0].title.take());
         let mut drives = Drives::default();
         let (mut moved, mut failed, mut front) = (0, 0, None);
         for t in &tabs {
@@ -1156,6 +1175,9 @@ impl App {
             self.select(i.unwrap_or(self.docs.len() - 1));
             arm(self.h);
         }
+        if moved == 0 && old.is_some() {
+            self.docs[0].title = name
+        }
         // A folder that is open here stays.
         let root = root.filter(|p| self.root.is_none() && drives.ready(p) && p.is_dir());
         if let Some(p) = root {
@@ -1177,10 +1199,17 @@ impl App {
         let list = fs::read_to_string(dir.join("tabs.txt")).unwrap_or_default();
         if list.lines().next() == Some(HEAD) {
             let root = list.lines().find_map(|l| l.strip_prefix("folder\t"));
-            return (
-                list.lines().filter_map(Tab::read).collect(),
-                root.map(PathBuf::from),
-            );
+            let mut tabs: Vec<_> = list.lines().filter_map(Tab::read).collect();
+            for l in list.lines().filter_map(|l| l.strip_prefix("name\t")) {
+                let Some((n, name)) = l.split_once('\t') else {
+                    continue;
+                };
+                let n = n.parse().ok();
+                if let Some(t) = tabs.iter_mut().find(|t| n.is_some() && t.text == n) {
+                    t.title = Some(name.into())
+                }
+            }
+            return (tabs, root.map(PathBuf::from));
         }
         let mut numbers: Vec<u32> = fs::read_dir(dir)
             .into_iter()
@@ -1237,6 +1266,7 @@ impl App {
         let end = d.get(2006);
         d.s(2160, t.anchor.min(end), t.caret.min(end) as _);
         d.s(2613, t.top, 0);
+        self.call(&mut d, t.title.clone());
         self.docs.push(d);
         true
     }
@@ -1267,6 +1297,7 @@ impl App {
                 }
                 if let (Ok(b), Some(mut d)) = (fs::read(&p), self.blank()) {
                     d.unsaved(&Tab::default(), b);
+                    self.call(&mut d, None);
                     self.docs.push(d);
                     STORE.with(|s| s.borrow_mut().adopted.push((p, None)));
                 }
@@ -1334,6 +1365,7 @@ mod tests {
             text: Some(9),
             marks: vec![1, 5],
             path: Some("C:\\a b\\ünï 文.txt".into()),
+            title: None,
         };
         assert_eq!(Tab::read(&t.write(true)), Some(t.clone()));
         let still = Tab::read(&t.write(false)).unwrap();

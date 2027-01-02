@@ -7,7 +7,7 @@ SwiftPad is a text editor for 64-bit Windows. There are two ways to get it:
 
 Both keep settings, recent files and remembered tabs in `%LOCALAPPDATA%\SwiftPad`. Removing the program leaves that folder, so delete it as well if you don't want to keep them.
 
-Each of them also comes as an offline version, with `Offline` in its file name. That one has no updater and never goes online by itself. See [Updates](#updates).
+Each of them also comes without the updater, with `Without-Updater` in its file name (`Offline` in 0.11 and 0.12). That version never goes online by itself and won't tell you about new versions. See [Updates](#updates).
 
 - [The window](#the-window)
 - [Open and navigate](#open-and-navigate)
@@ -28,7 +28,7 @@ Each of them also comes as an offline version, with `Offline` in its file name. 
 
 - **Menu bar:** the menus share a row with the window buttons. Alt plus a letter opens one (F, E, S, V, N for Encoding, L, T for Settings, O for Tools, M, P, A for Themes, H) and F10 opens File. Left and Right move between menus. In a narrow window they become one button.
 - **Toolbar:** hover over a button for its name and shortcut. A grey button isn't available right now. The folder path is on the right. Click any part of it to go there.
-- **Tabs:** drag to reorder, middle-click to close, right-click for more, double-click the empty strip for a new tab. A dot marks unsaved changes. Ctrl+Shift+T reopens a closed tab.
+- **Tabs:** drag to reorder, middle-click to close, right-click for more, double-click the empty strip for a new tab. A dot marks unsaved changes. Ctrl+Shift+T reopens a closed tab. Tabs without a file are called new 1, new 2 and so on. To give one another name without saving it, right-click it and choose Rename.
 - **Folder panel:** drag its right edge to resize it. The X in its corner closes it, and the folder button in the toolbar opens it again.
 - **Status bar:** click the language, line and column, line ending, encoding, INS or zoom to change it.
 - **Themes:** pick one of 24 in the Themes menu, which shows the colors of each. The sun or moon at the far right goes between your last dark and last light one. SwiftPad starts dark.
@@ -37,12 +37,21 @@ Settings has the editor font and size, tab width, spaces for tabs, auto-indent, 
 
 The first start after a restart takes a little longer, because Windows checks the program and reads it from the disk. To avoid that, turn on Settings > Get ready when Windows starts. SwiftPad then loads for a moment after you sign in and closes again, so nothing keeps running.
 
-**Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with and gives the text files it opens their own icon. The setup program has already done this. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
+**Text files in Windows:** Settings > Text files in Windows adds SwiftPad to Open with, puts Edit with SwiftPad in the menu that a right-click on a file opens, and gives the text files it opens their own icon. That menu item also works with several files selected. On Windows 11 it is under Show more options. The setup program has already done this. Windows only lets you choose the default app yourself, so SwiftPad offers to open that page in Windows Settings. Choose the same menu item again to update it after moving the SwiftPad folder, or to remove it. `SwiftPad.exe --register` and `SwiftPad.exe --unregister` do the same without a window.
+
+**Shortcuts:** Settings > Shortcut mapper lists every command with its keys. Search for a command or for keys such as Ctrl+K, then:
+
+- Press Enter or choose Change, press the keys you want, and save. If another command has them, it says so, and that one loses them when you save.
+- Clear takes a shortcut away, Reset brings back the usual one, and Reset all does that for everything.
+- Esc can be a shortcut too. It still closes popups and suggestions first.
+
+Commands of plugins are in the list as well. Languages and themes aren't. Your changes are in `%LOCALAPPDATA%\SwiftPad\shortcuts.txt`. Other SwiftPad windows use them after a restart.
 
 ## Open and navigate
 
 - **Open:** Ctrl+O opens files and Ctrl+Shift+O opens a folder. You can also drop either onto the window.
 - **Folder panel:** double-click a file or folder to open it. Ctrl+P filters the list by name, and Enter opens the first match. F5 refreshes it.
+- **Links:** web and mail addresses are underlined in every file. Ctrl+click opens one, and a normal click shows the address in the status bar.
 - **Go to:** Ctrl+G goes to a line. Ctrl+F2 sets a bookmark, and F2 goes to the next one.
 - **Fold code:** click the margin or use the View menu.
 - **Tabs:** Ctrl+Tab goes to the next tab. Ctrl+W closes the current one.
@@ -173,7 +182,7 @@ The first time SwiftPad starts, it opens the tabs you had in Notepad++, in the s
 
 SwiftPad runs plugins made for the 64-bit version of Notepad++. Download one from its author, then choose Plugins > Add plugin and pick the `.zip` or `.dll` file. It's ready right away, and SwiftPad loads it from then on. A plugin can do anything your account can, so add only ones you trust.
 
-- **Commands:** each plugin has its own menu under Plugins. Its keyboard shortcuts and toolbar buttons work too. If SwiftPad already uses a shortcut, SwiftPad keeps it.
+- **Commands:** each plugin has its own menu under Plugins. Its keyboard shortcuts and toolbar buttons work too. If SwiftPad already uses a shortcut, SwiftPad keeps it. Settings > Shortcut mapper can change them.
 - **Panels:** drag the edge to resize a panel. Right-click its heading to move it to another side or into its own window, or double-click the heading to switch. Open panels come back the next time.
 - **Languages:** some plugins color a type of file. Their languages are at the end of the Language menu, and SwiftPad picks them by file type.
 - **Turning one off:** choose Turn off or remove at the end of the plugin's menu.
@@ -210,7 +219,7 @@ About once a day, SwiftPad looks for a new version on GitHub. If there is one, a
 
 If SwiftPad is in a folder that you can't change without administrator rights, it can't update itself there.
 
-**The offline version** (`SwiftPad-Offline-Setup-x64.exe` or `SwiftPad-Offline-x64.zip`) has no updater and none of these menu items, and it never goes online by itself. To update it, run a newer offline setup, or close SwiftPad and extract a newer offline ZIP over the old files. Help > About says which version you have. To change to the other one, install or extract that one in the same place. Your settings and tabs stay.
+**The version without the updater** (`SwiftPad-Without-Updater-Setup-x64.exe` or `SwiftPad-Without-Updater-x64.zip`) has none of these menu items, and it never goes online by itself. To update it, run its newer setup, or close SwiftPad and extract its newer ZIP over the old files. Help > About says "offline" if you have this one. To change to the other one, install or extract that one in the same place. Your settings and tabs stay.
 
 ## Limits and safety
 

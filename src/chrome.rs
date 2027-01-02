@@ -603,10 +603,20 @@ fn hint(u: &Ui, id: usize) -> String {
         LARGE => "Large file options",
         _ if plugin::owns(id) => return plugin::label(id),
         _ if id >= CLOSE => "Close  (Ctrl+W)",
-        _ if id >= SELECT => u.skin.paths.get(id - SELECT).map_or("", |s| s.as_str()),
+        _ if id >= SELECT => return u.skin.paths.get(id - SELECT).cloned().unwrap_or_default(),
         _ => "",
     };
-    s.into()
+    // Some buttons do the same as a menu item.
+    let same = match id {
+        1001 => 1,
+        1003 => 3,
+        1043 => 43,
+        1048 => 48,
+        PATH => 42,
+        _ if id >= CLOSE => 7,
+        _ => id,
+    };
+    keys::tip(same, s)
 }
 /// The background and colour of a toolbar button.
 unsafe fn button(dc: HDC, u: &Ui, id: usize, x: i32) -> u32 {
@@ -1927,14 +1937,24 @@ pub unsafe fn intro(parent: HWND) -> HWND {
 }
 const ROW: i32 = 28;
 const ROWS: i32 = 88;
-fn choices(u: &Ui) -> Vec<(usize, u32, String, &'static str)> {
+fn choices(u: &Ui) -> Vec<(usize, u32, String, String)> {
     let mut v = vec![
-        (2, 0xe838, "Open file".to_string(), "Ctrl+O"),
-        (3, 0xe8b7, "Open folder".into(), "Ctrl+Shift+O"),
+        (2, 0xe838, "Open file".to_string(), keys::now(2, "Ctrl+O")),
+        (
+            3,
+            0xe8b7,
+            "Open folder".into(),
+            keys::now(3, "Ctrl+Shift+O"),
+        ),
     ];
     for (i, p) in u.skin.recents.iter().take(5).enumerate() {
         let name = p.file_name().unwrap_or(p.as_os_str());
-        v.push((350 + i, 0xe8a5, name.to_string_lossy().into_owned(), ""));
+        v.push((
+            350 + i,
+            0xe8a5,
+            name.to_string_lossy().into_owned(),
+            String::new(),
+        ));
     }
     v
 }

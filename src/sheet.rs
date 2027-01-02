@@ -33,6 +33,8 @@ const SETUP: usize = 116;
 const MAIN: isize = 1;
 const TOGGLE: isize = 2;
 const ON: isize = 4;
+/// Lets a popup handle a key before anything else does.
+const KEY: u32 = WM_APP + 60;
 type Handler<'a> = &'a dyn Fn(HWND, u32, usize, isize) -> Option<isize>;
 struct State<'a> {
     result: Cell<i32>,
@@ -322,9 +324,10 @@ unsafe fn run(owner: HWND, plan: Plan, fill: impl FnOnce(HWND), handler: Handler
     HOT.set(null_mut());
     soften(h, false);
     // The popup for find and replace waits as well.
-    let others = [owner, prompt::window()];
+    let mut others = vec![owner, prompt::window()];
+    others.retain(|h| !h.is_null() && IsWindowEnabled(*h) != 0);
     let enable = |on| {
-        for h in others.iter().filter(|h| !h.is_null()) {
+        for h in &others {
             EnableWindow(*h, on);
         }
     };
@@ -343,6 +346,10 @@ unsafe fn run(owner: HWND, plan: Plan, fill: impl FnOnce(HWND), handler: Handler
             break;
         }
         let ours = msg.hwnd == h || IsChild(h, msg.hwnd) != 0;
+        let down = matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN);
+        if ours && down && handler(h, KEY, msg.wParam, 0).is_some() {
+            continue;
+        }
         if ours && msg.message == WM_KEYDOWN && key(h, &state, msg.wParam, &plan) {
             continue;
         }
@@ -397,7 +404,13 @@ unsafe fn key(h: HWND, s: &State, code: usize, plan: &Plan) -> bool {
 }
 unsafe fn copy(h: HWND, s: &str) {
     let text = w(s);
-    if OpenClipboard(h) == 0 {
+    // Another program may be reading it.
+    if !(0..100).any(|i| {
+        if i > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(10))
+        }
+        OpenClipboard(h) != 0
+    }) {
         return;
     }
     EmptyClipboard();
@@ -875,6 +888,344 @@ pub unsafe fn font(owner: HWND, name: &str, points: i32) -> Option<(String, i32)
         },
     );
     (answer == IDOK).then(|| chosen.into_inner())
+}
+
+/// Show every shortcut, and change them.
+pub unsafe fn shortcuts(owner: HWND) {
+    const ALL: usize = SETUP + 1;
+    let p = px;
+    let (width, height) = (p(600), p(540));
+    let room = width - p(PAD * 2);
+    let search = (p(PAD), p(48), room, p(30));
+    let list_at = (p(PAD), p(88), room, p(318));
+    let row = p(26);
+    let (head, font) = UI.with(|u| (u.borrow().skin.head, u.borrow().font));
+    let rows = RefCell::new(keys::all());
+    // The places in `rows` of what is in the list.
+    let seen = RefCell::new(vec![]);
+    let current = |h: HWND| -> Option<keys::Row> {
+        let i = send(GetDlgItem(h, LIST as _), LB_GETCURSEL, 0, 0);
+        let i = *seen.borrow().get(usize::try_from(i).ok()?)?;
+        rows.borrow().get::<usize>(i).cloned()
+    };
+    let words_of = |r: &keys::Row| r.keys.map(keys::shown).unwrap_or_default();
+    // Say what is special about the chosen row.
+    let describe = |h: HWND| {
+        let now = current(h);
+        let text = match &now {
+            None => "Nothing found".into(),
+            Some(r) if r.keys == r.usual => String::new(),
+            Some(r) => match r.usual {
+                Some(k) => format!("Changed. Usually {}.", keys::shown(k)),
+                None => "Changed. Usually without a shortcut.".into(),
+            },
+        };
+        title(GetDlgItem(h, BODY as _), &text);
+        let on = |id: usize, on: bool| {
+            EnableWindow(GetDlgItem(h, id as _), on as _);
+        };
+        on(FIRST, now.is_some());
+        on(SECOND, now.as_ref().is_some_and(|r| r.keys.is_some()));
+        on(SETUP, now.as_ref().is_some_and(|r| r.keys != r.usual));
+        on(ALL, rows.borrow().iter().any(|r| r.keys != r.usual));
+    };
+    // Fill the list, and choose the row with this mark again.
+    let fill = |h: HWND, mark: &str, keep: bool| {
+        let list = GetDlgItem(h, LIST as _);
+        let typed = value(GetDlgItem(h, NUMBER as _)).to_lowercase();
+        let hit = |r: &keys::Row| {
+            let all = format!("{} {} {}", r.group, r.name, words_of(r)).to_lowercase();
+            typed.split_whitespace().all(|t| all.contains(t))
+        };
+        let top = send(list, LB_GETTOPINDEX, 0, 0);
+        send(list, WM_SETREDRAW, 0, 0);
+        send(list, LB_RESETCONTENT, 0, 0);
+        let mut at = None;
+        seen.borrow_mut().clear();
+        for (i, r) in rows.borrow().iter().enumerate() {
+            // A row that was just changed stays, also if it no longer fits the search.
+            if !hit(r) && !(keep && r.mark == mark) {
+                continue;
+            }
+
+            if r.mark == mark {
+                at = Some(seen.borrow().len())
+            }
+            seen.borrow_mut().push(i);
+            // Screen readers read this.
+            let text = format!("{} > {}  {}", r.group, r.name, words_of(r));
+            send(list, LB_ADDSTRING, 0, w(&text).as_ptr() as _);
+        }
+        send(
+            list,
+            LB_SETTOPINDEX,
+            if at.is_some() { top as _ } else { 0 },
+            0,
+        );
+        send(list, LB_SETCURSEL, at.unwrap_or(0), 0);
+        send(list, WM_SETREDRAW, 1, 0);
+        InvalidateRect(list, null(), 1);
+        describe(h)
+    };
+    let again = |h: HWND, mark: &str| {
+        let new = keys::all();
+        *rows.borrow_mut() = new;
+        fill(h, mark, true)
+    };
+    run(
+        owner,
+        Plan {
+            title: "Shortcut mapper",
+            size: (width, height),
+            tone: None,
+            logo: false,
+            buttons: &[(IDOK, "Done")],
+            focus: NUMBER as _,
+        },
+        |h| {
+            words(
+                h,
+                "Shortcut mapper",
+                head,
+                TITLE,
+                (p(PAD), p(16), room, p(20)),
+            );
+            let at = (search.0 + p(10), search.1 + p(7), search.2 - p(20), p(17));
+            let field = put(
+                h,
+                "EDIT",
+                "",
+                WS_TABSTOP | ES_AUTOHSCROLL as u32,
+                NUMBER,
+                at,
+            );
+            send(field, WM_SETFONT, font as _, 0);
+            let cue = w("Search for a command or a shortcut");
+            send(field, 0x1501, 1, cue.as_ptr() as _);
+            menus::field(field);
+            list_box(h, list_at, row);
+            words(h, "", font, BODY, (p(PAD), p(414), room, p(18)));
+            let top = p(442);
+            let mut x = p(PAD);
+            for (id, label, n) in [
+                (FIRST, "Change…", 96),
+                (SECOND, "Clear", 84),
+                (SETUP, "Reset", 84),
+            ] {
+                press(h, label, 0, id, (x, top, p(n), p(28)));
+                x += p(n + 8);
+            }
+            let n = p(96);
+            press(h, "Reset all", 0, ALL, (width - p(PAD) - n, top, n, p(28)));
+            fill(h, "", false);
+        },
+        &|h, m, a, l| {
+            match m {
+                WM_PRINTCLIENT => {
+                    frame(a as HDC, search);
+                    frame(a as HDC, list_at);
+                }
+                WM_DRAWITEM => {
+                    let item = &*(l as *const DRAWITEMSTRUCT);
+                    if item.CtlID as usize != LIST {
+                        return None;
+                    }
+                    let c = look();
+                    let (dc, r) = (item.hDC, item.rcItem);
+                    rect(dc, r.left, r.top, r.right, r.bottom, c.rail);
+                    let at = seen.borrow().get(item.itemID as usize).copied();
+                    let all = rows.borrow();
+                    let Some(row) = at.and_then(|i: usize| all.get(i)) else {
+                        return Some(1);
+                    };
+                    let on = item.itemState & 1 != 0;
+                    if on {
+                        let n = p(4);
+                        chrome::round(dc, r.left, r.top, r.right, r.bottom, n, c.active, c.active);
+                    }
+                    SetBkMode(dc, TRANSPARENT as _);
+                    let keys = words_of(row);
+                    let edge = r.right - p(10);
+                    let left = edge - chrome::extent(dc, font, &keys);
+                    let (x, y) = (r.left + p(10), r.top);
+                    let name = x + p(78);
+                    chrome::text(dc, font, &row.group, x, y, name, r.bottom, c.sub, false);
+                    let ink = if on { c.accent } else { c.ink };
+                    let end = left - p(12);
+                    chrome::text(dc, font, &row.name, name, y, end, r.bottom, ink, false);
+                    let ink = if row.keys == row.usual {
+                        c.sub
+                    } else {
+                        c.accent
+                    };
+                    chrome::text(dc, font, &keys, left, y, edge, r.bottom, ink, false);
+                    return Some(1);
+                }
+                KEY => {
+                    let list = GetDlgItem(h, LIST as _);
+                    let focus = GetFocus();
+                    let typing = focus == GetDlgItem(h, NUMBER as _);
+                    match a as u16 {
+                        VK_RETURN if typing || focus == list => {
+                            PostMessageW(h, WM_COMMAND, FIRST, 0);
+                        }
+                        VK_DELETE if focus == list => {
+                            PostMessageW(h, WM_COMMAND, SECOND, 0);
+                        }
+                        VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT if typing => {
+                            send(list, WM_KEYDOWN, a, 0);
+                            describe(h)
+                        }
+                        _ => return None,
+                    }
+                    return Some(0);
+                }
+                WM_COMMAND => {
+                    let (id, event) = (a & 65535, a >> 16);
+                    match (id, event) {
+                        (NUMBER, 0x300) => {
+                            let mark = current(h).map_or(String::new(), |r| r.mark);
+                            fill(h, &mark, false)
+                        }
+                        (LIST, 1) => describe(h),
+                        (FIRST, 0) | (LIST, 2) => {
+                            if let Some(r) = current(h) {
+                                if let Some(k) = press_keys(h, &r) {
+                                    keys::assign(&r, Some(k));
+                                    again(h, &r.mark)
+                                }
+                            }
+                        }
+                        (SECOND, 0) => {
+                            if let Some(r) = current(h).filter(|r| r.keys.is_some()) {
+                                keys::assign(&r, None);
+                                again(h, &r.mark)
+                            }
+                        }
+                        (SETUP, 0) => {
+                            if let Some(r) = current(h) {
+                                let used = r.usual.map_or(vec![], |k| keys::others(&r, k));
+                                if used.is_empty() || take(h, &r, &used) {
+                                    keys::assign(&r, r.usual);
+                                    again(h, &r.mark)
+                                }
+                            }
+                        }
+                        (ALL, 0) => {
+                            let sure = confirm(
+                                h,
+                                Tone::Ask,
+                                "Reset all shortcuts?",
+                                "Every shortcut goes back to what it was when you installed SwiftPad.",
+                                "Reset all",
+                                "Cancel",
+                            );
+                            if sure {
+                                let mark = current(h).map_or(String::new(), |r| r.mark);
+                                keys::reset();
+                                again(h, &mark)
+                            }
+                        }
+                        _ => return None,
+                    }
+                    return Some(0);
+                }
+                _ => {}
+            }
+            None
+        },
+    );
+}
+fn names(rows: &[keys::Row]) -> String {
+    let all: Vec<_> = rows.iter().map(|r| r.name.as_str()).collect();
+    all.join(", ")
+}
+unsafe fn take(h: HWND, row: &keys::Row, used: &[keys::Row]) -> bool {
+    let keys = row.usual.map(keys::shown).unwrap_or_default();
+    let body = format!("{} loses this shortcut.", names(used));
+    let title = format!("{keys} is in use");
+    confirm(h, Tone::Ask, &title, &body, "Reset anyway", "Cancel")
+}
+/// Wait for someone to press the new keys for a command.
+unsafe fn press_keys(owner: HWND, row: &keys::Row) -> Option<keys::Keys> {
+    let p = px;
+    let (width, height) = (p(440), p(224));
+    let room = width - p(PAD * 2);
+    let field = (p(PAD), p(50), room, p(38));
+    let (head, font) = UI.with(|u| (u.borrow().skin.head, u.borrow().font));
+    let chosen: Cell<Option<keys::Keys>> = Cell::new(None);
+    let name = format!("Shortcut for {}", row.name);
+    let answer = run(
+        owner,
+        Plan {
+            title: &name,
+            size: (width, height),
+            tone: None,
+            logo: false,
+            buttons: &[(IDOK, "Save"), (IDCANCEL, "Cancel")],
+            focus: NUMBER as _,
+        },
+        |h| {
+            words(h, &name, head, TITLE, (p(PAD), p(16), room, p(20)));
+            let now = row.keys.map(keys::shown).unwrap_or_default();
+            let style = WS_TABSTOP | (ES_CENTER | ES_READONLY) as u32;
+            let at = (field.0 + p(10), field.1 + p(11), field.2 - p(20), p(17));
+            let c = put(h, "EDIT", &now, style, NUMBER, at);
+            send(c, WM_SETFONT, font as _, 0);
+            let body =
+                "Press the keys you want. Esc counts as well, so use the Cancel button to leave.";
+            words(h, body, font, BODY, (p(PAD), p(100), room, p(56)));
+        },
+        &|h, m, a, l| {
+            match m {
+                WM_PRINTCLIENT => frame(a as HDC, field),
+                WM_CTLCOLORSTATIC if GetDlgCtrlID(l as HWND) as usize == NUMBER => {
+                    let c = look();
+                    SetTextColor(a as _, rgb(c.ink));
+                    SetBkColor(a as _, rgb(c.rail));
+                    SetDCBrushColor(a as _, rgb(c.rail));
+                    return Some(GetStockObject(DC_BRUSH) as _);
+                }
+                KEY if GetFocus() == GetDlgItem(h, NUMBER as _) => {
+                    let down = |k: i32| (GetKeyState(k) < 0) as u8;
+                    let keys = keys::plain([down(17), down(18), down(16), a as u8]);
+                    // Enter saves, and Tab goes to the buttons.
+                    let plain = keys[0] == 0 && keys[1] == 0 && matches!(a, 9 | 13);
+                    // AltGr types characters. The others do nothing until another key follows.
+                    let alt_gr = keys[0] != 0 && down(0xa5) != 0;
+                    if plain || alt_gr || matches!(a, 16..=18 | 20 | 91 | 92 | 144 | 229) {
+                        return None;
+                    }
+                    let no = keys::refuse(keys);
+                    chosen.set(no.is_empty().then_some(keys));
+                    let text = if no.is_empty() {
+                        let used = keys::others(row, keys);
+                        if !used.is_empty() {
+                            let (has, loses) = if used.len() == 1 {
+                                ("has", "loses")
+                            } else {
+                                ("have", "lose")
+                            };
+                            let all = names(&used);
+                            format!("{all} {has} this shortcut now, and {loses} it when you save.")
+                        } else if keys::menu_of(keys) {
+                            "This opens a menu now, and no longer does when you save.".into()
+                        } else {
+                            "Nothing else uses this shortcut.".into()
+                        }
+                    } else {
+                        no.into()
+                    };
+                    title(GetDlgItem(h, NUMBER as _), &keys::shown(keys));
+                    title(GetDlgItem(h, BODY as _), &text);
+                    return Some(0);
+                }
+                _ => {}
+            }
+            None
+        },
+    );
+    chosen.get().filter(|_| answer == IDOK)
 }
 
 pub struct Job {

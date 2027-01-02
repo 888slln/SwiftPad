@@ -39,10 +39,10 @@ jobs:
         run: ./tests/run.ps1 'setup.ps1 -Full' -Exe dist/SwiftPad/SwiftPad.exe
       - name: Test the offline version and its setup program
         run: |
-          ./tests/run.ps1 'offline.ps1' -Exe dist/SwiftPad-Offline/SwiftPad.exe
+          ./tests/run.ps1 'offline.ps1' -Exe dist/SwiftPad-Without-Updater/SwiftPad.exe
           if ($LASTEXITCODE) { exit 1 }
-          $env:SWIFTPAD_SETUP = "$PWD/dist/SwiftPad-Offline-Setup-x64.exe"
-          ./tests/run.ps1 'setup.ps1 -Full' -Exe dist/SwiftPad-Offline/SwiftPad.exe
+          $env:SWIFTPAD_SETUP = "$PWD/dist/SwiftPad-Without-Updater-Setup-x64.exe"
+          ./tests/run.ps1 'setup.ps1 -Full' -Exe dist/SwiftPad-Without-Updater/SwiftPad.exe
       - name: Keep test logs
         if: failure()
         uses: actions/upload-artifact@v7
@@ -55,5 +55,5 @@ jobs:
           path: |
             dist/SwiftPad-x64.zip
             dist/SwiftPad-Setup-x64.exe
-            dist/SwiftPad-Offline-x64.zip
-            dist/SwiftPad-Offline-Setup-x64.exe
+            dist/SwiftPad-Without-Updater-x64.zip
+            dist/SwiftPad-Without-Updater-Setup-x64.exe

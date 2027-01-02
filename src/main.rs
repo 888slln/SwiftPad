@@ -15,10 +15,12 @@ mod find;
 mod hook;
 mod install;
 mod io;
+mod keys;
 mod kinds;
 mod lang;
 mod large;
 mod late;
+mod links;
 mod markdown;
 mod menus;
 mod npp;
@@ -102,6 +104,11 @@ fn plural(n: usize, one: &str) -> String {
     };
     format!("{} {one}{more}", group(n))
 }
+/// Whether this is a name such as "new 1", which SwiftPad gives by itself.
+fn numbered(name: &str) -> bool {
+    let n = name.strip_prefix("new ");
+    n.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
 unsafe fn title(h: HWND, s: &str) {
     SetWindowTextW(h, w(s).as_ptr());
 }
@@ -152,6 +159,8 @@ unsafe fn redraw(h: HWND) {
 }
 /// Cut and copy that take the whole line when nothing is selected.
 const CUT: u32 = 2810;
+/// The status of an editor that couldn't use the clipboard.
+const BUSY: usize = 1100;
 const COPY: u32 = 2519;
 /// Ask for files to open, or for one to save to.
 unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
@@ -447,6 +456,7 @@ unsafe fn menu() {
         ],
         &languages,
         &[
+            (379, "Shortcut mapper…"),
             (380, "Editor font…"),
             (390, "Larger text"),
             (391, "Smaller text"),
@@ -505,6 +515,7 @@ unsafe fn menu() {
     for (name, m) in chrome::MENUS.iter().zip(own) {
         AppendMenuW(bar, MF_POPUP, m as usize, w(name).as_ptr());
     }
+    keys::collect(bar);
     UI.with(|u| {
         let s = &mut u.borrow_mut().skin;
         s.menu = bar;
@@ -533,6 +544,8 @@ struct Ui {
     noted: Option<std::time::Instant>,
 }
 thread_local! {static UI:RefCell<Ui>=RefCell::new(Ui::default());}
+// What had the keyboard when someone went to another program.
+thread_local! {static FOCUS:std::cell::Cell<HWND>=const{std::cell::Cell::new(null_mut())};}
 thread_local! {static PACE:std::cell::Cell<u8>=const{std::cell::Cell::new(8)};}
 fn px(i: i32) -> i32 {
     i * chrome::DPI.get() / 96
@@ -712,6 +725,21 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_TIMER if a == update::TIMER => update::timer(h),
         WM_TIMER if a == markdown::TIMER => markdown::settle(h),
         WM_MENUSELECT => chrome::menu_select(a, b),
+        // Windows gives the keyboard to the window itself when someone comes back to it.
+        WM_ACTIVATE if a & 0xffff == 0 => {
+            let f = GetFocus();
+            if IsChild(h, f) != 0 {
+                FOCUS.set(f)
+            }
+        }
+        WM_SETFOCUS => {
+            let f = FOCUS.get();
+            if IsChild(h, f) != 0 && IsWindowVisible(f) != 0 {
+                SetFocus(f);
+            } else {
+                plugin::look(|a| SetFocus(a.d().h));
+            }
+        }
         WM_ACTIVATEAPP if a != 0 => {
             PostMessageW(h, CMD, 107, 0);
         }
@@ -941,7 +969,7 @@ impl Doc {
                 .and_then(|p| p.file_name())
                 .map(|s| s.to_string_lossy())
                 .or(self.title.as_deref().map(Into::into))
-                .unwrap_or("Untitled".into())
+                .unwrap_or("new".into())
         )
     }
     /// What to fill in when saving as another file: the whole path, so the window opens
@@ -953,6 +981,23 @@ impl Doc {
             return Some(all.into_owned());
         }
         Some(path.file_name()?.to_string_lossy().into_owned())
+    }
+    /// The name someone gave a tab without a file, as the name for one.
+    fn given(&self) -> Option<String> {
+        let name = self.title.as_ref().filter(|t| !numbered(t))?;
+        let safe = |c| {
+            if "\\/:*?\"<>|".contains(c) {
+                '-'
+            } else {
+                c
+            }
+        };
+        Some(name.chars().map(safe).collect())
+    }
+    /// Whether another tab can take the place of this one.
+    unsafe fn spare(&self) -> bool {
+        let named = self.title.as_ref().is_some_and(|t| !numbered(t));
+        self.path.is_none() && !self.dirty() && !named
     }
     /// Apply display and typing preferences.
     unsafe fn setup(&self) {
@@ -1492,6 +1537,7 @@ impl App {
         unless(some, &[2178]);
         unless(some && d.get(2140) == 0, &[2177]);
         unless(d.path.is_some(), &[301, 308, 328, 329, 330, 349, 375]);
+        unless(d.path.is_none(), &[prompt::RENAME]);
         unless(d.path.is_some() || self.root.is_some(), &[348]);
         unless(!self.closed.is_empty(), &[307]);
         unless(self.docs.len() > 1, &[304]);
@@ -1506,6 +1552,11 @@ impl App {
     }
     unsafe fn refresh(&mut self) {
         let d = self.d();
+        // The editor says so when it waited for the clipboard in vain.
+        if d.get(2383) == BUSY {
+            d.s(2382, 0, 0);
+            prefs::note("Another program is using the clipboard. Please try again.")
+        }
         let pos = d.get(2008);
         let line = d.s(2166, pos, 0) + 1;
         let col = d.s(2129, pos, 0) + 1;
@@ -1659,7 +1710,7 @@ impl App {
                         .as_ref()
                         .map(|p| p.to_string_lossy())
                         .or(d.title.as_deref().map(Into::into))
-                        .unwrap_or("Untitled".into())
+                        .unwrap_or("new".into())
                 ),
             );
         }
@@ -1905,7 +1956,10 @@ impl App {
                 return;
             }
             395 if self.comparing() => {
-                prefs::note("Stop comparing first, with F8");
+                prefs::note(match keys::now(514, "F8") {
+                    k if k.is_empty() => "Stop comparing first".into(),
+                    k => format!("Stop comparing first, with {k}"),
+                });
                 return;
             }
             395 => {
@@ -1953,6 +2007,7 @@ impl App {
             385 => flip(|p| &mut p.indent),
             386 => flip(|p| &mut p.complete),
             387 => flip(|p| &mut p.close),
+            379 => sheet::shortcuts(self.h),
             388 => {
                 let on = !session::enabled();
                 session::toggle(on);
@@ -2031,6 +2086,7 @@ impl App {
                         (0, ""),
                         (4, "Save"),
                         (5, "Save as…"),
+                        (prompt::RENAME, "Rename…"),
                         (301, "Reload from disk"),
                         (0, ""),
                         (328, "Copy full path"),
@@ -2170,6 +2226,20 @@ impl App {
         }
         Some(doc)
     }
+    /// Name a tab without a file, such as "new 1". It gets the name it had before if no
+    /// other tab uses that now, or else the lowest free number.
+    fn call(&self, d: &mut Doc, before: Option<String>) {
+        if d.path.is_some() {
+            return;
+        }
+        let free = |n: &String| {
+            let mut all = self.docs.iter().filter(|d| d.path.is_none());
+            !all.any(|d| d.title.as_ref() == Some(n))
+        };
+        d.title = before
+            .filter(free)
+            .or_else(|| (1..).map(|i| format!("new {i}")).find(free));
+    }
     unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
         if let Some(path) = &p {
             if path.is_dir() {
@@ -2215,16 +2285,13 @@ impl App {
         } else {
             doc.theme()
         }
-        if self.docs.len() == 1
-            && self.d().path.is_none()
-            && !self.d().dirty()
-            && doc.path.is_some()
-        {
+        if self.docs.len() == 1 && self.d().spare() && doc.path.is_some() {
             let old = self.docs.pop().unwrap().h;
             plugin::forget(old);
             DestroyWindow(old);
             plugin::note(plugin::CLOSED, old as usize);
         }
+        self.call(&mut doc, None);
         self.docs.push(doc);
         if file {
             plugin::note(plugin::OPENING, h as usize);
@@ -2335,7 +2402,10 @@ impl App {
                         );
                         if self.scanning.is_some() {
                             let files = v.iter().filter(|e| !e.line).count();
-                            u.folder = plural(files, "file") + "   ·   F5 returns";
+                            u.folder = match keys::now(43, "F5") {
+                                k if k.is_empty() => plural(files, "file"),
+                                k => format!("{}   ·   {k} returns", plural(files, "file")),
+                            };
                             found = Some((files, v.iter().map(|e| e.count).sum()));
                         }
                         u.entries = v;
@@ -2381,7 +2451,8 @@ impl App {
             return false;
         }
         let Some(p) = self.d().path.clone().filter(|_| !as_new).or_else(|| {
-            let name = self.d().place().unwrap_or_default();
+            let d = self.d();
+            let name = d.place().or_else(|| d.given()).unwrap_or_default();
             dialog(self.h, true, &name).into_iter().next()
         }) else {
             return false;
@@ -2825,13 +2896,45 @@ impl App {
         }
         self.refresh();
     }
-    unsafe fn key(&mut self, k: usize) -> bool {
+    /// Use the keys that someone chose. None leaves them to the usual shortcuts.
+    unsafe fn chosen(&self, keys: keys::Keys, usual: usize, held: bool) -> Option<bool> {
+        let focus = GetFocus();
+        let d = self.d();
+        let editing = focus == d.h;
+        let field = self.prompt.mode != 0 && self.prompt.holds(focus);
+        // These keys change the text in a field.
+        if field && keys[..2] == [1, 0] && b"ACVXYZ\x08\x23\x24\x25\x27\x2e".contains(&keys[3]) {
+            return None;
+        }
+        match keys::find(keys, usual, editing) {
+            keys::Act::Usual => None,
+            keys::Act::Nothing => Some(true),
+            keys::Act::Run(id) => {
+                let esc = keys == [0, 0, 0, 27];
+                // A list of suggestions, a hint and more than one caret go away first.
+                let busy = d.get(2102) != 0 || d.get(2202) != 0 || d.get(2570) > 1;
+                if esc && editing && busy {
+                    return Some(false);
+                }
+                // Holding the key down must not close one tab after the other.
+                let once = esc || matches!(id, 7 | 8 | 303);
+                let works = !matches!(id, 396 | 397) || markdown::on(d.h);
+                if works && !(once && held) {
+                    PostMessageW(self.h, CMD, id, 0);
+                }
+                Some(true)
+            }
+        }
+    }
+    /// Handle a key. `held` means it repeats because it stays down.
+    unsafe fn key(&mut self, k: usize, held: bool) -> bool {
         let ctrl = GetKeyState(17) < 0;
         let shift = GetKeyState(16) < 0;
         let alt = GetKeyState(18) < 0;
         // AltGr reports as Ctrl+Alt and types characters on many layouts.
+        let keys = [ctrl as u8, alt as u8, shift as u8, k as u8];
         if ctrl && alt {
-            return false;
+            return GetKeyState(0xa5) >= 0 && self.chosen(keys, 0, held).unwrap_or(false);
         }
         let focus = GetFocus();
         let editing = focus == self.d().h;
@@ -2839,6 +2942,12 @@ impl App {
             if cmd != 0 {
                 self.command(cmd, 0)
             }
+            return true;
+        }
+        // Esc has other things to do first.
+        let busy = k == 27 && self.prompt.mode != 0;
+        let shown = k == 27 && !ctrl && !alt && editing && self.d().excuse() != (0, 0);
+        if shown {
             return true;
         }
         let cmd = if ctrl {
@@ -2900,14 +3009,9 @@ impl App {
             }
         } else if alt {
             match k {
-                70 | 69 | 83 | 86 | 78 | 76 | 84 | 79 | 77 | 80 | 65 | 72 => {
-                    // File, Edit, Search, View, eNcoding, Language, seTtings,
-                    // tOols, Macro, Plugins, Themes (A for appearance), Help.
-                    let keys: [_; chrome::MENUS.len()] =
-                        [70, 69, 83, 86, 78, 76, 84, 79, 77, 80, 65, 72];
-                    let i = keys.iter().position(|&v| v == k).unwrap();
-                    chrome::popup(self.h, 800 + i);
-                    return true;
+                _ if keys::MENU_KEYS.contains(&(k as u8)) => {
+                    let i = keys::MENU_KEYS.iter().position(|&v| v as usize == k);
+                    800 + i.unwrap_or(0)
                 }
                 67 => 502,
                 37 if self.d().page.is_some() => 16,
@@ -2921,10 +3025,7 @@ impl App {
                 120 if markdown::fits(self.d()) => 395,
                 120 => 378,
                 122 => 371,
-                121 => {
-                    chrome::popup(self.h, 800);
-                    return true;
-                }
+                121 => 800,
                 116 => 43,
                 118 => 516 + shift as usize,
                 119 => 514,
@@ -2936,13 +3037,20 @@ impl App {
                         20
                     }
                 }
-                27 if editing && self.d().excuse() != (0, 0) => return true,
                 27 if self.prompt.mode != 0 => 67,
                 13 if !focus.is_null() && focus == self.file_list() => 50,
                 _ => 0,
             }
         };
-        if cmd != 0 {
+        if !busy {
+            if let Some(done) = self.chosen(keys, cmd, held) {
+                return done;
+            }
+        }
+        if (800..800 + chrome::MENUS.len()).contains(&cmd) {
+            chrome::popup(self.h, cmd);
+            true
+        } else if cmd != 0 {
             self.command(cmd, 0);
             true
         } else {
@@ -2973,6 +3081,7 @@ fn main() {
             std::process::exit(install::uninstall(paths.any(|p| p == "--quiet")))
         }
         let prefs = prefs::Prefs::load();
+        keys::load();
         let separate = paths.peek().is_some_and(|p| p == "--new");
         if separate {
             paths.next();
@@ -3184,8 +3293,9 @@ fn main() {
                 WM_TIMER if msg.wParam == LEND && msg.hwnd == h => lend(h),
                 WM_TIMER if msg.wParam == REST && msg.hwnd == h => rest(h),
                 WM_KEYDOWN | WM_SYSKEYDOWN if plugin::key(h, &msg) => {}
-                WM_KEYDOWN | WM_SYSKEYDOWN if plugin::with(|a| a.key(msg.wParam)) == Some(true) => {
-                }
+                WM_KEYDOWN | WM_SYSKEYDOWN
+                    if plugin::with(|a| a.key(msg.wParam, msg.lParam & 1 << 30 != 0))
+                        == Some(true) => {}
                 WM_DROPFILES => {
                     let drop = msg.wParam as HDROP;
                     for i in 0..late::DragQueryFileW(drop, u32::MAX, null_mut(), 0) {

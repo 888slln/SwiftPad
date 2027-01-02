@@ -96,6 +96,7 @@ pub unsafe fn arm(h: HWND) {
     if std::env::var_os(NEW).is_some() {
         std::env::remove_var(NEW);
         prefs::note(format!("SwiftPad was updated to version {VERSION}"));
+        shell::join_menu();
     }
     if !prefs::get().updates {
         if !READY.load(SeqCst) && !BUSY.load(SeqCst) {
@@ -641,7 +642,7 @@ mod tests {
     fn answer(tag: &str, url: &str, sum: &str) -> String {
         format!(
             r#"{{"id":1,"tag_name":"{tag}","draft":false,"n":-1.5e+3,"body":"Notes \"tag_name\":\"v9.9.9\" \u00e9\n","assets":[
-            {{"name":"SwiftPad-Offline-x64.zip","digest":"sha256:{0}","browser_download_url":"{FILES}{tag}/SwiftPad-Offline-x64.zip"}},
+            {{"name":"SwiftPad-Without-Updater-x64.zip","digest":"sha256:{0}","browser_download_url":"{FILES}{tag}/SwiftPad-Without-Updater-x64.zip"}},
             {{"name":"SwiftPad-Setup-x64.exe","uploader":{{"id":2}},"digest":"sha256:0","browser_download_url":"x"}},
             {{"name":"SwiftPad-x64.zip","uploader":{{}},"digest":"{sum}","browser_download_url":"{url}"}}]}}"#,
             "0".repeat(64)

@@ -132,7 +132,7 @@ index c0ec6bb..18d9b1d 100644
  	bool AddTabstop(Sci::Line line, int x);
  	int GetNextTabstop(Sci::Line line, int x) const noexcept;
 diff --git a/src/Editor.cxx b/src/Editor.cxx
-index 44edf00..a6bc69b 100644
+index 44edf00..2ee2a46 100644
 --- a/src/Editor.cxx
 +++ b/src/Editor.cxx
 @@ -235,6 +235,12 @@ void Editor::Finalise() {
@@ -148,7 +148,27 @@ index 44edf00..a6bc69b 100644
  }
  
  void Editor::DropGraphics() noexcept {
-@@ -6049,31 +6055,31 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -2329,7 +2335,8 @@ void Editor::CutAllowLine() {
+ 			SelectionText selectedText;
+ 			if (CopyLineRange(&selectedText, false)) {
+ 				CopyToClipboard(selectedText);
+-				LineDelete();
++				if (clipboardSet)
++					LineDelete();
+ 			}
+ 		}
+ 	} else {
+@@ -2341,7 +2348,8 @@ void Editor::Cut() {
+ 	pdoc->CheckReadOnly();
+ 	if (!pdoc->IsReadOnly() && !SelectionContainsProtected()) {
+ 		Copy();
+-		ClearSelection();
++		if (clipboardSet)
++			ClearSelection();
+ 	}
+ }
+ 
+@@ -6049,31 +6057,31 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  	vs.EnsureStyle(wParam);
  	switch (iMessage) {
  	case Message::StyleSetFore:
@@ -189,7 +209,7 @@ index 44edf00..a6bc69b 100644
  		break;
  	case Message::StyleSetFont:
  		if (lParam != 0) {
-@@ -6081,21 +6087,21 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -6081,21 +6089,21 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  		}
  		break;
  	case Message::StyleSetUnderline:
@@ -216,7 +236,7 @@ index 44edf00..a6bc69b 100644
  		const int classified = UTF8Classify(utf8);
  		if (!(classified & UTF8MaskInvalid)) {
  			// valid UTF-8
-@@ -6107,13 +6113,13 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -6107,13 +6115,13 @@ void Editor::StyleSetMessage(Message iMessage, uptr_t wParam, sptr_t lParam) {
  		break;
  	}
  	case Message::StyleSetChangeable:
@@ -233,7 +253,7 @@ index 44edf00..a6bc69b 100644
  		break;
  	default:
  		break;
-@@ -7150,6 +7156,29 @@ sptr_t Editor::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
+@@ -7150,6 +7158,29 @@ sptr_t Editor::WndProc(Message iMessage, uptr_t wParam, sptr_t lParam) {
  	case Message::GetTabMinimumWidth:
  		return view.tabWidthMinimumPixels;
  
@@ -263,6 +283,19 @@ index 44edf00..a6bc69b 100644
  	case Message::ClearTabStops:
  		if (view.ClearTabstops(LineFromUPtr(wParam))) {
  			const DocModification mh(ModificationFlags::ChangeTabStops, 0, 0, 0, nullptr, LineFromUPtr(wParam));
+diff --git a/src/Editor.h b/src/Editor.h
+index 4fac11b..0204dd4 100644
+--- a/src/Editor.h
++++ b/src/Editor.h
+@@ -534,6 +534,8 @@ protected:	// ScintillaBase subclass needs access to much of Editor
+ 	void GoToLine(Sci::Line lineNo);
+ 
+ 	virtual void CopyToClipboard(const SelectionText &selectedText) = 0;
++	// SwiftPad: false when the last text could not be put on the clipboard.
++	bool clipboardSet = true;
+ 	std::string RangeText(Sci::Position start, Sci::Position end) const;
+ 	bool CopyLineRange(SelectionText *ss, bool allowProtected=true);
+ 	void CopySelectionRange(SelectionText *ss, bool allowLineCopy=false);
 diff --git a/src/KeyMap.cxx b/src/KeyMap.cxx
 index b935b36..7ce76f9 100644
 --- a/src/KeyMap.cxx
@@ -1025,7 +1058,7 @@ index 0000000..3338173
 +	::operator delete(p);
 +}
 diff --git a/win32/ScintillaWin.cxx b/win32/ScintillaWin.cxx
-index 31ffb1b..273a201 100644
+index 31ffb1b..4e30c6e 100644
 --- a/win32/ScintillaWin.cxx
 +++ b/win32/ScintillaWin.cxx
 @@ -535,6 +535,8 @@ class ScintillaWin :
@@ -1142,6 +1175,82 @@ index 31ffb1b..273a201 100644
  			return FocusMessage(msg, wParam, lParam);
  
  		case WM_SYSCOLORCHANGE:
+@@ -3010,8 +3038,8 @@ public:
+ 		hand = {};
+ 		return handCopy;
+ 	}
+-	void SetClip(UINT uFormat) noexcept {
+-		::SetClipboardData(uFormat, Unlock());
++	bool SetClip(UINT uFormat) noexcept {
++		return ::SetClipboardData(uFormat, Unlock()) != nullptr;
+ 	}
+ 	explicit operator bool() const noexcept {
+ 		return ptr != nullptr;
+@@ -3022,21 +3050,22 @@ public:
+ };
+ 
+ // OpenClipboard may fail if another application has opened the clipboard.
+-// Try up to 8 times, with an initial delay of 1 ms and an exponential back off
+-// for a maximum total delay of 127 ms (1+2+4+8+16+32+64).
++// SwiftPad: keep trying for a second, as some programs read everything that is copied.
+ bool OpenClipboardRetry(HWND hwnd) noexcept {
+-	constexpr int attempts = 8;
+-	for (int attempt=0; attempt<attempts; attempt++) {
+-		if (attempt > 0) {
+-			::Sleep(1 << (attempt-1));
+-		}
+-		if (::OpenClipboard(hwnd)) {
+-			return true;
++	constexpr ULONGLONG patience = 1000;
++	const ULONGLONG start = ::GetTickCount64();
++	for (DWORD wait = 1; !::OpenClipboard(hwnd); wait = std::min<DWORD>(wait * 2, 16)) {
++		if (::GetTickCount64() - start > patience) {
++			return false;
+ 		}
++		::Sleep(wait);
+ 	}
+-	return false;
++	return true;
+ }
+ 
++// SwiftPad: the status that tells the program about it.
++constexpr Status clipboardBusy = static_cast<Status>(1100);
++
+ // Ensure every successful OpenClipboard is followed by a CloseClipboard.
+ class Clipboard {
+ 	bool opened = false;
+@@ -3081,6 +3110,7 @@ void ScintillaWin::Paste() {
+ 	{
+ 		Clipboard clipboard(MainHWND());
+ 		if (!clipboard) {
++			errorStatus = clipboardBusy;
+ 			return;
+ 		}
+ 
+@@ -3552,8 +3582,10 @@ void ScintillaWin::CopyToGlobal(GlobalMemory &gmUnicode, const SelectionText &se
+ }
+ 
+ void ScintillaWin::CopyToClipboard(const SelectionText &selectedText) {
++	clipboardSet = false;
+ 	Clipboard clipboard(MainHWND());
+ 	if (!clipboard) {
++		errorStatus = clipboardBusy;
+ 		return;
+ 	}
+ 	::EmptyClipboard();
+@@ -3561,7 +3593,11 @@ void ScintillaWin::CopyToClipboard(const SelectionText &selectedText) {
+ 	GlobalMemory uniText;
+ 	CopyToGlobal(uniText, selectedText);
+ 	if (uniText) {
+-		uniText.SetClip(CF_UNICODETEXT);
++		clipboardSet = uniText.SetClip(CF_UNICODETEXT);
++	}
++	if (!clipboardSet) {
++		errorStatus = clipboardBusy;
++		return;
+ 	}
+ 
+ 	if (selectedText.rectangular) {
 diff --git a/win32/makefile b/win32/makefile
 index 9f6c647..8c9a6bc 100644
 --- a/win32/makefile

@@ -39,6 +39,8 @@ $target=(New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
 Assert-Editor ([Box]::Full($target) -eq [Box]::Full($exe)) "the Start menu entry opens the installed copy ($target)"
 $e=Get-ItemProperty $entry
 Assert-Editor ($e.DisplayName -eq 'SwiftPad' -and $e.InstallLocation -eq $dir -and $e.EstimatedSize -gt 1000) 'Windows lists it with the installed apps'
+$menu='HKCU:\Software\Classes\*\shell\SwiftPad'
+Assert-Editor ((Get-Item -LiteralPath $menu).GetValue('') -eq 'Edit with SwiftPad' -and (Get-Item -LiteralPath "$menu\command").GetValue('') -eq "`"$exe`" `"%1`"") 'files have Edit with SwiftPad in their menu'
 # Installing over a window that is open.
 $app=Start-Process $exe -PassThru
 try{
@@ -52,6 +54,6 @@ try{
  $w=Get-Popup $p 'Remove SwiftPad[?]';Send-Key $w 13;$w=Get-Popup $p 'SwiftPad is still open'
  [void][Probe]::PostMessage($h,16,0,0);[void](Wait-Exit $app)
  Send-Key $w 13;$w=Get-Popup $p 'SwiftPad was removed';Send-Key $w 13
- Assert-Editor ((Wait-Exit $p) -eq 0 -and !(Test-Path $dir) -and !(Test-Path $link) -and !(Test-Path $entry)) 'remove everything that was installed'
+ Assert-Editor ((Wait-Exit $p) -eq 0 -and !(Test-Path $dir) -and !(Test-Path $link) -and !(Test-Path $entry) -and !(Test-Path -LiteralPath $menu)) 'remove everything that was installed'
  Assert-Editor (Test-Path "$env:LOCALAPPDATA\SwiftPad") 'settings and tabs stay'
 }finally{if(!$app.HasExited){$app.Kill()}}

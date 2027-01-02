@@ -747,6 +747,7 @@ impl Doc {
     pub unsafe fn highlight(&self, copies: bool) {
         let len = self.get(2006);
         let caret = self.get(2008);
+        links::update(self.h);
         let mut brace = None;
         if len < SMALL {
             for p in [caret.wrapping_sub(1), caret] {
@@ -806,6 +807,7 @@ pub unsafe fn indicators(d: &Doc, dark: bool) {
         d.s(2558, i, if i == SCOPE { 0 } else { 120 });
         d.s(2510, i, 1);
     }
+    links::look(d, dark);
 }
 impl App {
     pub unsafe fn edit_command(&mut self, id: usize) {

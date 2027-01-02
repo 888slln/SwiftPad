@@ -10,7 +10,7 @@ No account, no telemetry, no administrator rights.
 </p>
 
 <p align="center">
-<a href="https://github.com/888slln/SwiftPad/releases/latest"><b>Download</b></a> ·
+<a href="https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-Setup-x64.exe"><b>Download</b></a> ·
 <a href="docs/guide.md">Guide</a> ·
 <a href="docs/shortcuts.md">Shortcuts</a> ·
 <a href="docs/benchmarks.md">Benchmarks</a> ·
@@ -28,16 +28,16 @@ SwiftPad is a free, open-source text and code editor for people who like Notepad
 
 ## Install
 
-Pick one from the [latest release](https://github.com/888slln/SwiftPad/releases/latest):
+### [⬇ Download SwiftPad for Windows](https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-Setup-x64.exe)
 
-| | With updates | Offline, you update it |
-|---|---|---|
-| **Installed** | `SwiftPad-Setup-x64.exe` | `SwiftPad-Offline-Setup-x64.exe` |
-| **No installation** | `SwiftPad-x64.zip` | `SwiftPad-Offline-x64.zip` |
+Not sure which one? Get this. It installs SwiftPad for your account, adds it to the Start menu and to Open with for text files, and tells you when there is a new version.
 
-Setup installs SwiftPad for your account and adds it to the Start menu and to Open with for text files. With a ZIP, extract it anywhere and run `SwiftPad.exe`.
+**Other downloads**
 
-Both versions are the same editor. With updates, a small **Update available** box appears at the top when there is a new version. Click it and agree to update and restart, or ignore it. Open tabs and unsaved text come back. The offline one is built without the updater, so it never connects to anything by itself. To update it, run a newer offline setup, or extract a newer offline ZIP over the old files.
+- **[Portable ZIP](https://github.com/888slln/SwiftPad/releases/latest/download/SwiftPad-x64.zip):** nothing to install. Extract it anywhere and run `SwiftPad.exe`. It tells you about new versions too.
+- **[Without the updater](https://github.com/888slln/SwiftPad/releases/latest):** the same editor, but it never goes online by itself and won't tell you about new versions. Most people don't need this one. It comes as a setup program and a ZIP, both on the release page.
+
+When there is a new version, a small **Update available** box appears at the top. Click it and agree to update and restart, or ignore it. Open tabs and unsaved text come back. To update the version without the updater, run its newer setup, or extract its newer ZIP over the old files.
 
 SwiftPad isn't code-signed, so Windows may warn you the first time. Each release lists the SHA-256 hash of every file so you can check your download. It's tested on Windows 11. 64-bit Windows 10 should work but hasn't been tested.
 
@@ -76,7 +76,9 @@ Press F8 to put two files side by side. The same lines stay next to each other, 
 | **Code** | Syntax highlighting for 33 languages, function list, folding, bracket matching, word suggestions, auto-indent and comment toggles |
 | **Editing** | Column and multiple selections, line sorting and clean-up, case conversion, bookmarks and macros |
 | **Finding** | Find and replace with regular expressions in a file, all open tabs or a whole folder, mark or select all matches, earlier searches, filter files by name |
-| **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. The first start brings over your tabs from Notepad++. Drag tabs, split the view, or save sets of files as sessions |
+| **Links** | Web and mail addresses are underlined in every file, and Ctrl+click opens them |
+| **Shortcuts** | Change any of them in a shortcut mapper like the one in Notepad++ |
+| **Tabs** | Open tabs and unsaved text come back after you close SwiftPad or restart the PC. The first start brings over your tabs from Notepad++. Name a tab without saving it, drag tabs, split the view, or save sets of files as sessions |
 | **Files** | Folder panel, recent files and live log following |
 | **Large&nbsp;files** | Edit files up to 2 GB in full, or open larger ones a page at a time |
 | **Markdown** | Press F9 to see it formatted and keep typing. Symbols hide until the caret is next to them |
@@ -168,7 +170,7 @@ See [building and testing](docs/building.md) for more.
 
 SwiftPad has no telemetry and no accounts. The only thing it does online by itself is look for a new version once a day. For that it asks GitHub about the [latest release](https://github.com/888slln/SwiftPad/releases/latest). Only if you choose to update, it downloads the same ZIP file you can get there. It sends the name SwiftPad and nothing else: no version, no ID and nothing about you or your PC. As with any website, GitHub sees your IP address. You can turn this off with Settings > Look for updates.
 
-The offline version has no updater in it and never goes online by itself. Clicking a web link still opens your browser. Plugins are separate programs and may do so in either version.
+The version without the updater never goes online by itself. Clicking a web link still opens your browser. Plugins are separate programs and may do so in either version.
 
 Settings, sessions, remembered tabs and earlier searches stay on your PC in `%LOCALAPPDATA%\SwiftPad`. Plugins are separate software and may behave differently.
 

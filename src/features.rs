@@ -68,6 +68,8 @@ pub unsafe fn notify(h: HWND, p: isize) {
         // A click on a link, when the button goes down and when it is up again.
         2019 if n.mods & 2 == 0 => markdown::click(n.h, n.position as _, false),
         2027 if n.mods & 2 != 0 => markdown::click(n.h, n.position as _, true),
+        2023 => links::press(n.h, n.position as _, n.mods & 2 != 0),
+        2024 => links::release(n.h, n.position as _),
         2007 => {
             // Not when only the selection changed.
             if n.updated & !2 != 0 {
@@ -76,6 +78,7 @@ pub unsafe fn notify(h: HWND, p: isize) {
             if n.updated & 3 != 0 {
                 markdown::moved(n.h);
             }
+            links::update(n.h);
             compare::scrolled(n.h, n.updated)
         }
         2018 => {
@@ -140,12 +143,13 @@ impl App {
         }
         let steps = TAPE.with(|v| v.borrow().steps.clone());
         if steps.is_empty() {
-            sheet::tell(
-                self.h,
-                Tone::Info,
-                "There's no macro yet",
-                "Press Ctrl+Shift+R, make some edits, then press it again to stop.",
-            );
+            let how = match keys::now(51, "Ctrl+Shift+R") {
+                k if k.is_empty() => {
+                    "Start recording in the Macro menu and make some edits.".into()
+                }
+                k => format!("Press {k}, make some edits, then press it again to stop."),
+            };
+            sheet::tell(self.h, Tone::Info, "There's no macro yet", &how);
             return;
         }
         d.get(2078);

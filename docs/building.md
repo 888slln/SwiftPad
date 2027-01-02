@@ -8,7 +8,7 @@ You need [Rust](https://rustup.rs) and [PowerShell 7](https://github.com/PowerSh
 .\build.ps1
 ```
 
-The build goes to `dist/SwiftPad`, and the offline version without the updater to `dist/SwiftPad-Offline`. Next to them are a ZIP and a setup program for each. To build only the offline version, use `cargo build --release --features offline`. Add `-Test` to run the unit tests too.
+The build goes to `dist/SwiftPad`, and the offline version without the updater to `dist/SwiftPad-Without-Updater`. Next to them are a ZIP and a setup program for each. To build only the offline version, use `cargo build --release --features offline`. Add `-Test` to run the unit tests too.
 
 If `target/w64devkit` holds [w64devkit](https://github.com/skeeto/w64devkit) 2.12.1, the script uses it with Rust 1.98.1 for GNU instead. The published builds are made that way.
 
@@ -30,7 +30,7 @@ The test for the setup program isn't part of these, because installing changes y
 The update tests use a small server on your PC in place of GitHub. A copy that Cargo just built never updates itself, and setting `SWIFTPAD_UPDATES` to `off` stops any copy from looking. The offline version has its own test:
 
 ```powershell
-.\tests\run.ps1 'offline.ps1' -Exe dist/SwiftPad-Offline/SwiftPad.exe
+.\tests\run.ps1 'offline.ps1' -Exe dist/SwiftPad-Without-Updater/SwiftPad.exe
 ```
 
 The plugin tests build a small plugin from `tests/plugin` and load that.
@@ -54,7 +54,9 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/markdown.rs` | Markdown with its formatting |
 | `src/outline.rs`, `src/lang.rs` | Function list and languages |
 | `src/io.rs`, `src/large.rs` | Loading, saving, encodings and very large files |
-| `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font and print windows |
+| `src/menus.rs`, `src/sheet.rs` | Menus, messages, and the font, print and shortcut windows |
+| `src/keys.rs` | Changed keyboard shortcuts |
+| `src/links.rs` | Web addresses in every file |
 | `src/view.rs`, `src/prefs.rs` | Document map, printing and settings |
 | `src/session.rs`, `src/changes.rs` | Remembered tabs, unsaved text and the shared window |
 | `src/features.rs` | Macros and saved sessions |

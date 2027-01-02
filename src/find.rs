@@ -599,7 +599,10 @@ impl App {
         send(self.file_list(), LB_SETCOUNT, 0, 0);
         UI.with(|u| {
             let mut u = u.borrow_mut();
-            u.folder = "Searching…   F5 cancels".into();
+            u.folder = match keys::now(43, "F5") {
+                k if k.is_empty() => "Searching…".into(),
+                k => format!("Searching…   {k} cancels"),
+            };
             u.rows.clear();
             u.entries.clear()
         });

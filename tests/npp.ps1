@@ -28,6 +28,8 @@ try{
  Open-Editor one;$all=Get-All
  Assert-Editor ($all.Count -eq 4 -and $all -contains "one`r`ntwo`r`nthree" -and $all -contains 'third') 'the first start opens the files of both views'
  Assert-Editor ($all -contains 'not saved' -and $all -contains "n$([char]0xeb)w") 'unsaved text comes along'
+ Send-Command 100 250 3;$name=[Probe]::Text($h);Send-Command 100 250 1
+ Assert-Editor ($name -like '*new 1 *') 'and keeps its name'
  $e=[Probe]::Children($h,'Scintilla')[0]
  Assert-Editor ((Get-Text $e) -like 'one*' -and [Probe]::S($e,2009) -eq 2 -and [Probe]::S($e,2008) -eq 7) 'the same tab and selection are shown'
  Assert-Editor ([Probe]::S($e,2047,0,-1) -eq 1) 'bookmarks come along'
@@ -50,6 +52,7 @@ try{
  # The menu item adds them to the tabs that are open. A new window starts with an empty one.
  Open-Editor three;Send-Command 305 600;$all=Get-All
  Assert-Editor ($all.Count -eq 3 -and $all -contains 'not saved' -and $all -contains "n$([char]0xeb)w") 'the menu item opens them later, in place of an empty tab'
+ Send-Command 100 250 3;$name=[Probe]::Text($h);Send-Command 100 250 1;Assert-Editor ($name -like '*new 1 *') 'an empty new 1 makes room for theirs'
  Assert-Editor ((Get-Text ([Probe]::Children($h,'Scintilla')[0])) -like 'one*' -and @([Probe]::Children($h,'ListBox')).Count -eq 1) 'with the same tab in front, and the folder'
  Send-Command 305 600;Assert-Editor ((Get-All).Count -eq 3) 'choosing it again adds nothing'
  Send-Command 1;[void][Probe]::PostMessage([Probe]::Children($h,'Scintilla')[0],258,90,1);Wait-App 250

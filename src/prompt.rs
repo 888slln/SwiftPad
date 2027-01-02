@@ -13,6 +13,7 @@ pub const LINE: usize = 12;
 pub const FILTER: usize = 42;
 pub const PAGES: usize = 46;
 pub const FILES: usize = 48;
+pub const RENAME: usize = 98;
 pub const COLUMN: usize = 502;
 /// Opens the same as `FILES`.
 const IN_FILES: usize = 505;
@@ -91,6 +92,8 @@ pub struct Prompt {
     find: String,
     /// Options that are switched on, by command.
     on: Vec<usize>,
+    /// The tab that gets another name.
+    tab: usize,
     /// Where typing starts to search, and the match that was found last.
     anchor: usize,
     hit: Option<(usize, usize)>,
@@ -148,6 +151,7 @@ fn label(mode: usize, id: usize) -> &'static str {
             COLUMN => "Insert text",
             FILTER => "Open",
             LINE | PAGES => "Go",
+            RENAME => "Rename",
             _ => "Next",
         },
         ONE => "Replace",
@@ -576,6 +580,10 @@ unsafe fn paint(dc: HDC, u: &Ui, b: &Look, width: i32, height: i32) {
 const COUNT: i32 = 92;
 
 impl Prompt {
+    /// Whether this is one of the text fields.
+    pub fn holds(&self, h: HWND) -> bool {
+        self.fields.contains(&h)
+    }
     pub fn new() -> Self {
         Self {
             on: vec![WRAP],
@@ -698,6 +706,7 @@ impl App {
             LINE => (&[(0, "Line")], &[], &[NEXT], "Go to line"),
             PAGES => (&[(0, "Page")], &[], &[NEXT], "Jump to page"),
             FILTER => (&[(0, "Name")], &[], &[NEXT], "Filter files"),
+            RENAME => (&[(0, "Name")], &[], &[NEXT], "Rename tab"),
             COLUMN => (
                 &[(0, "Text"), (2, "Numbers"), (3, "step")],
                 &[],
@@ -839,6 +848,9 @@ impl App {
         if id == PAGES && self.d().page.is_none() {
             return;
         }
+        if id == RENAME && self.d().path.is_some() {
+            return prefs::note("Only tabs without a file can be renamed");
+        }
         if self.prompt.mode != 0 && !searches(self.prompt.mode) {
             self.close_prompt();
         }
@@ -867,7 +879,9 @@ impl App {
             }
         } else {
             self.prompt.find = self.prompt.typed(0);
-            title(self.prompt.fields[0], "")
+            let name = self.d().title.clone().filter(|_| id == RENAME);
+            title(self.prompt.fields[0], &name.unwrap_or_default());
+            self.prompt.tab = self.d().h as usize;
         }
         self.prompt.mode = id;
         self.layout_prompt();
@@ -878,6 +892,29 @@ impl App {
         });
         ShowWindow(window(), SW_SHOW);
         self.prompt.focus(0);
+    }
+    /// Give the tab the name that was typed. It doesn't need to be saved for that.
+    unsafe fn rename(&mut self) {
+        let typed = self.prompt.typed(0);
+        let name: String = typed.chars().filter(|c| !c.is_control()).collect();
+        let name: String = name.trim().chars().take(100).collect();
+        if name.is_empty() {
+            return say("Type a name first");
+        }
+        // Another tab can be in front by now.
+        let same = |d: &&mut Doc| d.h as usize == self.prompt.tab && d.path.is_none();
+        let taken = |d: &Doc| {
+            let other = d.h as usize != self.prompt.tab && d.path.is_none();
+            other && d.title.as_ref() == Some(&name)
+        };
+        if self.docs.iter().any(taken) {
+            return say("Another tab has this name");
+        }
+        if let Some(d) = self.docs.iter_mut().find(same) {
+            d.title = Some(name);
+            session::arm(self.h)
+        }
+        self.close_prompt()
     }
     /// Look for the text between two positions from now on.
     unsafe fn seed(&mut self, a: usize, b: usize) {
@@ -1253,7 +1290,7 @@ impl App {
     unsafe fn obey(&mut self, id: usize, arg: isize) -> bool {
         let mode = self.prompt.mode;
         match id {
-            FIND | REPLACE | LINE | FILTER | PAGES | FILES | COLUMN | IN_FILES => {
+            FIND | REPLACE | LINE | FILTER | PAGES | FILES | COLUMN | IN_FILES | RENAME => {
                 self.open_prompt(id)
             }
             CLOSE => self.close_prompt(),
@@ -1263,6 +1300,7 @@ impl App {
                 COLUMN => {}
                 FILES if id > 60 => self.scan(),
                 FILTER => self.command(50, 0),
+                RENAME => self.rename(),
                 LINE | PAGES => {
                     if let Ok(n) = self.prompt.typed(0).trim().parse::<usize>() {
                         if mode == PAGES {

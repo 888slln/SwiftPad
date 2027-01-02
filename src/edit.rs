@@ -222,7 +222,7 @@ impl Doc {
     }
     pub unsafe fn fixed(&self) -> bool {
         if self.page.is_some() || self.get(2140) != 0 {
-            note("This document is read-only");
+            note("此文档为只读");
             return true;
         }
         false
@@ -251,7 +251,7 @@ impl Doc {
         }
         let bytes = self.slice(start, end);
         let Ok(text) = std::str::from_utf8(&bytes) else {
-            note("This only works with valid UTF-8 text");
+            note("此操作仅适用于有效的 UTF-8 文本");
             return;
         };
         let eol = ["\r\n", "\r", "\n"][self.get(2030).min(2)];
@@ -848,7 +848,7 @@ impl App {
             321 | 322 => {
                 let rows = d.bookmarks();
                 if rows.is_empty() {
-                    note("No bookmarked lines");
+                    note("没有书签行");
                 } else if id == 321 {
                     let mut out = vec![];
                     for &l in &rows {
@@ -857,7 +857,7 @@ impl App {
                         out.extend(d.slice(d.s(2167, l, 0) as _, end));
                     }
                     d.s(2420, out.len(), out.as_ptr() as _);
-                    note(format!("Copied {} bookmarked lines", rows.len()));
+                    note(format!("已复制 {} 行书签", rows.len()));
                 } else if !d.fixed() {
                     d.get(2078);
                     for &l in rows.iter().rev() {
@@ -873,7 +873,7 @@ impl App {
                         d.s(2645, start, (end - start) as _);
                     }
                     d.get(2079);
-                    note(format!("Removed {} bookmarked lines", rows.len()));
+                    note(format!("已删除 {} 行书签", rows.len()));
                 }
             }
             323 => {
@@ -916,7 +916,7 @@ impl App {
                 }
                 .to_string_lossy();
                 d.s(2420, s.len(), s.as_ptr() as _);
-                note(format!("Copied  {s}"));
+                note(format!("已复制  {s}"));
             }
             331..=333 => {
                 d.s(2500, MARKED, 0);
@@ -953,8 +953,8 @@ impl App {
                         true
                     });
                 }
-                let verb = if id == 331 { " marked" } else { "" };
-                note(plural(n, "match") + verb);
+                let verb = if id == 331 { " 已标记" } else { "" };
+                note(plural(n, "个匹配") + verb);
             }
             334 | 335 => {
                 let caret = d.get(2008);
@@ -970,7 +970,7 @@ impl App {
                         return;
                     }
                 }
-                note("The caret is not next to a matching bracket");
+                note("光标不在匹配的括号旁边");
             }
             336 | 337 => self.find_word(id == 337),
             338 => {
@@ -993,7 +993,7 @@ impl App {
         let d = self.d();
         let (open, close) = d.lang.block;
         if open.is_empty() {
-            note(format!("{} has no block comments", d.lang.name));
+            note(format!("{} 没有块注释", d.lang.name));
             return;
         }
         if d.fixed() {
@@ -1028,18 +1028,18 @@ impl App {
             (s.chars().count(), s.split_whitespace().count())
         };
         let len = d.get(2006);
-        let mut rows = vec![("Lines", group(d.get(2154)))];
+        let mut rows = vec![("行数", group(d.get(2154)))];
         if len <= 64 * 1024 * 1024 {
             let (chars, words) = count(0, len);
-            rows.push(("Words", group(words)));
-            rows.push(("Characters", group(chars)));
+            rows.push(("词数", group(words)));
+            rows.push(("字符数", group(chars)));
         }
-        rows.push(("Bytes", group(len)));
+        rows.push(("字节数", group(len)));
         let (a, b) = d.range();
         if a != b && b - a <= 64 * 1024 * 1024 {
             let (chars, words) = count(a, b);
-            rows.push(("Selected words", group(words)));
-            rows.push(("Selected characters", group(chars)));
+            rows.push(("选中的词数", group(words)));
+            rows.push(("选中的字符数", group(chars)));
         }
         let path = d.path.as_ref().map(|p| p.display().to_string());
         let name = d.name();
@@ -1055,22 +1055,22 @@ impl App {
         let d = self.d();
         let (a, b) = d.range();
         let (data, what) = if a != b {
-            (d.slice(a, b), "selection")
+            (d.slice(a, b), "选区")
         } else if let (Some(p), false) = (&d.path, d.dirty()) {
             match std::fs::read(p) {
-                Ok(v) => (v, "file"),
+                Ok(v) => (v, "文件"),
                 Err(e) => return note(e.to_string()),
             }
         } else {
-            (d.slice(0, d.get(2006)), "text")
+            (d.slice(0, d.get(2006)), "文本")
         };
         let name = ["MD5", "SHA-1", "SHA-256", "SHA-512"][kind];
         match digest(kind, &data) {
             Some(s) => {
                 d.s(2420, s.len(), s.as_ptr() as _);
-                note(format!("Copied {name} of {what}:  {s}"));
+                note(format!("已复制 {name}（{what}）：  {s}"));
             }
-            None => note(format!("{name} is unavailable")),
+            None => note(format!("{name} 不可用")),
         }
     }
 }

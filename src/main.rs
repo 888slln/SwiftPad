@@ -97,6 +97,10 @@ unsafe fn dragging(h: HWND, m: u32, a: usize) -> bool {
 }
 /// "1 file", "2 files" or "3 matches".
 fn plural(n: usize, one: &str) -> String {
+    // Chinese nouns carry their own measure word and never change form.
+    if !one.is_ascii() {
+        return format!("{} {one}", group(n));
+    }
     let more = match n {
         1 => "",
         _ if one.ends_with("ch") => "es",
@@ -106,7 +110,9 @@ fn plural(n: usize, one: &str) -> String {
 }
 /// Whether this is a name such as "new 1", which SwiftPad gives by itself.
 fn numbered(name: &str) -> bool {
-    let n = name.strip_prefix("new ");
+    let n = name
+        .strip_prefix("新建 ")
+        .or_else(|| name.strip_prefix("new "));
     n.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 unsafe fn title(h: HWND, s: &str) {
@@ -167,7 +173,7 @@ unsafe fn dialog(h: HWND, save: bool, name: &str) -> Vec<PathBuf> {
     if save {
         return ask_file(h, &kinds::filter(), save, name, false);
     }
-    ask_file(h, "All files\0*.*\0Text files\0*.txt\0", save, name, true)
+    ask_file(h, "所有文件\0*.*\0文本文件\0*.txt\0", save, name, true)
 }
 unsafe fn ask_file(h: HWND, filter: &str, save: bool, name: &str, many: bool) -> Vec<PathBuf> {
     let mut b = vec![0u16; 32768];
@@ -241,14 +247,14 @@ unsafe fn menu() {
     let recent = CreatePopupMenu();
     let large = build(
         &[
-            (45, "Edit this page"),
-            (18, "Load whole file"),
+            (45, "编辑此页"),
+            (18, "加载整个文件"),
             sep,
-            (46, "Jump to page…\tCtrl+J"),
-            (16, "Previous page\tAlt+Left"),
-            (17, "Next page\tAlt+Right"),
-            (39, "First page"),
-            (40, "Last page"),
+            (46, "转到页…\tCtrl+J"),
+            (16, "上一页\tAlt+Left"),
+            (17, "下一页\tAlt+Right"),
+            (39, "第一页"),
+            (40, "最后一页"),
         ],
         &[],
     );
@@ -262,69 +268,69 @@ unsafe fn menu() {
     );
     let case = build(
         &[
-            (2341, "UPPERCASE\tCtrl+Shift+U"),
-            (2340, "lowercase\tCtrl+U"),
-            (319, "Title Case"),
-            (320, "Invert case"),
+            (2341, "大写\tCtrl+Shift+U"),
+            (2340, "小写\tCtrl+U"),
+            (319, "首字母大写"),
+            (320, "反转大小写"),
         ],
         &[],
     );
     let lines = build(
         &[
-            (2469, "Duplicate line or selection\tCtrl+D"),
-            (2338, "Delete line\tCtrl+Shift+L"),
-            (2620, "Move up\tCtrl+Shift+Up"),
-            (2621, "Move down\tCtrl+Shift+Down"),
-            (318, "Join lines\tCtrl+J"),
+            (2469, "复制行或选区\tCtrl+D"),
+            (2338, "删除行\tCtrl+Shift+L"),
+            (2620, "上移\tCtrl+Shift+Up"),
+            (2621, "下移\tCtrl+Shift+Down"),
+            (318, "合并行\tCtrl+J"),
             sep,
-            (26, "Sort ascending"),
-            (310, "Sort descending"),
-            (311, "Sort by number"),
-            (312, "Reverse order"),
+            (26, "升序排序"),
+            (310, "降序排序"),
+            (311, "按数字排序"),
+            (312, "反转顺序"),
             sep,
-            (27, "Remove duplicate lines"),
-            (315, "Remove blank lines"),
+            (27, "删除重复行"),
+            (315, "删除空行"),
         ],
         &[],
     );
     let blanks = build(
         &[
-            (313, "Trim trailing space"),
-            (314, "Trim leading space"),
+            (313, "删除行尾空格"),
+            (314, "删除行首空格"),
             sep,
-            (316, "Tabs to spaces"),
-            (317, "Leading spaces to tabs"),
+            (316, "制表符转空格"),
+            (317, "行首空格转制表符"),
         ],
         &[],
     );
     let comment = build(
         &[
-            (325, "Toggle line comment\tCtrl+Q"),
-            (326, "Toggle block comment\tCtrl+Shift+Q"),
+            (325, "切换行注释\tCtrl+Q"),
+            (326, "切换块注释\tCtrl+Shift+Q"),
         ],
         &[],
     );
     let clip = build(
-        &[(328, "Full path"), (329, "File name"), (330, "Folder path")],
+        &[(328, "完整路径"), (329, "文件名"), (330, "文件夹路径")],
         &[],
     );
     let marks = build(
         &[
-            (22, "Toggle bookmark\tCtrl+F2"),
-            (23, "Next bookmark\tF2"),
-            (324, "Previous bookmark\tShift+F2"),
-            (323, "Clear all bookmarks"),
+            (22, "切换书签\tCtrl+F2"),
+            (23, "下一个书签\tF2"),
+            (324, "上一个书签\tShift+F2"),
+            (323, "清除所有书签"),
             sep,
-            (321, "Copy bookmarked lines"),
-            (322, "Remove bookmarked lines"),
+            (321, "复制书签行"),
+            (322, "删除书签行"),
         ],
         &[],
     );
     let zoom = build(
         &[
-            (2333, "Zoom in\tCtrl+Plus"),
-            (2334, "Zoom out\tCtrl+Minus"),
-            (28, "Reset zoom\tCtrl+0"),
+            (2333, "放大\tCtrl+Plus"),
+            (2334, "缩小\tCtrl+Minus"),
+            (28, "重置缩放\tCtrl+0"),
         ],
         &[],
     );
@@ -334,7 +340,7 @@ unsafe fn menu() {
     ];
     let languages: Vec<_> = lang::all().iter().map(|l| l.name).collect();
     let languages: Vec<_> = (400..).zip(languages).collect();
-    let mut themes = vec![(15, "Switch between light and dark"), sep];
+    let mut themes = vec![(15, "切换浅色/深色主题"), sep];
     for dark in [true, false] {
         let all = themes::THEMES.iter().enumerate();
         themes.extend(
@@ -347,167 +353,167 @@ unsafe fn menu() {
     }
     let menus: [&[(usize, &str)]; 12] = [
         &[
-            (1, "New\tCtrl+N"),
-            (510, "Open new window\tCtrl+Shift+N"),
-            (2, "Open…\tCtrl+O"),
-            (3, "Open folder…\tCtrl+Shift+O"),
-            (SUB, "Recent files"),
-            (307, "Reopen closed tab\tCtrl+Shift+T"),
+            (1, "新建\tCtrl+N"),
+            (510, "新建窗口\tCtrl+Shift+N"),
+            (2, "打开…\tCtrl+O"),
+            (3, "打开文件夹…\tCtrl+Shift+O"),
+            (SUB, "最近打开的文件"),
+            (307, "重新打开关闭的标签页\tCtrl+Shift+T"),
             sep,
-            (4, "Save\tCtrl+S"),
-            (5, "Save as…\tCtrl+Shift+S"),
-            (302, "Save a copy as…"),
-            (6, "Save all"),
-            (301, "Reload from disk"),
+            (4, "保存\tCtrl+S"),
+            (5, "另存为…\tCtrl+Shift+S"),
+            (302, "另存副本为…"),
+            (6, "全部保存"),
+            (301, "从磁盘重新加载"),
             sep,
-            (308, "Show in File Explorer"),
-            (349, "Open in default app"),
-            (348, "Open PowerShell here"),
-            (SUB + 1, "Large file"),
+            (308, "在文件资源管理器中显示"),
+            (349, "用默认应用打开"),
+            (348, "在此处打开 PowerShell"),
+            (SUB + 1, "大文件"),
             sep,
-            (54, "Save session"),
-            (55, "Restore session"),
-            (305, "Open tabs from Notepad++"),
+            (54, "保存会话"),
+            (55, "恢复会话"),
+            (305, "导入 Notepad++ 的标签页"),
             sep,
-            (346, "Print…"),
+            (346, "打印…"),
             sep,
-            (7, "Close\tCtrl+W"),
-            (303, "Close all\tCtrl+Shift+W"),
-            (304, "Close all but this"),
-            (8, "Exit\tAlt+F4"),
+            (7, "关闭\tCtrl+W"),
+            (303, "全部关闭\tCtrl+Shift+W"),
+            (304, "关闭其他标签页"),
+            (8, "退出\tAlt+F4"),
         ],
         &[
-            (2176, "Undo\tCtrl+Z"),
-            (2011, "Redo\tCtrl+Y"),
+            (2176, "撤销\tCtrl+Z"),
+            (2011, "重做\tCtrl+Y"),
             sep,
-            (2177, "Cut\tCtrl+X"),
-            (2178, "Copy\tCtrl+C"),
-            (2179, "Paste\tCtrl+V"),
-            (2013, "Select all\tCtrl+A"),
-            (338, "Select next occurrence\tCtrl+Shift+D"),
-            (502, "Column editor…\tAlt+C"),
+            (2177, "剪切\tCtrl+X"),
+            (2178, "复制\tCtrl+C"),
+            (2179, "粘贴\tCtrl+V"),
+            (2013, "全选\tCtrl+A"),
+            (338, "选择下一个匹配项\tCtrl+Shift+D"),
+            (502, "列编辑…\tAlt+C"),
             sep,
-            (SUB + 4, "Lines"),
-            (SUB + 3, "Convert case"),
-            (SUB + 6, "Comment"),
-            (SUB + 5, "Blank space"),
-            (SUB + 2, "Line endings"),
+            (SUB + 4, "行"),
+            (SUB + 3, "转换大小写"),
+            (SUB + 6, "注释"),
+            (SUB + 5, "空白"),
+            (SUB + 2, "换行符"),
             sep,
-            (347, "Complete word\tCtrl+Space"),
-            (327, "Insert date and time"),
-            (SUB + 7, "Copy to clipboard"),
+            (347, "补全单词\tCtrl+Space"),
+            (327, "插入日期和时间"),
+            (SUB + 7, "复制到剪贴板"),
             sep,
-            (344, "Read-only"),
+            (344, "只读"),
         ],
         &[
-            (10, "Find…\tCtrl+F"),
-            (11, "Replace…\tCtrl+H"),
-            (48, "Find in files…\tCtrl+Shift+F"),
-            (505, "Replace in files…\tCtrl+Shift+H"),
-            (508, "Undo replace in files…"),
-            (20, "Find next\tF3"),
-            (21, "Find previous\tShift+F3"),
+            (10, "查找…\tCtrl+F"),
+            (11, "替换…\tCtrl+H"),
+            (48, "在文件中查找…\tCtrl+Shift+F"),
+            (505, "在文件中替换…\tCtrl+Shift+H"),
+            (508, "撤销在文件中的替换…"),
+            (20, "查找下一个\tF3"),
+            (21, "查找上一个\tShift+F3"),
             sep,
-            (336, "Find selected word\tCtrl+F3"),
-            (337, "Find selected word backwards\tCtrl+Shift+F3"),
-            (333, "Count matches"),
-            (331, "Mark all matches"),
-            (332, "Clear marks"),
+            (336, "查找选中的词\tCtrl+F3"),
+            (337, "向上查找选中的词\tCtrl+Shift+F3"),
+            (333, "统计匹配数"),
+            (331, "标记所有匹配项"),
+            (332, "清除标记"),
             sep,
-            (12, "Go to line…\tCtrl+G"),
-            (334, "Go to matching bracket\tCtrl+B"),
-            (335, "Select to matching bracket"),
-            (SUB + 8, "Bookmarks"),
+            (12, "转到行…\tCtrl+G"),
+            (334, "转到匹配的括号\tCtrl+B"),
+            (335, "选中到匹配的括号"),
+            (SUB + 8, "书签"),
             sep,
-            (42, "Filter files by name…\tCtrl+P"),
-            (43, "Refresh folder\tF5"),
+            (42, "按名称筛选文件…\tCtrl+P"),
+            (43, "刷新文件夹\tF5"),
         ],
         &[
-            (14, "Folder panel"),
-            (374, "Document map"),
-            (500, "Function list"),
-            (49, "Split view\tF6"),
+            (14, "文件夹面板"),
+            (374, "文档缩略图"),
+            (500, "函数列表"),
+            (49, "分屏\tF6"),
             sep,
-            (13, "Word wrap"),
-            (24, "Show whitespace"),
-            (25, "Show line endings"),
-            (372, "Show indent guides"),
-            (373, "Show line numbers"),
-            (378, "Show CSV columns\tF9"),
-            (395, "Show formatted Markdown\tF9"),
+            (13, "自动换行"),
+            (24, "显示空白字符"),
+            (25, "显示换行符"),
+            (372, "显示缩进参考线"),
+            (373, "显示行号"),
+            (378, "显示 CSV 列\tF9"),
+            (395, "显示 Markdown 预览\tF9"),
             sep,
-            (58, "Fold all"),
-            (59, "Unfold all"),
-            (SUB + 9, "Zoom"),
+            (58, "全部折叠"),
+            (59, "全部展开"),
+            (SUB + 9, "缩放"),
             sep,
-            (9, "Next tab\tCtrl+Tab"),
-            (377, "Previous tab\tCtrl+Shift+Tab"),
+            (9, "下一个标签页\tCtrl+Tab"),
+            (377, "上一个标签页\tCtrl+Shift+Tab"),
             sep,
-            (375, "Follow file changes"),
-            (370, "Always on top"),
-            (371, "Full screen\tF11"),
+            (375, "跟随文件变化"),
+            (370, "窗口置顶"),
+            (371, "全屏\tF11"),
         ],
         &[
             (394, "ANSI"),
             (34, "UTF-8"),
-            (35, "UTF-8 with BOM"),
-            (37, "UTF-16 BE with BOM"),
-            (36, "UTF-16 LE with BOM"),
+            (35, "UTF-8（带 BOM）"),
+            (37, "UTF-16 BE（带 BOM）"),
+            (36, "UTF-16 LE（带 BOM）"),
         ],
         &languages,
         &[
-            (379, "Shortcut mapper…"),
-            (380, "Editor font…"),
-            (390, "Larger text"),
-            (391, "Smaller text"),
+            (379, "快捷键映射…"),
+            (380, "编辑器字体…"),
+            (390, "增大字号"),
+            (391, "减小字号"),
             sep,
-            (SUB + 10, "Tab width"),
-            (384, "Insert spaces for tabs"),
-            (385, "Auto-indent"),
-            (386, "Suggest words while typing"),
-            (387, "Close brackets and quotes"),
+            (SUB + 10, "制表符宽度"),
+            (384, "用空格代替制表符"),
+            (385, "自动缩进"),
+            (386, "输入时提示单词"),
+            (387, "自动闭合括号和引号"),
             sep,
-            (388, "Remember tabs and unsaved text"),
-            (389, "Get ready when Windows starts"),
+            (388, "记住标签页和未保存的文本"),
+            (389, "随 Windows 启动"),
             #[cfg(not(feature = "offline"))]
-            (399, "Look for updates"),
+            (399, "检查更新"),
             sep,
-            (509, "Text files in Windows…"),
+            (509, "Windows 中的文本文件…"),
         ],
         &[
-            (514, "Compare two files…\tF8"),
-            (515, "Compare with the saved version"),
-            (516, "Next difference\tF7"),
-            (517, "Previous difference\tShift+F7"),
-            (518, "Ignore spaces when comparing"),
+            (514, "比较两个文件…\tF8"),
+            (515, "与已保存的版本比较"),
+            (516, "下一处差异\tF7"),
+            (517, "上一处差异\tShift+F7"),
+            (518, "比较时忽略空格"),
             sep,
-            (511, "Tidy JSON or XML\tCtrl+Shift+J"),
-            (512, "Minify JSON or XML"),
-            (513, "Check JSON or XML"),
+            (511, "整理 JSON 或 XML\tCtrl+Shift+J"),
+            (512, "压缩 JSON 或 XML"),
+            (513, "检查 JSON 或 XML"),
             sep,
-            (339, "Document summary"),
+            (339, "文档摘要"),
             sep,
-            (340, "Copy MD5"),
-            (341, "Copy SHA-1"),
-            (342, "Copy SHA-256"),
-            (343, "Copy SHA-512"),
+            (340, "复制 MD5"),
+            (341, "复制 SHA-1"),
+            (342, "复制 SHA-256"),
+            (343, "复制 SHA-512"),
         ],
         &[
-            (51, "Start or stop recording\tCtrl+Shift+R"),
-            (52, "Play once\tCtrl+Shift+P"),
-            (53, "Play ten times"),
+            (51, "开始/停止录制\tCtrl+Shift+R"),
+            (52, "播放一次\tCtrl+Shift+P"),
+            (53, "播放十次"),
         ],
         &[
-            (plugin::ADD, "Add plugin…"),
-            (plugin::FOLDER, "Open plugins folder"),
+            (plugin::ADD, "添加插件…"),
+            (plugin::FOLDER, "打开插件文件夹"),
         ],
         &themes,
         &[
             #[cfg(not(feature = "offline"))]
-            (398, "Check for updates…"),
+            (398, "检查更新…"),
             #[cfg(not(feature = "offline"))]
             sep,
-            (41, "About SwiftPad"),
+            (41, "关于 SwiftPad"),
         ],
     ];
     let bar = CreateMenu();
@@ -827,7 +833,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, a: usize, b: isize) -> isize {
         WM_QUERYENDSESSION => {
             let safe = session::ending();
             if !safe {
-                ShutdownBlockReasonCreate(h, w("You have unsaved text.").as_ptr());
+                ShutdownBlockReasonCreate(h, w("有未保存的文本。").as_ptr());
             }
             return safe as isize;
         }
@@ -1255,8 +1261,8 @@ impl Doc {
             sheet::tell(
                 self.h,
                 Tone::Fail,
-                "Part of the file didn't load",
-                "Saving is turned off so the original stays intact.",
+                "文件未完全加载",
+                "已禁用保存，以保持原文件不变。",
             );
             return;
         }
@@ -1555,7 +1561,7 @@ impl App {
         // The editor says so when it waited for the clipboard in vain.
         if d.get(2383) == BUSY {
             d.s(2382, 0, 0);
-            prefs::note("Another program is using the clipboard. Please try again.")
+            prefs::note("其他程序正在使用剪贴板，请重试。")
         }
         let pos = d.get(2008);
         let line = d.s(2166, pos, 0) + 1;
@@ -1606,16 +1612,16 @@ impl App {
                     .map(|n| {
                         format!(
                             "{} {} / {}",
-                            if d.get(2140) == 0 { "Editing" } else { "Page" },
+                            if d.get(2140) == 0 { "编辑" } else { "页" },
                             1 + n / PAGE,
                             d.len.div_ceil(PAGE)
                         )
                     })
                     .unwrap_or_default();
-                let mut caret = format!("Ln {}   Col {}", group(line as _), group(col as _));
+                let mut caret = format!("行 {}   列 {}", group(line as _), group(col as _));
                 if selected > 0 {
                     let rows = d.s(2166, d.get(2145), 0) - d.s(2166, d.get(2143), 0) + 1;
-                    caret += &format!("   Sel {} | {}", group(selected), group(rows as _));
+                    caret += &format!("   选区 {} | {}", group(selected), group(rows as _));
                 }
                 u.skin.stats = vec![
                     match table::kind(d.path.as_deref()) {
@@ -1624,11 +1630,11 @@ impl App {
                     },
                     d.enc.label().into(),
                     ["CRLF", "CR", "LF"][d.get(2030).min(2)].into(),
-                    format!("{} bytes   {}", group(bytes), plural(lines, "line")),
+                    format!("{} 字节   {}", group(bytes), plural(lines, "行")),
                     caret,
                     format!("{}%", ((base + zoom).max(2) * 100 + base / 2) / base),
                     page,
-                    if d.get(2187) != 0 { "OVR" } else { "INS" }.into(),
+                    if d.get(2187) != 0 { "改写" } else { "插入" }.into(),
                 ];
                 for (part, text) in u.skin.said.clone() {
                     u.skin.stats[part] = text
@@ -1640,7 +1646,7 @@ impl App {
                     .map(|d| {
                         d.path
                             .as_ref()
-                            .map_or("Not saved yet".into(), |p| p.display().to_string())
+                            .map_or("尚未保存".into(), |p| p.display().to_string())
                     })
                     .collect();
                 let dir = self
@@ -1786,10 +1792,10 @@ impl App {
             || sheet::confirm(
                 self.h,
                 Tone::Warn,
-                "Reload from disk?",
-                "You'll lose your unsaved changes.",
-                "Reload",
-                "Cancel",
+                "从磁盘重新加载？",
+                "未保存的更改将会丢失。",
+                "重新加载",
+                "取消",
             );
         let done = fine && self.docs[i].path.is_some();
         if done {
@@ -1802,7 +1808,7 @@ impl App {
     unsafe fn set_language(&mut self, i: usize, lang: &'static lang::Lang) {
         let d = &mut self.docs[i];
         if d.page.is_some() || d.get(2006) > 8 * 1024 * 1024 {
-            prefs::note("Files over 8 MiB are shown without syntax colours");
+            prefs::note("超过 8 MiB 的文件不显示语法高亮");
         } else {
             d.picked = true;
             d.set_lang(lang);
@@ -1853,17 +1859,17 @@ impl App {
             self.select(i);
             self.refresh();
             let dirty = self.docs[i].dirty();
-            let mut body = format!("{}\n\nReload it to see the new version.", path.display());
+            let mut body = format!("{}\n\n重新加载即可查看新版本。", path.display());
             if dirty {
-                body += " You'll lose your unsaved changes."
+                body += " 未保存的更改将会丢失。"
             }
             if sheet::confirm(
                 self.h,
                 if dirty { Tone::Warn } else { Tone::Ask },
-                "Another program changed this file",
+                "其他程序修改了此文件",
                 &body,
-                "Reload",
-                "Keep mine",
+                "重新加载",
+                "保留我的版本",
             ) {
                 self.reload(i)
             }
@@ -1872,7 +1878,7 @@ impl App {
     unsafe fn save_copy(&self) {
         let d = self.d();
         if d.page.is_some() {
-            return prefs::note("Load the whole file first");
+            return prefs::note("请先加载整个文件");
         }
         let name = d
             .place()
@@ -1885,11 +1891,11 @@ impl App {
             return;
         }
         match d.text().and_then(|b| save(&p, b, d.enc)) {
-            Ok(()) => prefs::note(format!("Saved a copy to {}", p.display())),
+            Ok(()) => prefs::note(format!("已保存副本到 {}", p.display())),
             Err(e) => sheet::tell(
                 self.h,
                 Tone::Fail,
-                "Couldn't save the copy",
+                "无法保存副本",
                 &format!("{}\n\n{e}", p.display()),
             ),
         }
@@ -1898,9 +1904,9 @@ impl App {
         sheet::tell(
             self.h,
             Tone::Warn,
-            "That file is open in another tab",
+            "该文件已在另一个标签页中打开",
             &format!(
-                "{}\n\nClose its tab first, or pick another name.",
+                "{}\n\n请先关闭它的标签页，或另选一个名称。",
                 p.display()
             ),
         );
@@ -1939,7 +1945,7 @@ impl App {
                     if p.exists() {
                         self.open(Some(p), false)
                     } else {
-                        prefs::note(format!("{} no longer exists", p.display()));
+                        prefs::note(format!("{} 已不存在", p.display()));
                         let mut v = UI.with(|u| u.borrow().skin.recents.clone());
                         v.remove(id - 350);
                         prefs::set_recent(v);
@@ -1952,34 +1958,34 @@ impl App {
             372 => flip(|p| &mut p.guides),
             373 => flip(|p| &mut p.numbers),
             395 if !markdown::fits(self.d()) => {
-                prefs::note("Formatted text is for Markdown files");
+                prefs::note("格式化显示仅适用于 Markdown 文件");
                 return;
             }
             395 if self.comparing() => {
                 prefs::note(match keys::now(514, "F8") {
-                    k if k.is_empty() => "Stop comparing first".into(),
-                    k => format!("Stop comparing first, with {k}"),
+                    k if k.is_empty() => "请先停止比较".into(),
+                    k => format!("请先停止比较，按 {k}"),
                 });
                 return;
             }
             395 => {
                 flip(|p| &mut p.markdown);
                 prefs::note(if prefs::get().markdown {
-                    "Showing formatted text"
+                    "正在显示格式化文本"
                 } else {
-                    "Showing the Markdown source"
+                    "正在显示 Markdown 源文"
                 });
             }
             378 if table::kind(self.d().path.as_deref()).is_none() => {
-                prefs::note("Columns are for CSV and TSV files");
+                prefs::note("列对齐仅适用于 CSV 和 TSV 文件");
                 return;
             }
             378 => {
                 flip(|p| &mut p.table);
                 prefs::note(if prefs::get().table {
-                    "Showing columns"
+                    "正在显示列对齐"
                 } else {
-                    "Showing plain text"
+                    "正在显示纯文本"
                 });
             }
             374 => {
@@ -1990,7 +1996,7 @@ impl App {
                 let d = &mut self.docs[self.i];
                 d.tail = d.path.is_some() && !d.tail;
                 if d.tail {
-                    prefs::note("Following changes to this file");
+                    prefs::note("正在跟随此文件的变化");
                     self.reload(self.i)
                 }
             }
@@ -2017,9 +2023,9 @@ impl App {
                     session::arm(self.h)
                 }
                 prefs::note(if on {
-                    "Tabs and unsaved text are stored on this PC, without encryption"
+                    "标签页和未保存的文本存储在本机，未加密"
                 } else {
-                    "Nothing is kept when you close SwiftPad"
+                    "关闭 SwiftPad 后不保留任何内容"
                 })
             }
             #[cfg(not(feature = "offline"))]
@@ -2028,25 +2034,25 @@ impl App {
             399 => {
                 flip(|p| &mut p.updates);
                 prefs::note(if prefs::get().updates {
-                    "SwiftPad tells you when there is a new version"
+                    "SwiftPad 有新版本时会通知你"
                 } else {
-                    "SwiftPad only looks for updates when you ask"
+                    "SwiftPad 仅在你要求时检查更新"
                 });
                 update::arm(self.h)
             }
             389 => {
                 let on = !shell::early();
                 prefs::note(match shell::set_early(on) {
-                    Ok(()) if on => "The first start after signing in will be faster".into(),
-                    Ok(()) => "SwiftPad no longer gets ready when Windows starts".into(),
-                    Err(e) => format!("Couldn't change the Windows settings: {e}"),
+                    Ok(()) if on => "登录后首次启动会更快".into(),
+                    Ok(()) => "SwiftPad 不再随 Windows 启动而预加载".into(),
+                    Err(e) => format!("无法更改 Windows 设置：{e}"),
                 })
             }
             510 => {
                 if let Err(e) = std::env::current_exe()
                     .and_then(|exe| std::process::Command::new(exe).arg("--new").spawn())
                 {
-                    prefs::note(format!("Couldn't open a new window: {e}"))
+                    prefs::note(format!("无法打开新窗口：{e}"))
                 }
             }
             390 | 391 => prefs::change(|p| {
@@ -2080,21 +2086,21 @@ impl App {
                 chrome::context(
                     self.h,
                     &[
-                        (7, "Close"),
-                        (304, "Close all but this"),
-                        (303, "Close all"),
+                        (7, "关闭"),
+                        (304, "关闭其他标签页"),
+                        (303, "全部关闭"),
                         (0, ""),
-                        (4, "Save"),
-                        (5, "Save as…"),
-                        (prompt::RENAME, "Rename…"),
-                        (301, "Reload from disk"),
+                        (4, "保存"),
+                        (5, "另存为…"),
+                        (prompt::RENAME, "重命名…"),
+                        (301, "从磁盘重新加载"),
                         (0, ""),
-                        (328, "Copy full path"),
-                        (329, "Copy file name"),
-                        (308, "Show in File Explorer"),
+                        (328, "复制完整路径"),
+                        (329, "复制文件名"),
+                        (308, "在文件资源管理器中显示"),
                         (0, ""),
-                        (514, "Compare with…"),
-                        (344, "Read-only"),
+                        (514, "与…比较"),
+                        (344, "只读"),
                     ],
                     None,
                 );
@@ -2120,21 +2126,21 @@ impl App {
                 chrome::context(
                     self.h,
                     &[
-                        (2176, "Undo"),
-                        (2011, "Redo"),
+                        (2176, "撤销"),
+                        (2011, "重做"),
                         (0, ""),
-                        (2177, "Cut"),
-                        (2178, "Copy"),
-                        (2179, "Paste"),
-                        (2013, "Select all"),
+                        (2177, "剪切"),
+                        (2178, "复制"),
+                        (2179, "粘贴"),
+                        (2013, "全选"),
                         (0, ""),
-                        (336, "Find selected word"),
-                        (331, "Mark all matches"),
-                        (325, "Toggle comment"),
-                        (2341, "UPPERCASE"),
+                        (336, "查找选中的词"),
+                        (331, "标记所有匹配项"),
+                        (325, "切换注释"),
+                        (2341, "大写"),
                         (2340, "lowercase"),
                         (0, ""),
-                        (22, "Toggle bookmark"),
+                        (22, "切换书签"),
                     ],
                     Some(at),
                 );
@@ -2238,7 +2244,7 @@ impl App {
         };
         d.title = before
             .filter(free)
-            .or_else(|| (1..).map(|i| format!("new {i}")).find(free));
+            .or_else(|| (1..).map(|i| format!("新建 {i}")).find(free));
     }
     unsafe fn open(&mut self, p: Option<PathBuf>, full: bool) {
         if let Some(path) = &p {
@@ -2255,8 +2261,8 @@ impl App {
             sheet::tell(
                 self.h,
                 Tone::Fail,
-                "Couldn't open a new tab",
-                "Close some tabs or restart SwiftPad, then try again.",
+                "无法打开新标签页",
+                "请关闭一些标签页或重启 SwiftPad 后再试。",
             );
             if self.docs.is_empty() {
                 std::process::exit(1)
@@ -2276,7 +2282,7 @@ impl App {
                     sheet::tell(
                         self.h,
                         Tone::Fail,
-                        "Couldn't open the file",
+                        "无法打开文件",
                         &format!("{}\n\n{e}", path.display()),
                     );
                     return;
@@ -2335,7 +2341,7 @@ impl App {
             u.entries.clear();
             u.rows.clear();
             u.side = side;
-            u.folder = "Loading…".into()
+            u.folder = "正在加载…".into()
         });
         self.layout();
     }
@@ -2398,13 +2404,13 @@ impl App {
                         u.folder = format!(
                             "{}   ·   {}",
                             name,
-                            n - v.first().is_some_and(|e| e.name == "..   Parent folder") as usize
+                            n - v.first().is_some_and(|e| e.name == "..   上级文件夹") as usize
                         );
                         if self.scanning.is_some() {
                             let files = v.iter().filter(|e| !e.line).count();
                             u.folder = match keys::now(43, "F5") {
-                                k if k.is_empty() => plural(files, "file"),
-                                k => format!("{}   ·   {k} returns", plural(files, "file")),
+                                k if k.is_empty() => plural(files, "个文件"),
+                                k => format!("{}   ·   {k} 返回", plural(files, "个文件")),
                             };
                             found = Some((files, v.iter().map(|e| e.count).sum()));
                         }
@@ -2427,11 +2433,11 @@ impl App {
                 }
                 Err(e) => {
                     self.plan = None;
-                    UI.with(|u| u.borrow_mut().folder = "Unavailable".into());
+                    UI.with(|u| u.borrow_mut().folder = "不可用".into());
                     sheet::tell(
                         self.h,
                         Tone::Fail,
-                        "Couldn't read the folder",
+                        "无法读取文件夹",
                         &e.to_string(),
                     );
                 }
@@ -2445,8 +2451,8 @@ impl App {
             sheet::tell(
                 self.h,
                 Tone::Info,
-                "This page is read-only",
-                "Use File > Large file to edit this page or load the whole file. Save As needs the whole file.",
+                "本页为只读",
+                "请通过「文件 > 大文件」编辑此页或加载整个文件。另存为需要加载整个文件。",
             );
             return false;
         }
@@ -2476,13 +2482,13 @@ impl App {
             && !sheet::confirm(
                 self.h,
                 Tone::Warn,
-                "Replace the newer version?",
+                "替换较新的版本？",
                 &format!(
-                    "{}\n\nAnother program changed this file after you opened it. Saving replaces those changes.",
+                    "{}\n\n你打开此文件后，另一个程序修改了它。保存将覆盖这些更改。",
                     p.display()
                 ),
-                "Replace",
-                "Cancel",
+                "替换",
+                "取消",
             )
         {
             return false;
@@ -2499,7 +2505,7 @@ impl App {
             sheet::tell(
                 self.h,
                 Tone::Fail,
-                "Couldn't save the file",
+                "无法保存文件",
                 &format!("{}\n\n{e}", p.display()),
             );
             return false;
@@ -2515,7 +2521,7 @@ impl App {
                     sheet::tell(
                         self.h,
                         Tone::Fail,
-                        "Saved, but couldn't show the page again",
+                        "已保存，但无法再次显示该页",
                         &e.to_string(),
                     );
                     return false;
@@ -2541,9 +2547,9 @@ impl App {
         match sheet::choose(
             self.h,
             Tone::Ask,
-            &format!("Save changes to {}?", name.trim_start_matches("● ")),
-            "If you don't save, your changes will be lost.",
-            &[(IDYES, "Save"), (IDNO, "Don't save"), (IDCANCEL, "Cancel")],
+            &format!("是否保存对 {} 的更改？", name.trim_start_matches("● ")),
+            "如果不保存，你的更改将丢失。",
+            &[(IDYES, "保存"), (IDNO, "不保存"), (IDCANCEL, "取消")],
             IDYES,
         ) {
             IDYES => self.save(false),
@@ -2555,7 +2561,7 @@ impl App {
     unsafe fn command(&mut self, id: usize, arg: isize) {
         // Files are being rewritten, so stay open until that is done.
         if id == 8 && self.work.is_some() {
-            prefs::note("Still replacing text in files. Try again in a moment.");
+            prefs::note("仍在替换文件中的文本，请稍后再试。");
             return;
         }
         if self.prompt_command(id, arg) {
@@ -2601,8 +2607,8 @@ impl App {
                         Err(e) => sheet::tell(
                             self.h,
                             Tone::Warn,
-                            "Couldn't store your unsaved text",
-                            &format!("Save it before you close SwiftPad.\n\n{e}"),
+                            "无法保存未保存的文本",
+                            &format!("请在关闭 SwiftPad 前保存。\n\n{e}"),
                         ),
                     }
                 }
@@ -2728,8 +2734,8 @@ impl App {
                         sheet::tell(
                             self.h,
                             Tone::Info,
-                            "This page can't be edited",
-                            "Editing one page at a time only works with UTF-8 text.",
+                            "无法编辑此页",
+                            "逐页编辑仅支持 UTF-8 文本。",
                         );
                     }
                 }
@@ -2740,8 +2746,8 @@ impl App {
                         sheet::tell(
                             self.h,
                             Tone::Info,
-                            "This page has unsaved edits",
-                            "Save or undo them before you go to another page.",
+                            "本页有未保存的编辑",
+                            "转到其他页之前，请保存或撤销这些编辑。",
                         );
                         return;
                     }
@@ -2756,10 +2762,10 @@ impl App {
                         && !sheet::confirm(
                             self.h,
                             Tone::Ask,
-                            &format!("Load all {} MiB?", group((d.len / PAGE) as usize)),
-                            "You can then edit the whole file. It can use several times the file's size in memory.",
-                            "Load file",
-                            "Cancel",
+                            &format!("加载全部 {} MiB？", group((d.len / PAGE) as usize)),
+                            "之后即可编辑整个文件。它占用的内存可能是文件大小的数倍。",
+                            "加载文件",
+                            "取消",
                         )
                     {
                         return;
@@ -2770,7 +2776,7 @@ impl App {
                         Err(e) => sheet::tell(
                             self.h,
                             Tone::Fail,
-                            "Couldn't read the file",
+                            "无法读取文件",
                             &e.to_string(),
                         ),
                     }
@@ -3142,8 +3148,8 @@ fn main() {
             sheet::tell(
                 null_mut(),
                 Tone::Fail,
-                "SwiftPad can't start",
-                "Scintilla.dll is missing. Extract the whole ZIP file and keep its files together.",
+                "SwiftPad 无法启动",
+                "缺少 Scintilla.dll。请解压整个 ZIP 文件并保持所有文件在一起。",
             );
             return;
         }

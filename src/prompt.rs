@@ -143,32 +143,32 @@ fn searches(mode: usize) -> bool {
 }
 fn label(mode: usize, id: usize) -> &'static str {
     match id {
-        FIND => "Find",
-        REPLACE => "Replace",
-        FILES => "In files",
+        FIND => "查找",
+        REPLACE => "替换",
+        FILES => "在文件中",
         NEXT => match mode {
-            FILES => "Find all",
-            COLUMN => "Insert text",
-            FILTER => "Open",
-            LINE | PAGES => "Go",
-            RENAME => "Rename",
-            _ => "Next",
+            FILES => "全部查找",
+            COLUMN => "插入文本",
+            FILTER => "打开",
+            LINE | PAGES => "转到",
+            RENAME => "重命名",
+            _ => "下一个",
         },
-        ONE => "Replace",
-        ALL if mode == COLUMN => "Insert numbers",
-        ALL => "Replace all",
-        TABS => "All tabs",
-        SELECT => "Select all",
-        MARK => "Mark all",
-        CASE => "Match case",
-        WORD => "Whole words",
-        REGEX => "Regular expression",
-        ESCAPES => "Use \\n and \\t",
-        SCOPE => "Only in selection",
-        WRAP => "Wrap around",
-        CAPITALS => "Keep capitals",
-        DOT => "Dot matches line ends",
-        ZEROS => "Leading zeros",
+        ONE => "替换",
+        ALL if mode == COLUMN => "插入数字",
+        ALL => "全部替换",
+        TABS => "所有标签页",
+        SELECT => "全选",
+        MARK => "全部标记",
+        CASE => "区分大小写",
+        WORD => "全词匹配",
+        REGEX => "正则表达式",
+        ESCAPES => "使用 \\n 和 \\t",
+        SCOPE => "仅在选区内",
+        WRAP => "循环查找",
+        CAPITALS => "保留大小写",
+        DOT => "点号匹配换行",
+        ZEROS => "前导零",
         _ => "",
     }
 }
@@ -180,26 +180,26 @@ fn option(id: usize) -> bool {
 }
 fn hint(id: usize) -> &'static str {
     match id {
-        NEXT => "Enter",
-        BACK => "Previous match  (Shift+Enter)",
-        ONE => "Replace this one and go to the next  (Enter in the second field)",
+        NEXT => "回车",
+        BACK => "上一个匹配  (Shift+Enter)",
+        ONE => "替换当前匹配并转到下一个（在第二个输入框中按回车）",
         ALL => "Ctrl+Enter",
-        TABS => "Replace in all open tabs. You see how many first",
-        SELECT => "Select all matches, to type in all places at once  (Alt+Enter)",
-        MARK => "Mark all matches until you clear the marks",
+        TABS => "替换所有已打开标签页中的匹配项，先显示数量",
+        SELECT => "选中所有匹配项，可同时在所有位置输入  (Alt+Enter)",
+        MARK => "标记所有匹配项，直到清除标记",
         CASE => "Alt+C",
         WORD => "Alt+W",
         REGEX => "Alt+R",
-        ESCAPES => "\\n finds a line break and \\t a tab  (Alt+X)",
+        ESCAPES => "\\n 查找换行符，\\t 查找制表符  (Alt+X)",
         SCOPE => "Alt+I",
-        CAPITALS => "one, One and ONE become two, Two and TWO  (Alt+K)",
-        DOT => "For regular expressions",
-        ZEROS => "Give all numbers the same length",
-        MORE => "More",
-        EXCHANGE => "Swap both texts",
-        EARLIER => "Earlier searches  (Up)",
-        84 => "Earlier replacements  (Up)",
-        CLOSE => "Close  (Esc)",
+        CAPITALS => "one、One 和 ONE 会变成 two、Two 和 TWO  (Alt+K)",
+        DOT => "用于正则表达式",
+        ZEROS => "让所有数字长度相同",
+        MORE => "更多",
+        EXCHANGE => "交换两段文本",
+        EARLIER => "之前的搜索  (Up)",
+        84 => "之前的替换  (Up)",
+        CLOSE => "关闭  (Esc)",
         _ => "",
     }
 }
@@ -695,23 +695,23 @@ impl App {
     unsafe fn layout_prompt(&self) {
         let mode = self.prompt.mode;
         let (fields, left, right, title): Parts = match mode {
-            FIND => (&[(0, "Find")], &[SELECT, MARK, MORE], &[BACK, NEXT], ""),
+            FIND => (&[(0, "查找")], &[SELECT, MARK, MORE], &[BACK, NEXT], ""),
             REPLACE => (
-                &[(0, "Find"), (1, "Replace")],
+                &[(0, "查找"), (1, "替换")],
                 &[ONE, ALL, TABS, MORE],
                 &[BACK, NEXT],
                 "",
             ),
-            FILES => (&[(0, "Find"), (1, "Replace")], &[ALL], &[NEXT], ""),
-            LINE => (&[(0, "Line")], &[], &[NEXT], "Go to line"),
-            PAGES => (&[(0, "Page")], &[], &[NEXT], "Jump to page"),
-            FILTER => (&[(0, "Name")], &[], &[NEXT], "Filter files"),
-            RENAME => (&[(0, "Name")], &[], &[NEXT], "Rename tab"),
+            FILES => (&[(0, "查找"), (1, "替换")], &[ALL], &[NEXT], ""),
+            LINE => (&[(0, "行")], &[], &[NEXT], "转到行"),
+            PAGES => (&[(0, "页")], &[], &[NEXT], "转到页"),
+            FILTER => (&[(0, "名称")], &[], &[NEXT], "筛选文件"),
+            RENAME => (&[(0, "名称")], &[], &[NEXT], "重命名标签页"),
             COLUMN => (
-                &[(0, "Text"), (2, "Numbers"), (3, "step")],
+                &[(0, "文本"), (2, "数字"), (3, "步长")],
                 &[],
                 &[ALL, NEXT],
-                "Insert in a column",
+                "插入到列",
             ),
             _ => return,
         };
@@ -849,7 +849,7 @@ impl App {
             return;
         }
         if id == RENAME && self.d().path.is_some() {
-            return prefs::note("Only tabs without a file can be renamed");
+            return prefs::note("只有尚未保存为文件的标签页可以重命名");
         }
         if self.prompt.mode != 0 && !searches(self.prompt.mode) {
             self.close_prompt();
@@ -886,8 +886,8 @@ impl App {
         self.prompt.mode = id;
         self.layout_prompt();
         say(match (id, &self.root) {
-            (COLUMN, _) => "Select lines first, or it goes from the caret down".into(),
-            (FILES, Some(root)) => format!("In {}", root.display()),
+            (COLUMN, _) => "请先选中多行，否则将从光标处向下插入".into(),
+            (FILES, Some(root)) => format!("在 {} 中", root.display()),
             _ => String::new(),
         });
         ShowWindow(window(), SW_SHOW);
@@ -899,7 +899,7 @@ impl App {
         let name: String = typed.chars().filter(|c| !c.is_control()).collect();
         let name: String = name.trim().chars().take(100).collect();
         if name.is_empty() {
-            return say("Type a name first");
+            return say("请先输入名称");
         }
         // Another tab can be in front by now.
         let same = |d: &&mut Doc| d.h as usize == self.prompt.tab && d.path.is_none();
@@ -908,7 +908,7 @@ impl App {
             other && d.title.as_ref() == Some(&name)
         };
         if self.docs.iter().any(taken) {
-            return say("Another tab has this name");
+            return say("已有其他标签页使用此名称");
         }
         if let Some(d) = self.docs.iter_mut().find(same) {
             d.title = Some(name);
@@ -953,7 +953,7 @@ impl App {
                 }
             }
             if parts.is_empty() {
-                say("Select some text first, then search in it");
+                say("请先选中一些文本，再在其中搜索");
                 return;
             }
         } else if !self.prompt.has(SCOPE) {
@@ -980,7 +980,7 @@ impl App {
     pub unsafe fn wanted(&mut self, edits: bool) -> Option<(Query, Finder, Template)> {
         let query = self.query(edits);
         if query.find.is_empty() {
-            say("Type the text to find first");
+            say("请先输入要查找的文本");
             return None;
         }
         let all = Finder::new(&query).and_then(|finder| {
@@ -1074,8 +1074,8 @@ impl App {
                 self.show(a, b);
                 self.prompt.anchor = a;
                 say(match (round, back) {
-                    (true, false) => "Went on from the top",
-                    (true, true) => "Went on from the end",
+                    (true, false) => "已从顶部继续查找",
+                    (true, true) => "已从末尾继续查找",
                     _ => "",
                 });
                 if !round && self.prompt.mode == REPLACE {
@@ -1087,14 +1087,14 @@ impl App {
         }
     }
     fn nothing(&self, query: &Query) -> String {
-        let mut s = format!("No match for \u{201c}{}\u{201d}", short(&query.find));
+        let mut s = format!("找不到“{}”", short(&query.find));
         if self.prompt.has(SCOPE) {
-            s += " in the selected text"
+            s += "（选中的文本中）"
         } else if !query.regex
             && !query.escapes
             && ["\\n", "\\t"].iter().any(|v| query.find.contains(v))
         {
-            s += ". Tick \u{201c}Use \\n and \\t\u{201d} to find line breaks and tabs"
+            s += "。勾选“使用 \\n 和 \\t”即可查找换行符和制表符"
         }
         s
     }
@@ -1108,7 +1108,7 @@ impl App {
         if let Some(new) = d.new_text(q, with, (a, b)) {
             let old = String::from_utf8_lossy(&d.slice(a, b)).into_owned();
             say(format!(
-                "\u{201c}{}\u{201d} becomes \u{201c}{}\u{201d}",
+                "“{}”将变为“{}”",
                 short(&old),
                 short(&new)
             ))
@@ -1117,7 +1117,7 @@ impl App {
     unsafe fn writable(&self) -> bool {
         let ok = self.d().get(2140) == 0;
         if !ok {
-            say("This text can't be changed here")
+            say("无法在此处修改文本")
         }
         ok
     }
@@ -1147,8 +1147,8 @@ impl App {
         say(match self.d().replace_all(&q, &with, &self.parts()) {
             None => SIMPLER.into(),
             Some(0) => self.nothing(&query),
-            Some(n) if self.d().page.is_some() => plural(n, "replacement") + " on this page",
-            Some(n) => plural(n, "replacement"),
+            Some(n) if self.d().page.is_some() => plural(n, "个替换") + "（本页）",
+            Some(n) => plural(n, "个替换"),
         });
     }
     /// Replace in every open tab that can be changed, after asking.
@@ -1177,21 +1177,21 @@ impl App {
             }
         }
         if tabs.is_empty() {
-            return say("No match in any open tab");
+            return say("所有已打开的标签页中均无匹配");
         }
         let typed = self.prompt.typed(1);
         let head = format!(
-            "Replace {} in {}?",
-            plural(total, "match"),
-            plural(tabs.len(), "tab")
+            "替换 {}（涉及 {}）？",
+            plural(total, "个匹配"),
+            plural(tabs.len(), "个标签页")
         );
         let text = format!(
-            "{}\n\n{}\n\nYou can undo this in each tab.",
+            "{}\n\n{}\n\n你可以在每个标签页中撤销此操作。",
             crate::replace::change_text(&query.find, &typed),
             crate::replace::sample(&names)
         );
-        if !sheet::confirm(self.h, Tone::Ask, &head, &text, "Replace all", "Cancel") {
-            return say("Nothing was changed");
+        if !sheet::confirm(self.h, Tone::Ask, &head, &text, "全部替换", "取消") {
+            return say("未做任何更改");
         }
         self.prompt.add(1, &typed);
         for &i in &tabs {
@@ -1199,9 +1199,9 @@ impl App {
             d.replace_all(&q, &with, &[(0, d.get(2006))]);
         }
         say(format!(
-            "{} in {}",
-            plural(total, "replacement"),
-            plural(tabs.len(), "tab")
+            "已替换 {}，涉及 {}",
+            plural(total, "个替换"),
+            plural(tabs.len(), "个标签页")
         ));
     }
     /// Visit every match in the tab for one of the commands below.
@@ -1243,9 +1243,9 @@ impl App {
         d.get(2169);
         SetFocus(d.h);
         say(if all.len() == MOST {
-            "Selected the first 10,000 matches".into()
+            "已选中前 10,000 个匹配项".into()
         } else {
-            format!("Selected {}", plural(all.len(), "match"))
+            format!("已选中 {}", plural(all.len(), "个匹配"))
         });
     }
     unsafe fn bookmark_all(&mut self) {
@@ -1261,8 +1261,8 @@ impl App {
         });
         if lines > 0 {
             say(format!(
-                "Bookmarked {}. The Search menu can copy or remove them",
-                plural(lines, "line")
+                "已为 {} 添加书签。可在「搜索」菜单中复制或移除。",
+                plural(lines, "行")
             ))
         }
     }
@@ -1356,7 +1356,7 @@ impl App {
             }
             // The count that is already shown.
             COUNT_ALL => match self.counted() {
-                Some(n) => say(plural(n, "match")),
+                Some(n) => say(plural(n, "个匹配")),
                 None => return false,
             },
             TABS => self.replace_in_tabs(),
@@ -1384,10 +1384,10 @@ impl App {
     }
     unsafe fn more(&self) {
         let all = [
-            (SELECT, "Select all matches\tAlt+Enter"),
-            (MARK, "Mark all matches"),
-            (332, "Clear marks"),
-            (LINES, "Bookmark lines with a match"),
+            (SELECT, "选中所有匹配项\tAlt+Enter"),
+            (MARK, "标记所有匹配项"),
+            (332, "清除标记"),
+            (LINES, "为匹配的行添加书签"),
         ];
         self.menu_under(MORE, &all[if self.prompt.mode == FIND { 2 } else { 0 }..])
     }
@@ -1401,9 +1401,9 @@ impl App {
             .map(|(i, t)| (first + i, t.as_str()))
             .collect();
         if items.is_empty() {
-            return say("Nothing here yet. Texts you search for show up here");
+            return say("暂无内容。搜索过的文本会显示在这里");
         }
-        items.extend([(0, ""), (FORGET, "Clear both lists")]);
+        items.extend([(0, ""), (FORGET, "清空两个列表")]);
         self.menu_under(EARLIER + field, &items)
     }
     /// Keys in the fields of the popup, as the command they stand for. Some are done here
@@ -1632,7 +1632,7 @@ impl App {
         let count = &self.prompt.count;
         if count.finder.is_none() {
             let wrong = !count.query.find.is_empty();
-            return self.say_count(if wrong { "Not valid" } else { "" }.into(), wrong);
+            return self.say_count(if wrong { "无效" } else { "" }.into(), wrong);
         }
         if !count.done {
             return;
@@ -1644,9 +1644,9 @@ impl App {
         let total = group(count.total);
         let at = count.starts.binary_search(&(a as u32));
         let text = match at {
-            _ if count.total == 0 => "No results".into(),
-            Ok(i) if self.prompt.hit == Some((a, b)) => format!("{} of {total}", group(i + 1)),
-            _ => format!("{total} found"),
+            _ if count.total == 0 => "无结果".into(),
+            Ok(i) if self.prompt.hit == Some((a, b)) => format!("{} / {total}", group(i + 1)),
+            _ => format!("找到 {total} 个"),
         };
         self.say_count(text, count.total == 0)
     }
@@ -1660,4 +1660,4 @@ impl App {
         });
     }
 }
-const SIMPLER: &str = "This pattern takes too long here. Try a simpler one";
+const SIMPLER: &str = "此模式执行时间过长，请尝试更简单的模式";

@@ -845,7 +845,7 @@ fn braces(lang: &str, text: &[u8]) -> Vec<(usize, Symbol)> {
 }
 /// Languages where one line is enough to recognise a name.
 fn by_line(lang: &str, text: &[u8]) -> Vec<Symbol> {
-    let plain = matches!(lang, "Markdown" | "INI" | "TOML" | "Makefile" | "Batch");
+    let plain = matches!(lang, "Markdown" | "INI" | "TOML" | "Makefile" | "批处理");
     let masked = if plain {
         text.to_vec()
     } else {
@@ -906,7 +906,7 @@ fn by_line(lang: &str, text: &[u8]) -> Vec<Symbol> {
                 }
                 continue;
             }
-            "Batch" => {
+            "批处理" => {
                 if t[0] == b':' && t.get(1).is_some_and(|&c| word_byte(c)) {
                     let end = t.iter().position(u8::is_ascii_whitespace);
                     push(show(&t[1..end.unwrap_or(t.len())]), 0, false)
@@ -1068,7 +1068,7 @@ fn by_line(lang: &str, text: &[u8]) -> Vec<Symbol> {
 /// Everything worth listing, or None when the language has no such names.
 pub fn symbols(lang: &str, text: &[u8]) -> Option<Vec<Symbol>> {
     match lang {
-        "Plain text" | "Diff" | "HTML" | "JSON" | "XML" | "YAML" => None,
+        "纯文本" | "差异" | "HTML" | "JSON" | "XML" | "YAML" => None,
         "C" | "C#" | "C++" | "CSS" | "Go" | "Java" | "JavaScript" | "Kotlin" | "PHP" | "Rust"
         | "Swift" | "TypeScript" => {
             let mut found = braces(lang, text);
@@ -1137,11 +1137,11 @@ impl App {
     unsafe fn build_outline(&mut self) {
         let d = self.d();
         let (found, about) = if d.page.is_some() || d.get(2006) > MOST {
-            (vec![], "This file is too large to list")
+            (vec![], "文件过大，无法列出")
         } else {
             match symbols(d.lang.name, &d.slice(0, d.get(2006))) {
-                None => (vec![], "Nothing to list in this language"),
-                Some(v) if v.is_empty() => (v, "Nothing found in this file"),
+                None => (vec![], "此语言没有可列出的内容"),
+                Some(v) if v.is_empty() => (v, "此文件中未找到任何内容"),
                 Some(v) => (v, ""),
             }
         };
@@ -1286,7 +1286,7 @@ mod tests {
             "0:all@2"
         );
         assert_eq!(
-            list("Batch", ":: note\n:start one\ngoto :start\n"),
+            list("批处理", ":: note\n:start one\ngoto :start\n"),
             "0:start@2"
         );
         assert_eq!(

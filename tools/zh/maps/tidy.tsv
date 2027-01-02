@@ -1,0 +1,63 @@
+\\u needs four digits or letters from a to f after it	\\u 后面需要四位十六进制数字（0-9、a-f）
+This text has no closing quote	这段文本缺少结束引号
+\\{c} has no meaning in JSON. Write \\\\ for a backslash	\\{c} 在 JSON 中没有含义。反斜杠请写成 \\\\
+Write \\t for a tab inside text	文本中的制表符请写成 \\t
+There's an invisible control character here	此处有一个不可见的控制字符
+A number can't start with 0	数字不能以 0 开头
+{} isn't a number in JSON	{} 不是 JSON 中的有效数字
+Text needs double quotes instead of single ones	文本需要使用双引号，而不是单引号
+Text needs double quotes: \"{}\"	文本需要使用双引号：\"{}\"
+{w} isn't a value in JSON. Use {better}	{w} 不是 JSON 中的有效值。请使用 {better}
+Comments aren't allowed in JSON	JSON 中不允许注释
+This comment has no closing */	此注释缺少结束符 */
+This {} was never opened	这个 {} 没有对应的起始符号
+This {} doesn't close the {} from line {}	这个 {0} 无法闭合第 {2} 行的 {1}
+There's a comma too many before the {}	{} 前面多了一个逗号
+A colon and a value are missing after this name	此名称后面缺少冒号和值
+A value is missing after this colon	此冒号后面缺少值
+There's more text after the end of the JSON	JSON 结束之后还有多余文本
+This colon doesn't belong here	此处的冒号是多余的
+A comma is missing after this	此处后面缺少逗号
+A colon is missing after this name	此名称后面缺少冒号
+There's a comma too many	多了一个逗号
+Something is missing before this comma	此逗号前面缺少内容
+Names need double quotes instead of single ones	名称需要使用双引号，而不是单引号
+Names need double quotes: \"{}\"	名称需要使用双引号：\"{}\"
+This {} is never closed	这个 {} 没有闭合
+Write &amp; for an & in the text	文本中的 & 请写成 &amp;
+&{name}; isn't defined in this file	&{name}; 在此文件中未定义
+Write &lt; for a < that doesn't start a tag	不作为标签开头的 < 请写成 &lt;
+This tag has no closing >	此标签缺少结束符 >
+This {c} doesn't belong in a tag	标签中不能出现 {c}
+A space is missing before this attribute	此属性前面缺少空格
+{} needs a value: {0}=\"\u{2026}\"	{0} 需要一个值：{0}=\"\u{2026}\"
+The value of {} needs quotes	{} 的值需要加引号
+This value has no closing quote	此值缺少结束引号
+Write &lt; for a < inside a value	值中的 < 请写成 &lt;
+{} is in this tag twice	此标签中 {0} 出现了两次
+Text has to be inside a tag	文本必须位于标签内部
+This comment has no closing -->	此注释缺少结束符 -->
+-- isn't allowed inside a comment	注释中不允许出现 --
+This CDATA section has no closing ]]>	此 CDATA 段缺少结束符 ]]>
+This has no closing ?>	缺少结束符 ?>
+The <?xml \u{2026} ?> line has to be at the very start	<?xml \u{2026} ?> 声明必须位于文件最开头
+This has no closing >	缺少结束符 >
+This closing tag isn't complete	此结束标签不完整
+</{}> was never opened	</{}> 没有对应的起始标签
+</{}> doesn't close <{}> from line {}	</{0}> 无法闭合第 {2} 行的 <{1}>
+Everything has to be inside one outer tag	所有内容都必须位于同一个最外层标签之内
+<{}> is never closed	<{}> 没有闭合
+There's no tag in this file	此文件中没有标签
+There's no text here yet	这里还没有文本
+This looks like HTML, where space matters. Only JSON and XML can be tidied	这看起来是 HTML，其中的空格有含义。只能整理 JSON 和 XML
+This doesn't look like JSON or XML	这看起来不是 JSON 或 XML
+Load the whole file first with File > Large file	请先通过「文件 > 大文件」加载整个文件
+This file isn't text	此文件不是文本文件
+Valid JSON lines: {} values	有效的 JSON 行：{} 个值
+Valid {kind}	有效的 {kind}
+This {kind} is already {}	此 {kind} 已经是{}
+tidy	整理后的格式
+as small as it gets	最小状态
+{kind} tidied	{kind} 已整理
+{kind} minified from {} to {} bytes	{kind} 已压缩，从 {} 字节减至 {} 字节
+Line {}: {say}	第 {} 行：{say}

@@ -851,13 +851,13 @@ pub unsafe fn click(h: HWND, pos: usize, open: bool) {
 /// Open this address, or say how to.
 pub unsafe fn follow(h: HWND, pos: usize, url: &str, open: bool) {
     if !open {
-        prefs::note(format!("Ctrl+click opens {url}"));
+        prefs::note(format!("Ctrl+单击打开 {url}"));
         return;
     }
     // Ctrl+click also adds a second caret.
     send(h, 2556, pos, 0);
     if !web(url) {
-        prefs::note("Only web and mail links can be opened from here");
+        prefs::note("此处只能打开网页和邮件链接");
         return;
     }
     // The tests note the address in a file instead of opening a browser.
@@ -874,7 +874,7 @@ pub unsafe fn follow(h: HWND, pos: usize, url: &str, open: bool) {
         SW_SHOWNORMAL,
     );
     if code as usize <= 32 {
-        prefs::note("Windows couldn't open this link");
+        prefs::note("Windows 无法打开此链接");
     }
 }
 /// How to put `n` stars around `a..b`, or take them away: the text without the stars

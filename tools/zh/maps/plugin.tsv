@@ -1,0 +1,42 @@
+{name} stopped working	{name} 已停止工作
+SwiftPad turned the plugin off until you open SwiftPad again. Your files are fine.	SwiftPad 已禁用该插件，直到你再次打开 SwiftPad。你的文件未受影响。
+{name} had a problem	{name} 出了问题
+The command stopped halfway, so check your text before you save it. A newer version of the plugin may help.	命令执行到一半中止了，保存前请检查文本。插件的更新版本或许能解决此问题。
+{name} is turned off	{name} 已关闭
+SwiftPad closed while it was loading this plugin. You can turn it on again in the Plugins menu.	加载此插件时 SwiftPad 被关闭。你可以在「插件」菜单中重新启用它。
+not loaded	未加载
+Some plugins couldn't be loaded	部分插件无法加载
+It stopped working while it was loading.	它在加载时停止工作。
+It needs another file that isn't there. Many plugins need the Microsoft Visual C++ Redistributable.	它需要的另一个文件不存在。许多插件需要 Microsoft Visual C++ 可再发行组件。
+It needs a newer version of Windows or of another file.	它需要更新版本的 Windows 或其他文件。
+This isn't a Notepad++ plugin.	这不是 Notepad++ 插件。
+It's too old. SwiftPad needs a version that supports Unicode.	它版本过旧。SwiftPad 需要支持 Unicode 的版本。
+It stopped working while it was starting.	它在启动时停止工作。
+There are too many plugins.	插件数量过多。
+Turn off or remove…	关闭或移除…
+It's the 32-bit version. SwiftPad needs the 64-bit one.	这是 32 位版本，SwiftPad 需要 64 位版本。
+This isn't a plugin file.	这不是插件文件。
+Turn off	关闭
+This takes effect when you open SwiftPad again.	下次打开 SwiftPad 时生效。
+Turn on	启用
+SwiftPad doesn't load this plugin.	SwiftPad 未加载此插件。
+Remove	移除
+Cancel	取消
+{name} is off from the next start	{name} 将在下次启动时关闭
+{name} stays on	{name} 保持启用
+Remove {name}?	移除 {name}？
+This deletes {}. Its settings stay.	这将删除 {}。其设置会保留。
+Removed {name}	已移除 {name}
+{name} will be gone when you open SwiftPad again	再次打开 SwiftPad 时 {name} 将被移除
+{name} is ready in the Plugins menu	{name} 已就绪，可在「插件」菜单中使用
+Couldn't load {name}	无法加载 {name}
+Add {name}?	添加 {name}？
+Only add plugins you trust. A plugin can do anything your account can.	只添加你信任的插件。插件可以执行你的账户能做的任何操作。
+Add plugin	添加插件
+Couldn't add the plugin	无法添加插件
+Plugins (*.dll, *.zip)\0*.dll;*.zip\0	插件 (*.dll, *.zip)\0*.dll;*.zip\0
+The ZIP file couldn't be opened.	无法打开该 ZIP 文件。
+Pick a plugin's .dll file, or the .zip file it came in.	请选择插件的 .dll 文件，或它所在的 .zip 文件。
+There is no plugin in this file.	此文件中没有插件。
+Open SwiftPad again to finish updating {name}	再次打开 SwiftPad 以完成 {name} 的更新
+Plugins	插件

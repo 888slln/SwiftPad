@@ -630,7 +630,7 @@ impl Store {
             }
             let done = job
                 .join()
-                .unwrap_or_else(|_| Err(io::Error::other("The backup stopped unexpectedly.")));
+                .unwrap_or_else(|_| Err(io::Error::other("备份意外中止。")));
             if let Err(e) = done {
                 self.redo();
                 if !last {
@@ -991,7 +991,7 @@ impl App {
     /// SwiftPad asks about unsaved text if it still can't be stored.
     pub unsafe fn remember_soon(&mut self) {
         if let Err(e) = self.remember(false) {
-            prefs::note(format!("Couldn't store unsaved text: {e}"));
+            prefs::note(format!("无法保存未保存的文本：{e}"));
         }
     }
     /// Close a window that asked about its unsaved text.
@@ -1105,11 +1105,11 @@ impl App {
         self.select(active.unwrap_or(0));
         let mut news = vec![];
         if moved > 0 {
-            news.push(format!("Opened {} from Notepad++", plural(moved, "tab")))
+            news.push(format!("已从 Notepad++ 打开 {}", plural(moved, "个标签页")))
         }
         if gone > 0 {
-            let verb = if gone == 1 { "is" } else { "are" };
-            news.push(format!("{} {verb} no longer there", plural(gone, "file")))
+            let verb = if gone == 1 { "已" } else { "已" };
+            news.push(format!("{} {verb}不存在", plural(gone, "个文件")))
         }
         if !news.is_empty() {
             prefs::note(news.join(". "))
@@ -1184,13 +1184,13 @@ impl App {
             self.folder(p)
         }
         let mut news = match moved {
-            0 if tabs.is_empty() => "Notepad++ has no tabs to open".into(),
-            0 if failed == 0 => "The tabs of Notepad++ are already open".into(),
-            0 => "No new tabs from Notepad++".into(),
-            n => format!("Opened {} from Notepad++", plural(n, "tab")),
+            0 if tabs.is_empty() => "Notepad++ 中没有可打开的标签页".into(),
+            0 if failed == 0 => "Notepad++ 的标签页已经全部打开".into(),
+            0 => "Notepad++ 中没有新的标签页".into(),
+            n => format!("已从 Notepad++ 打开 {}", plural(n, "个标签页")),
         };
         if failed > 0 {
-            news += &format!(". {} couldn't be opened", plural(failed, "file"))
+            news += &format!("。{}无法打开", plural(failed, "个文件"))
         }
         prefs::note(news)
     }

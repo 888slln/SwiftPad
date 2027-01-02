@@ -41,48 +41,48 @@ const NAMES: [(u8, &str); 32] = [
     (0xde, "'"),
     (0xe2, "<"),
 ];
-const EDIT: &str = "Edit";
-const CARET: &str = "Caret";
+const EDIT: &str = "编辑";
+const CARET: &str = "光标";
 /// What the editor does by itself, without a menu item.
 const MORE: [(usize, &str, &str); 34] = [
-    (2308, "Word left", "Ctrl+Left"),
-    (2309, "Select word left", "Ctrl+Shift+Left"),
-    (2310, "Word right", "Ctrl+Right"),
-    (2311, "Select word right", "Ctrl+Shift+Right"),
-    (2390, "Part of a word left", "Ctrl+/"),
-    (2391, "Select part of a word left", "Ctrl+Shift+/"),
-    (2392, "Part of a word right", "Ctrl+\\"),
-    (2393, "Select part of a word right", "Ctrl+Shift+\\"),
-    (2415, "Paragraph up", "Ctrl+["),
-    (2416, "Select paragraph up", "Ctrl+Shift+["),
-    (2413, "Paragraph down", "Ctrl+]"),
-    (2414, "Select paragraph down", "Ctrl+Shift+]"),
-    (2316, "Start of the file", "Ctrl+Home"),
-    (2317, "Select to the start of the file", "Ctrl+Shift+Home"),
-    (2318, "End of the file", "Ctrl+End"),
-    (2319, "Select to the end of the file", "Ctrl+Shift+End"),
-    (2343, "Scroll up", "Ctrl+Up"),
-    (2342, "Scroll down", "Ctrl+Down"),
-    (2619, "Scroll the caret to the middle", ""),
-    (2335, "Delete word left", "Ctrl+Backspace"),
-    (2336, "Delete word right", "Ctrl+Del"),
+    (2308, "向左移动一个词", "Ctrl+Left"),
+    (2309, "向左选中一个词", "Ctrl+Shift+Left"),
+    (2310, "向右移动一个词", "Ctrl+Right"),
+    (2311, "向右选中一个词", "Ctrl+Shift+Right"),
+    (2390, "向左移动词内一部分", "Ctrl+/"),
+    (2391, "向左选中词内一部分", "Ctrl+Shift+/"),
+    (2392, "向右移动词内一部分", "Ctrl+\\"),
+    (2393, "向右选中词内一部分", "Ctrl+Shift+\\"),
+    (2415, "向上移动一段", "Ctrl+["),
+    (2416, "向上选中一段", "Ctrl+Shift+["),
+    (2413, "向下移动一段", "Ctrl+]"),
+    (2414, "向下选中一段", "Ctrl+Shift+]"),
+    (2316, "文件开头", "Ctrl+Home"),
+    (2317, "选中到文件开头", "Ctrl+Shift+Home"),
+    (2318, "文件末尾", "Ctrl+End"),
+    (2319, "选中到文件末尾", "Ctrl+Shift+End"),
+    (2343, "向上滚动", "Ctrl+Up"),
+    (2342, "向下滚动", "Ctrl+Down"),
+    (2619, "将光标滚动到中间", ""),
+    (2335, "删除左侧一个词", "Ctrl+Backspace"),
+    (2336, "删除右侧一个词", "Ctrl+Del"),
     (
         2395,
-        "Delete to the start of the line",
+        "删除到行首",
         "Ctrl+Shift+Backspace",
     ),
-    (2396, "Delete to the end of the line", "Ctrl+Shift+Del"),
-    (2337, "Cut line", "Ctrl+L"),
-    (2455, "Copy line", ""),
-    (2339, "Swap with the line above", "Ctrl+T"),
-    (2427, "Select column up", "Alt+Shift+Up"),
-    (2426, "Select column down", "Alt+Shift+Down"),
-    (2428, "Select column left", "Alt+Shift+Left"),
-    (2429, "Select column right", "Alt+Shift+Right"),
-    (2331, "Start of the text on the line", "Home"),
-    (2332, "Select to the start of the text", "Shift+Home"),
-    (2314, "End of the line", "End"),
-    (2315, "Select to the end of the line", "Shift+End"),
+    (2396, "删除到行尾", "Ctrl+Shift+Del"),
+    (2337, "剪切行", "Ctrl+L"),
+    (2455, "复制行", ""),
+    (2339, "与上一行交换", "Ctrl+T"),
+    (2427, "向上选中一列", "Alt+Shift+Up"),
+    (2426, "向下选中一列", "Alt+Shift+Down"),
+    (2428, "向左选中一列", "Alt+Shift+Left"),
+    (2429, "向右选中一列", "Alt+Shift+Right"),
+    (2331, "行内文本开头", "Home"),
+    (2332, "选中到行内文本开头", "Shift+Home"),
+    (2314, "行尾", "End"),
+    (2315, "选中到行尾", "Shift+End"),
 ];
 
 /// Something that can have a shortcut.
@@ -177,9 +177,9 @@ pub fn parse(s: &str) -> Option<Keys> {
 pub fn refuse(keys: Keys) -> &'static str {
     let alone = matches!(keys[3], 0x13 | 0x1b | 0x2d | 0x70..=0x87 | 0x91);
     if text(keys).is_empty() {
-        "This key can't be used"
+        "此按键不可用作快捷键"
     } else if keys[0] == 0 && keys[1] == 0 && !alone {
-        "You need this key for typing. Add Ctrl or Alt."
+        "输入需要这个按键，请加上 Ctrl 或 Alt。"
     } else {
         ""
     }
@@ -276,8 +276,8 @@ pub unsafe fn collect(bar: HMENU) {
             keys: None,
         })
     };
-    add(396, EDIT, "Bold in formatted Markdown", "Ctrl+B");
-    add(397, EDIT, "Italic in formatted Markdown", "Ctrl+I");
+    add(396, EDIT, "Markdown 预览中加粗", "Ctrl+B");
+    add(397, EDIT, "Markdown 预览中斜体", "Ctrl+I");
     for (id, name, keys) in MORE {
         add(id, CARET, name, keys)
     }

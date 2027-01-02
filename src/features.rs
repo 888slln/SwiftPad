@@ -145,11 +145,11 @@ impl App {
         if steps.is_empty() {
             let how = match keys::now(51, "Ctrl+Shift+R") {
                 k if k.is_empty() => {
-                    "Start recording in the Macro menu and make some edits.".into()
+                    "在「宏」菜单中开始录制，然后进行一些编辑。".into()
                 }
-                k => format!("Press {k}, make some edits, then press it again to stop."),
+                k => format!("按 {k} 开始录制，进行一些编辑，再按一次即可停止。"),
             };
-            sheet::tell(self.h, Tone::Info, "There's no macro yet", &how);
+            sheet::tell(self.h, Tone::Info, "尚未录制宏", &how);
             return;
         }
         d.get(2078);
@@ -183,7 +183,7 @@ impl App {
         let file = prefs::folder().join("session.txt");
         if restore {
             let Ok(data) = fs::read_to_string(&file) else {
-                prefs::note("No saved session yet");
+                prefs::note("尚未保存会话");
                 return;
             };
             let mut active = None;
@@ -239,12 +239,12 @@ impl App {
             }
             let _ = fs::create_dir_all(prefs::folder());
             match save(&file, data.as_bytes(), Encoding::Utf8) {
-                Ok(()) => prefs::note("Session saved. Unsaved text is not included"),
+                Ok(()) => prefs::note("会话已保存（不包含未保存的文本）"),
                 Err(e) => {
                     sheet::tell(
                         self.h,
                         Tone::Fail,
-                        "Couldn't save the session",
+                        "无法保存会话",
                         &e.to_string(),
                     );
                 }

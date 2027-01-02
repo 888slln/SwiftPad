@@ -176,7 +176,7 @@ impl App {
         );
         match keys::now(371, "F11") {
             k if k.is_empty() => {}
-            k => note(format!("Press {k} to leave full screen")),
+            k => note(format!("按 {k} 退出全屏")),
         }
     }
     pub unsafe fn on_top(&mut self) {
@@ -235,8 +235,8 @@ impl App {
         }
         DeleteDC(job.dc);
         note(match pages {
-            Some(n) => format!("Sent {} to the printer", plural(n, "page")),
-            None => "Printing failed".into(),
+            Some(n) => format!("已将 {} 发送到打印机", plural(n, "page")),
+            None => "打印失败".into(),
         });
     }
     pub unsafe fn shell(&self, id: usize) {
@@ -263,7 +263,7 @@ impl App {
                     SW_SHOWNORMAL,
                 );
                 if code as usize <= 32 {
-                    note("Windows has no app for this file type");
+                    note("Windows 没有可打开此类型文件的应用");
                 }
                 return;
             }
@@ -336,7 +336,7 @@ pub unsafe fn print_to(
 }
 #[cfg(test)]
 #[test]
-#[ignore = "needs the Microsoft Print to PDF printer"]
+#[ignore = "需要 Microsoft Print to PDF 打印机"]
 fn prints_to_pdf() {
     unsafe {
         let (_turn, d) = Doc::blank();
@@ -353,7 +353,7 @@ fn prints_to_pdf() {
         let out = std::env::temp_dir().join(format!("swiftpad-{}.pdf", std::process::id()));
         let pages = print_to(&d, dc, (0, text.len()), Some(&out)).unwrap();
         DeleteDC(dc);
-        assert!((2..=6).contains(&pages), "{pages} pages");
+        assert!((2..=6).contains(&pages), "{pages} 页");
         for _ in 0..50 {
             if std::fs::read(&out).is_ok_and(|v| v.starts_with(b"%PDF")) {
                 break;

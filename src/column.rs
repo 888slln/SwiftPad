@@ -71,7 +71,7 @@ impl App {
     pub unsafe fn column(&mut self, count: bool) {
         let d = self.d();
         if d.page.is_some() || d.get(2140) != 0 {
-            note("This document is read-only");
+            note("此文档为只读");
             return;
         }
         let tab = d.get(2121).max(1);
@@ -127,21 +127,21 @@ impl App {
         let items = if count {
             let field = |i: usize| self.prompt.typed(i).trim().parse::<i64>().ok();
             let (Some(start), Some(step)) = (field(2), field(3)) else {
-                note("Start and step must be whole numbers");
+                note("起始值和步长必须是整数");
                 return;
             };
             let zeros = self.prompt.has(prompt::ZEROS);
             match numbers(start, step, spans.len(), zeros) {
                 Some(v) => v,
                 None => {
-                    note("These numbers are too large");
+                    note("这些数字太大");
                     return;
                 }
             }
         } else {
             let text = self.prompt.typed(0);
             if text.is_empty() {
-                note("Type the text to insert first");
+                note("请先输入要插入的文本");
                 return;
             }
             vec![text; spans.len()]
@@ -151,7 +151,7 @@ impl App {
         let end = d.s(2136, last, 0) as usize;
         let bytes = d.slice(start, end);
         let Ok(text) = std::str::from_utf8(&bytes) else {
-            note("This only works with valid UTF-8 text");
+            note("此操作仅适用于有效的 UTF-8 文本");
             return;
         };
         let mut out = String::with_capacity(text.len() + spans.len() * 4);
@@ -173,7 +173,7 @@ impl App {
         let width = items[0].trim_end_matches(PAD).chars().count();
         let caret = d.s(2456, first, (spans[0].0 + width) as _);
         d.s(2025, caret as _, 0);
-        note(format!("Changed {}", plural(spans.len(), "line")));
+        note(format!("已更改 {}", plural(spans.len(), "行")));
         self.command(67, 0);
     }
 }

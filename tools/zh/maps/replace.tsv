@@ -1,0 +1,31 @@
+This pattern takes too long here	此模式在此处执行时间过长
+Too large	文件过大
+Another program is changing this file	其他程序正在修改此文件
+SwiftPad couldn't make safety copies: {e}	SwiftPad 无法创建安全副本：{e}
+\u{201c}{find}\u{201d} will be deleted.	“{find}”将被删除。
+\u{201c}{find}\u{201d} becomes \u{201c}{with}\u{201d}.	“{find}”将变为“{with}”。
+\n…and {} more	\n…以及另外 {} 项
+Both texts are the same	两段文本相同
+No matches found	未找到匹配项
+Save the open files first	请先保存已打开的文件
+Replace {} in {}?	在 {1} 中替换 {0}？
+{change}{}\n\n{}\nSubfolders are included. You can undo this from the Search menu until you close SwiftPad.	{change}{}\n\n{}\n包含子文件夹。关闭 SwiftPad 之前，可在「搜索」菜单中撤销此操作。
+ Capital letters must match.	 必须区分大小写。
+\n\nSkipped because of unsaved changes:\n{}	\n\n因有未保存的更改而跳过：\n{}
+\n\nAlso skipped: {} over 128 MiB or not readable.	\n\n另外跳过：{} 个超过 128 MiB 或无法读取的文件。
+Replace all	全部替换
+Cancel	取消
+Nothing was changed	未做任何更改
+Replacing…	正在替换…
+Replaced {} in {}	已替换 {0}（{1}）
+{} couldn't be changed	{} 无法更改
+The original text is still there.\n\n{}	原文本仍然保留。\n\n{}
+Put back the original text of {}?	还原 {} 的原文本？
+Files that changed again since the replacement are left alone.	替换后又被修改的文件将保持不变。
+Put back	还原
+Restored {}	已还原 {}
+{} couldn't be put back	{} 无法还原
+They changed again or couldn't be written.\n\n{}	它们又被修改了，或无法写入。\n\n{}
+match	个匹配	260,317
+file	个文件	261,318,331,342,354,366
+item	项	283

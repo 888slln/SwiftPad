@@ -1,0 +1,12 @@
+The backup stopped unexpectedly.	备份意外中止。
+Couldn't store unsaved text: {e}	无法保存未保存的文本：{e}
+Opened {} from Notepad++	已从 Notepad++ 打开 {}
+{} {verb} no longer there	{} {verb}不存在
+Notepad++ has no tabs to open	Notepad++ 中没有可打开的标签页
+The tabs of Notepad++ are already open	Notepad++ 的标签页已经全部打开
+No new tabs from Notepad++	Notepad++ 中没有新的标签页
+. {} couldn't be opened	。{}无法打开
+tab	个标签页	1108,1190
+file	个文件	1112,1193
+is	已	1111
+are	已	1111

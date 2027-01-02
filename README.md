@@ -2,6 +2,8 @@
 
 <h1 align="center">SwiftPad</h1>
 
+<p align="center"><a href="README.zh-CN.md">简体中文说明（汉化版）</a></p>
+
 <h3 align="center">A fast Notepad++ alternative for Windows, made in Rust</h3>
 
 <p align="center">

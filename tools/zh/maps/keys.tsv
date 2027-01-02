@@ -1,0 +1,40 @@
+Word left	向左移动一个词
+Select word left	向左选中一个词
+Word right	向右移动一个词
+Select word right	向右选中一个词
+Part of a word left	向左移动词内一部分
+Select part of a word left	向左选中词内一部分
+Part of a word right	向右移动词内一部分
+Select part of a word right	向右选中词内一部分
+Paragraph up	向上移动一段
+Select paragraph up	向上选中一段
+Paragraph down	向下移动一段
+Select paragraph down	向下选中一段
+Start of the file	文件开头
+Select to the start of the file	选中到文件开头
+End of the file	文件末尾
+Select to the end of the file	选中到文件末尾
+Scroll up	向上滚动
+Scroll down	向下滚动
+Scroll the caret to the middle	将光标滚动到中间
+Delete word left	删除左侧一个词
+Delete word right	删除右侧一个词
+Delete to the start of the line	删除到行首
+Delete to the end of the line	删除到行尾
+Cut line	剪切行
+Copy line	复制行
+Swap with the line above	与上一行交换
+Select column up	向上选中一列
+Select column down	向下选中一列
+Select column left	向左选中一列
+Select column right	向右选中一列
+Start of the text on the line	行内文本开头
+Select to the start of the text	选中到行内文本开头
+End of the line	行尾
+Select to the end of the line	选中到行尾
+Bold in formatted Markdown	Markdown 预览中加粗
+Italic in formatted Markdown	Markdown 预览中斜体
+This key can't be used	此按键不可用作快捷键
+You need this key for typing. Add Ctrl or Alt.	输入需要这个按键，请加上 Ctrl 或 Alt。
+Edit	编辑
+Caret	光标

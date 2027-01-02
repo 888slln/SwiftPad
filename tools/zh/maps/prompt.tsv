@@ -1,0 +1,88 @@
+Find	查找
+Replace	替换
+In files	在文件中
+Find all	全部查找
+Insert text	插入文本
+Open	打开
+Go	转到
+Next	下一个
+Insert numbers	插入数字
+Replace all	全部替换
+All tabs	所有标签页
+Select all	全选
+Mark all	全部标记
+Match case	区分大小写
+Whole words	全词匹配
+Regular expression	正则表达式
+Use \\n and \\t	使用 \\n 和 \\t
+Only in selection	仅在选区内
+Wrap around	循环查找
+Keep capitals	保留大小写
+Dot matches line ends	点号匹配换行
+Leading zeros	前导零
+Enter	回车
+Previous match  (Shift+Enter)	上一个匹配  (Shift+Enter)
+Replace this one and go to the next  (Enter in the second field)	替换当前匹配并转到下一个（在第二个输入框中按回车）
+Replace in all open tabs. You see how many first	替换所有已打开标签页中的匹配项，先显示数量
+Select all matches, to type in all places at once  (Alt+Enter)	选中所有匹配项，可同时在所有位置输入  (Alt+Enter)
+Mark all matches until you clear the marks	标记所有匹配项，直到清除标记
+\\n finds a line break and \\t a tab  (Alt+X)	\\n 查找换行符，\\t 查找制表符  (Alt+X)
+one, One and ONE become two, Two and TWO  (Alt+K)	one、One 和 ONE 会变成 two、Two 和 TWO  (Alt+K)
+For regular expressions	用于正则表达式
+Give all numbers the same length	让所有数字长度相同
+More	更多
+Swap both texts	交换两段文本
+Earlier searches  (Up)	之前的搜索  (Up)
+Earlier replacements  (Up)	之前的替换  (Up)
+Close  (Esc)	关闭  (Esc)
+Line	行
+Go to line	转到行
+Page	页
+Jump to page	转到页
+Name	名称
+Filter files	筛选文件
+Text	文本
+Numbers	数字
+Insert in a column	插入到列
+Select lines first, or it goes from the caret down	请先选中多行，否则将从光标处向下插入
+In {}	在 {} 中
+Select some text first, then search in it	请先选中一些文本，再在其中搜索
+Type the text to find first	请先输入要查找的文本
+Went on from the top	已从顶部继续查找
+Went on from the end	已从末尾继续查找
+No match for \u{201c}{}\u{201d}	找不到“{}”
+ in the selected text	（选中的文本中）
+. Tick \u{201c}Use \\n and \\t\u{201d} to find line breaks and tabs	。勾选“使用 \\n 和 \\t”即可查找换行符和制表符
+\u{201c}{}\u{201d} becomes \u{201c}{}\u{201d}	“{}”将变为“{}”
+This text can't be changed here	无法在此处修改文本
+ on this page	（本页）
+No match in any open tab	所有已打开的标签页中均无匹配
+Replace {} in {}?	替换 {}（涉及 {}）？
+{}\n\n{}\n\nYou can undo this in each tab.	{}\n\n{}\n\n你可以在每个标签页中撤销此操作。
+Nothing was changed	未做任何更改
+{} in {}	已替换 {}，涉及 {}
+Selected the first 10,000 matches	已选中前 10,000 个匹配项
+Selected {}	已选中 {}
+Bookmarked {}. The Search menu can copy or remove them	已为 {} 添加书签。可在「搜索」菜单中复制或移除。
+Select all matches\tAlt+Enter	选中所有匹配项\tAlt+Enter
+Mark all matches	标记所有匹配项
+Clear marks	清除标记
+Bookmark lines with a match	为匹配的行添加书签
+Nothing here yet. Texts you search for show up here	暂无内容。搜索过的文本会显示在这里
+Clear both lists	清空两个列表
+Not valid	无效
+No results	无结果
+{} of {total}	{} / {total}
+{total} found	找到 {total} 个
+This pattern takes too long here. Try a simpler one	此模式执行时间过长，请尝试更简单的模式
+replacement	个替换	1150,1151,1203
+match	个匹配	1185,1248,1359
+tab	个标签页	1186,1204
+line	行	1265
+Rename	重命名
+Rename tab	重命名标签页
+Only tabs without a file can be renamed	只有尚未保存为文件的标签页可以重命名
+Type a name first	请先输入名称
+Another tab has this name	已有其他标签页使用此名称
+step	步长
+Cancel	取消

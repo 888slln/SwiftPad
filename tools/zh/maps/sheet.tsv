@@ -1,0 +1,46 @@
+OK	确定
+Close	关闭
+A fast, compact text and code editor for Windows.\n\nText editing by Scintilla and Lexilla. MIT License.	一款快速、轻量的 Windows 文本与代码编辑器。\n\n文本编辑由 Scintilla 和 Lexilla 提供。MIT 许可证。
+About SwiftPad	关于 SwiftPad
+Website	项目主页
+Version 	版本 
+, offline	（离线版）
+Editor font	编辑器字体
+Use font	使用此字体
+Cancel	取消
+Size	字号
+Code fonts only	仅显示编程字体
+No printer found	未找到打印机
+Add one in Windows Settings under Bluetooth & devices > Printers & scanners.	请在 Windows 设置 > 蓝牙和其他设备 > 打印机和扫描仪 中添加打印机。
+Print	打印
+Whole file	整个文件
+Selection	选区
+Copies	份数
+Printer settings	打印机设置
+Couldn't open the printer	无法打开打印机
+{name} isn't available right now.	{name} 当前不可用。
+Couldn't open the folder picker	无法弹出文件夹选择窗口
+Open a folder in SwiftPad	在 SwiftPad 中打开文件夹
+Open folder	打开文件夹
+needs the Microsoft Print to PDF printer	需要 Microsoft Print to PDF 打印机
+Shortcut mapper	快捷键映射
+Done	完成
+Search for a command or a shortcut	搜索命令或快捷键
+Change…	更改…
+Clear	清除
+Reset	重置
+Reset all	全部重置
+Nothing found	未找到匹配项
+Changed. Usually {}.	已更改。原为 {}。
+Changed. Usually without a shortcut.	已更改。原本没有快捷键。
+Reset all shortcuts?	重置所有快捷键？
+Every shortcut goes back to what it was when you installed SwiftPad.	所有快捷键都将恢复为安装 SwiftPad 时的默认设置。
+{} loses this shortcut.	{} 将失去此快捷键。
+{keys} is in use	{keys} 已被占用
+Reset anyway	仍然重置
+Shortcut for {}	「{}」的快捷键
+Press the keys you want. Esc counts as well, so use the Cancel button to leave.	请按下想要设置的按键。Esc 也会被记录，因此要退出请点击「取消」按钮。
+{all} {has} this shortcut now, and {loses} it when you save.	{} 目前使用此快捷键，保存后将由你使用。
+This opens a menu now, and no longer does when you save.	此快捷键目前用于打开菜单，保存后将不再如此。
+Nothing else uses this shortcut.	没有其他命令使用此快捷键。
+Save	保存

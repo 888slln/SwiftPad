@@ -139,7 +139,7 @@ struct Parser<'a> {
     across: bool,
 }
 type Parsed<T> = Result<T, String>;
-const NOTHING: &str = "There's nothing to repeat before *, +, ? or {.";
+const NOTHING: &str = "*、+、? 或 { 前面没有可重复的内容。";
 impl<'a> Parser<'a> {
     fn take(&mut self, c: char) -> bool {
         self.rest.next_if_eq(&c).is_some()
@@ -147,7 +147,7 @@ impl<'a> Parser<'a> {
     fn either(&mut self) -> Parsed<Node> {
         self.depth += 1;
         if self.depth > DEEP {
-            return Err("There are too many groups inside each other.".into());
+            return Err("嵌套的分组过多。".into());
         }
         let mut ways = vec![self.all()?];
         while self.take('|') {
@@ -180,7 +180,7 @@ impl<'a> Parser<'a> {
                     return Err(NOTHING.into());
                 }
                 if max.is_some_and(|m| m < min) {
-                    return Err("In { } the smaller number comes first.".into());
+                    return Err("在 { } 中应先写较小的数字。".into());
                 }
                 let greedy = !self.take('?');
                 part = Node::Repeat(Box::new(part), min, max, greedy);
@@ -249,7 +249,7 @@ impl<'a> Parser<'a> {
                 Some(':') if !behind => None,
                 Some('=') => Some((behind, true)),
                 Some('!') => Some((behind, false)),
-                _ => return Err("After (? comes one of :, =, !, <= or <!.".into()),
+                _ => return Err("(? 后面必须是 :、=、!、<= 或 <! 之一。".into()),
             };
         } else {
             self.groups += 1;
@@ -258,7 +258,7 @@ impl<'a> Parser<'a> {
         }
         let inside = Box::new(self.either()?);
         if !self.take(')') {
-            return Err("A ( has no closing ).".into());
+            return Err("( 缺少对应的 )。".into());
         }
         if number.is_some() {
             self.open.pop();
@@ -273,9 +273,9 @@ impl<'a> Parser<'a> {
         let mut n = 0;
         for _ in 0..digits {
             let d = self.rest.next().and_then(|c| c.to_digit(16));
-            n = n * 16 + d.ok_or("\\x needs 2 and \\u needs 4 hexadecimal digits.")?;
+            n = n * 16 + d.ok_or("\\x 需要 2 位、\\u 需要 4 位十六进制数字。")?;
         }
-        char::from_u32(n).ok_or("That \\u number isn't a character.".into())
+        char::from_u32(n).ok_or("该 \\u 编号不是有效字符。".into())
     }
     /// A character after a backslash that means one other character.
     fn plain(&mut self, c: char) -> Parsed<char> {
@@ -289,7 +289,7 @@ impl<'a> Parser<'a> {
             'x' => self.code(2)?,
             'u' => self.code(4)?,
             c if c.is_ascii_alphanumeric() => {
-                return Err(format!("\\{c} has no meaning here."));
+                return Err(format!("\\{c} 在此处没有含义。"));
             }
             c => c,
         })
@@ -307,7 +307,7 @@ impl<'a> Parser<'a> {
         let c = self
             .rest
             .next()
-            .ok_or("The \\ at the end needs a character after it.")?;
+            .ok_or("末尾的 \\ 后面还需要一个字符。")?;
         if let Some(kind) = Self::kind(c) {
             let set = Set {
                 kinds: vec![kind],
@@ -332,7 +332,7 @@ impl<'a> Parser<'a> {
             '1'..='9' => {
                 let n = c as usize - '0' as usize;
                 if n > self.groups || self.open.contains(&n) {
-                    return Err(format!("There's no group {n} before \\{n}."));
+                    return Err(format!("\\{n} 前面没有第 {n} 个分组。"));
                 }
                 self.back = true;
                 Node::Back(n)
@@ -344,7 +344,7 @@ impl<'a> Parser<'a> {
         })
     }
     fn set(&mut self) -> Parsed<Set> {
-        const OPEN: &str = "A [ has no closing ].";
+        const OPEN: &str = "[ 缺少对应的 ]。";
         let mut set = Set {
             not: self.take('^'),
             ..Default::default()
@@ -373,9 +373,9 @@ impl<'a> Parser<'a> {
             match self.member(c, &mut set)? {
                 Some(to) if from <= to => set.ranges.push((from, to)),
                 Some(_) => {
-                    return Err("A range such as a-z starts with the lower character.".into())
+                    return Err("像 a-z 这样的范围应以较小的字符开头。".into())
                 }
-                None => return Err("A range such as a-z needs one character on each side.".into()),
+                None => return Err("像 a-z 这样的范围两端各需要一个字符。".into()),
             }
         }
     }
@@ -403,7 +403,7 @@ impl<'a> Parser<'a> {
                         set.kinds.push((Kind::Space, false));
                         &[]
                     }
-                    _ => return Err(format!("[:{name}:] isn't a known class.")),
+                    _ => return Err(format!("[:{name}:] 不是已知的字符类。")),
                 };
                 set.ranges.extend(ranges);
                 self.rest
@@ -416,7 +416,7 @@ impl<'a> Parser<'a> {
         if c != '\\' {
             return Ok(Some(c));
         }
-        let c = self.rest.next().ok_or("A [ has no closing ].")?;
+        let c = self.rest.next().ok_or("[ 缺少对应的 ]。")?;
         if let Some(kind) = Self::kind(c) {
             set.kinds.push(kind);
             return Ok(None);
@@ -638,7 +638,7 @@ impl Pattern {
         };
         let node = p.either()?;
         if p.rest.next().is_some() {
-            return Err("A ) has no ( before it.".into());
+            return Err(") 前面没有对应的 (。".into());
         }
         Ok((node, p))
     }
@@ -660,7 +660,7 @@ impl Pattern {
     fn emit(&mut self, node: &Node) -> Parsed<()> {
         self.size += 1;
         if self.size > MOST {
-            return Err("This pattern is too long.".into());
+            return Err("此正则表达式过长。".into());
         }
         match node {
             Node::Char(c) => {
@@ -1106,7 +1106,7 @@ impl Template {
             if let Some((number, n)) = group {
                 match number.parse() {
                     Ok(g) if g <= groups => new.parts.push(Part::Group(g)),
-                    _ => return Err(format!("The pattern has no group {number}.")),
+                    _ => return Err(format!("该正则表达式中没有第 {number} 个分组。")),
                 }
                 rest = &rest[n..];
                 continue;

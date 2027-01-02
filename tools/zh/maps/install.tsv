@@ -1,0 +1,30 @@
+It looks for a new version on GitHub once a day.	它每天在 GitHub 上检查一次新版本。
+This is the offline version. It never looks for updates.	这是离线版本，从不检查更新。
+Text and code editor	文本与代码编辑器
+This copy wasn't installed	此副本不是通过安装程序安装的
+It came from the ZIP file. To remove it, close SwiftPad and delete its folder.	它来自 ZIP 压缩包。要移除它，请关闭 SwiftPad 并删除其文件夹。
+This removes the program, its Start menu entry and its place in Open with. Your files, settings and remembered tabs stay.	这将移除程序、开始菜单项以及「打开方式」中的关联。你的文件、设置和记住的标签页都会保留。
+Remove SwiftPad?	移除 SwiftPad？
+Remove	移除
+Keep	保留
+Try again	重试
+Cancel	取消
+SwiftPad is still open	SwiftPad 仍在运行
+Close its windows, then try again. Your tabs are remembered.	请关闭其窗口后重试。你的标签页已被记住。
+Settings and remembered tabs are still in {}. Delete that folder if you don't need them.	设置和记住的标签页仍保存在 {} 中。如果不需要，请删除该文件夹。
+SwiftPad was removed	SwiftPad 已移除
+Couldn't remove SwiftPad	无法移除 SwiftPad
+Couldn't install SwiftPad	无法安装 SwiftPad
+Update to SwiftPad {VERSION}{}?	更新到 SwiftPad {VERSION}{}？
+Update	更新
+Install SwiftPad {VERSION}{}?	安装 SwiftPad {VERSION}{}？
+Install	安装
+Your settings and open tabs stay as they are.	你的设置和已打开的标签页保持不变。
+It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files.	它将安装到你的用户文件夹中，无需管理员权限。你可以在开始菜单和文本文件的「打开方式」中找到它。
+SwiftPad is up to date	SwiftPad 已是最新版本
+SwiftPad is installed	SwiftPad 已安装
+An older version is still open. Close it and open SwiftPad again to use the new one. Your tabs are remembered.	较旧的版本仍在运行。请关闭它并重新打开 SwiftPad 以使用新版本。你的标签页已被记住。
+To open text files with a double-click, make SwiftPad the default app for them in Windows Settings.	要双击打开文本文件，请在 Windows 设置中将 SwiftPad 设为它们的默认应用。
+Open SwiftPad	打开 SwiftPad
+Default apps	默认应用
+Close	关闭

@@ -19,11 +19,11 @@ const RUN: &str = "Microsoft\\Windows\\CurrentVersion\\App Paths\\SwiftPad.exe";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What the setup program calls itself, and what its SwiftPad does online.
 #[cfg(all(feature = "setup", not(feature = "offline")))]
-const KIND: (&str, &str) = ("", "It looks for a new version on GitHub once a day.");
+const KIND: (&str, &str) = ("", "它每天在 GitHub 上检查一次新版本。");
 #[cfg(all(feature = "setup", feature = "offline"))]
 const KIND: (&str, &str) = (
     " offline",
-    "This is the offline version. It never looks for updates.",
+    "这是离线版本，从不检查更新。",
 );
 
 /// Where everything goes. Tests use their own folders and registry key.
@@ -195,7 +195,7 @@ unsafe fn shortcut(exe: &Path, to: &Path) -> io::Result<()> {
     ))?;
     let call = |i: usize| (**link)[i];
     let folder = exe.parent().unwrap_or(exe);
-    transmute::<_, Text>(call(7))(link, w("Text and code editor").as_ptr());
+    transmute::<_, Text>(call(7))(link, w("文本与代码编辑器").as_ptr());
     transmute::<_, Text>(call(9))(link, wide(folder).as_ptr());
     let mut result = check(transmute::<_, Text>(call(20))(link, wide(exe).as_ptr()));
     let mut file: Object = null_mut();
@@ -256,28 +256,28 @@ pub unsafe fn uninstall(quiet: bool) -> i32 {
     let Some(place) = Place::new().filter(|p| p.owns(&exe)) else {
         say(
             Tone::Info,
-            "This copy wasn't installed",
-            "It came from the ZIP file. To remove it, close SwiftPad and delete its folder.",
+            "此副本不是通过安装程序安装的",
+            "它来自 ZIP 压缩包。要移除它，请关闭 SwiftPad 并删除其文件夹。",
         );
         return 1;
     };
-    let body = "This removes the program, its Start menu entry and its place in Open with. Your files, settings and remembered tabs stay.";
+    let body = "这将移除程序、开始菜单项以及「打开方式」中的关联。你的文件、设置和记住的标签页都会保留。";
     if !quiet
         && !sheet::confirm(
             null_mut(),
             Tone::Ask,
-            "Remove SwiftPad?",
+            "移除 SwiftPad？",
             body,
-            "Remove",
-            "Keep",
+            "移除",
+            "保留",
         )
     {
         return 2;
     }
     while window_of(&exe) {
-        let buttons = [(IDRETRY, "Try again"), (IDCANCEL, "Cancel")];
-        let title = "SwiftPad is still open";
-        let body = "Close its windows, then try again. Your tabs are remembered.";
+        let buttons = [(IDRETRY, "重试"), (IDCANCEL, "取消")];
+        let title = "SwiftPad 仍在运行";
+        let body = "请关闭其窗口后重试。你的标签页已被记住。";
         if quiet || sheet::choose(null_mut(), Tone::Ask, title, body, &buttons, IDRETRY) != IDRETRY
         {
             return 2;
@@ -289,14 +289,14 @@ pub unsafe fn uninstall(quiet: bool) -> i32 {
         Ok(()) => {
             let kept = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
             let body = format!(
-                "Settings and remembered tabs are still in {}. Delete that folder if you don't need them.",
+                "设置和记住的标签页仍保存在 {} 中。如果不需要，请删除该文件夹。",
                 kept.unwrap_or_default().join("SwiftPad").display()
             );
-            say(Tone::Info, "SwiftPad was removed", &body);
+            say(Tone::Info, "SwiftPad 已移除", &body);
             0
         }
         Err(e) => {
-            say(Tone::Fail, "Couldn't remove SwiftPad", &e.to_string());
+            say(Tone::Fail, "无法移除 SwiftPad", &e.to_string());
             1
         }
     }
@@ -314,7 +314,7 @@ pub unsafe fn setup() -> i32 {
             sheet::tell(
                 null_mut(),
                 Tone::Fail,
-                "Couldn't install SwiftPad",
+                "无法安装 SwiftPad",
                 &e.to_string(),
             )
         }
@@ -326,17 +326,17 @@ pub unsafe fn setup() -> i32 {
     let update = place.exe().exists();
     if !quiet {
         let (title, yes) = if update {
-            (format!("Update to SwiftPad {VERSION}{}?", KIND.0), "Update")
+            (format!("更新到 SwiftPad {VERSION}{}？", KIND.0), "更新")
         } else {
-            (format!("Install SwiftPad {VERSION}{}?", KIND.0), "Install")
+            (format!("安装 SwiftPad {VERSION}{}？", KIND.0), "安装")
         };
         let body = if update {
-            "Your settings and open tabs stay as they are."
+            "你的设置和已打开的标签页保持不变。"
         } else {
-            "It goes in your own user folder, so you don't need to be an administrator. You'll find it in the Start menu and in Open with for text files."
+            "它将安装到你的用户文件夹中，无需管理员权限。你可以在开始菜单和文本文件的「打开方式」中找到它。"
         };
         let body = &format!("{body} {}", KIND.1);
-        let buttons = [(IDYES, yes), (IDCANCEL, "Cancel")];
+        let buttons = [(IDYES, yes), (IDCANCEL, "取消")];
         if sheet::choose(null_mut(), Tone::Ask, &title, body, &buttons, IDYES) != IDYES {
             return 2;
         }
@@ -354,19 +354,19 @@ pub unsafe fn setup() -> i32 {
         return 0;
     }
     let title = if update {
-        "SwiftPad is up to date"
+        "SwiftPad 已是最新版本"
     } else {
-        "SwiftPad is installed"
+        "SwiftPad 已安装"
     };
     let body = if busy {
-        "An older version is still open. Close it and open SwiftPad again to use the new one. Your tabs are remembered."
+        "较旧的版本仍在运行。请关闭它并重新打开 SwiftPad 以使用新版本。你的标签页已被记住。"
     } else {
-        "To open text files with a double-click, make SwiftPad the default app for them in Windows Settings."
+        "要双击打开文本文件，请在 Windows 设置中将 SwiftPad 设为它们的默认应用。"
     };
     let buttons = [
-        (IDYES, "Open SwiftPad"),
-        (IDNO, "Default apps"),
-        (IDCANCEL, "Close"),
+        (IDYES, "打开 SwiftPad"),
+        (IDNO, "默认应用"),
+        (IDCANCEL, "关闭"),
     ];
     match sheet::choose(null_mut(), Tone::Info, title, body, &buttons, IDYES) {
         IDYES => open(&wide(&place.exe())),

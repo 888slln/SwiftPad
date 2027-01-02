@@ -597,7 +597,7 @@ unsafe fn menu(h: HWND) {
         return;
     };
     let m = CreatePopupMenu();
-    for (i, name) in ["Left", "Right", "Top", "Bottom", "Own window"]
+    for (i, name) in ["左侧", "右侧", "顶部", "底部", "独立窗口"]
         .iter()
         .enumerate()
     {
@@ -605,7 +605,7 @@ unsafe fn menu(h: HWND) {
         AppendMenuW(m, MF_STRING | flag, i + 1, w(name).as_ptr());
     }
     AppendMenuW(m, MF_SEPARATOR, 0, null());
-    AppendMenuW(m, MF_STRING, 10, w("Close").as_ptr());
+    AppendMenuW(m, MF_STRING, 10, w("关闭").as_ptr());
     let mut at = zeroed();
     GetCursorPos(&mut at);
     let pick = menus::track(main_of(), m, 0, at.x, at.y);

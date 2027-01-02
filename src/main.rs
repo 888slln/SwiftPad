@@ -930,7 +930,11 @@ impl Doc {
         let turn = TURN.lock();
         let dll = std::env::current_dir()
             .unwrap()
-            .join("vendor/Scintilla.dll");
+            .join(if cfg!(target_arch = "aarch64") {
+                "vendor/arm64/Scintilla.dll"
+            } else {
+                "vendor/Scintilla.dll"
+            });
         assert!(!LoadLibraryW(wide(&dll).as_ptr()).is_null());
         let h = CreateWindowExW(
             0,

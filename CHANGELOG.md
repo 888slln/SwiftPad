@@ -2,6 +2,7 @@
 
 ## 0.14.0
 
+- A new tab recognizes the language of the code you put in it and colors it. Click the language in the status bar to choose another.
 - There is a version for Windows on Arm, as a setup program and a ZIP. It runs plugins made for Arm64. For other plugins, use the x64 version.
 
 ## 0.13.0

@@ -1394,6 +1394,10 @@ mod tests {
     }
     /// Random patterns find the same as the editor's own search.
     #[test]
+    #[cfg_attr(
+        target_arch = "aarch64",
+        ignore = "the editor for Arm is built with another C++ library, whose own search doesn't know é as a letter"
+    )]
     fn agrees_with_the_editor() {
         use crate::*;
         let parts = [

@@ -12,6 +12,7 @@ mod dock;
 mod edit;
 mod features;
 mod find;
+mod guess;
 mod hook;
 mod install;
 mod io;
@@ -895,6 +896,8 @@ struct Doc {
     /// The language was picked from the menu, so keep it.
     picked: bool,
     tail: bool,
+    /// How long the text was and how it started when its language was last guessed.
+    guessed: (usize, Vec<u8>),
     /// Whether the loaded text is indented with spaces, when that is clear.
     spaced: Option<bool>,
     /// What to call a tab without a file.
@@ -915,6 +918,7 @@ impl Doc {
             lang,
             picked: false,
             tail: false,
+            guessed: Default::default(),
             spaced: None,
             title: None,
         }
@@ -1171,13 +1175,37 @@ impl Doc {
         let plain = self.page.is_some() || self.get(2006) > 8 * 1024 * 1024;
         let want = if plain {
             lang::plain()
-        } else if self.picked {
+        } else if self.picked || self.nameless() {
             self.lang
         } else {
             lang::detect(self.path.as_deref())
         };
         if !eq(self.lang, want) {
             self.set_lang(want)
+        }
+    }
+    /// Whether only the text can tell its language.
+    fn nameless(&self) -> bool {
+        let path = self.path.as_deref();
+        path.is_none_or(|p| p.extension().is_none() && eq(lang::detect(path), lang::plain()))
+    }
+    /// Guess the language of text without a name. This looks again when there is a lot
+    /// more or less of it, or when it starts in another way.
+    unsafe fn recognize(&mut self) {
+        let n = self.get(2006);
+        if self.picked || self.page.is_some() || n > 8 * 1024 * 1024 || !self.nameless() {
+            return;
+        }
+        let (was, start) = &self.guessed;
+        let now = self.slice(0, n.min(64));
+        if now == *start && n.abs_diff(*was) <= 8 + was / 10 {
+            return;
+        }
+        self.guessed = (n, now);
+        let lang = guess::language(&self.slice(0, n.min(guess::MOST))).unwrap_or(lang::plain());
+        if !eq(self.lang, lang) {
+            self.set_lang(lang);
+            self.theme();
         }
     }
     unsafe fn set_lang(&mut self, lang: &'static lang::Lang) {
@@ -1555,6 +1583,8 @@ impl App {
         (on.chain(plugin::ticks()).collect(), off)
     }
     unsafe fn refresh(&mut self) {
+        let i = self.i;
+        self.docs[i].recognize();
         let d = self.d();
         // The editor says so when it waited for the clipboard in vain.
         if d.get(2383) == BUSY {

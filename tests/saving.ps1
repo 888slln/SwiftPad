@@ -68,4 +68,8 @@ try{
   $ok=switch($kind){'hidden'{"$($i.Attributes)" -match 'Hidden'}'created'{$i.CreationTime.Year -eq 2020}'stream'{[bool](Get-Item $f -Stream note -EA 0)}'access'{(Get-Acl $f).AreAccessRulesProtected}}
   Assert-Editor ($ok -and [IO.File]::ReadAllText($f) -eq 'ahello' -and !(Get-ChildItem $folder -Filter '.swiftpad*' -Force)) "saving keeps this: $kind"
  }
-}finally{Stop-Editor;Remove-Item $folder -Recurse -Force}
+}finally{
+ Stop-Editor
+ # Something that syncs or scans files can still have one open.
+ foreach($i in 1..20){Remove-Item $folder -Recurse -Force -ErrorAction Ignore;if(!(Test-Path $folder)){break};Start-Sleep -Milliseconds 250}
+}

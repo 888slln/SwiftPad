@@ -66,6 +66,7 @@ Two unit tests are skipped by default because they need the Microsoft Print to P
 | `src/dock.rs`, `src/dark.rs` | Panels of plugins, and the dark theme for their windows |
 | `src/install.rs`, `src/shell.rs` | Setup, removal, Open with and file icons |
 | `src/update.rs` | New versions from GitHub |
+| `src/guess.rs` | Guessing the language of a new tab |
 | `src/late.rs`, `src/hook.rs` | Windows functions loaded when needed, and changes to controls |
 | `tests/` | GUI tests |
 | `benchmarks/` | Speed and memory measurements, with their results |

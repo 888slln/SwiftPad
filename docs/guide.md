@@ -99,6 +99,8 @@ Replace all shows the files with their counts and asks before it writes anything
 
 SwiftPad highlights 33 languages. It picks one from the file name, or you can choose it from the Language menu.
 
+A new tab has no file name, so SwiftPad looks at the text instead. Put some C++ in it and the status bar says C++. It stays on Plain text when it isn't sure, and it never picks Markdown by itself. If it gets one wrong, click the language in the status bar and choose another. That tab then keeps your choice.
+
 ## Compare two files
 
 Open both files and press F8. With more than two tabs, SwiftPad asks which one to compare with. You can also right-click a tab and choose Compare with.
@@ -229,7 +231,7 @@ If SwiftPad is in a folder that you can't change without administrator rights, i
 
 This is an early release, so keep backups of important files.
 
-- **Not included yet:** saved macros, custom languages, a shortcut editor and project workspaces.
+- **Not included yet:** saved macros, custom languages and project workspaces.
 - **Encodings:** UTF-8, UTF-16 with a byte order mark, and your PC's ANSI code page. ANSI files of 8 MiB or more show accented letters as codes. SwiftPad won't save as ANSI if that would lose a character.
 - **Binary files:** don't edit these in SwiftPad.
 - **Links:** saving can break hard links and reset some file properties. SwiftPad doesn't save through symbolic links. Open the original file instead.
